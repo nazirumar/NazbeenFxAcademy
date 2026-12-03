@@ -1,0 +1,6 @@
+-- Phase 09 secondary step (applied programmatically post-migrate; see
+-- scripts/apply-phase09-indexes.ts): Postgres native FTS + trigram retrieval
+-- indexes — pgvector is NOT available on this deployment (docs/tutor.md).
+-- CREATE EXTENSION IF NOT EXISTS pg_trgm;
+-- CREATE INDEX IF NOT EXISTS knowledge_chunks_fts_idx ON knowledge_chunks USING gin (to_tsvector('english', content));
+-- CREATE INDEX IF NOT EXISTS knowledge_chunks_trgm_idx ON knowledge_chunks USING gin (content gin_trgm_ops);

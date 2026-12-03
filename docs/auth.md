@@ -1,0 +1,96 @@
+# Authentication
+
+Phase 03 scope: registration, login, logout, forgot/reset password, email verification, session
+invalidation and remember-me. All flows are implemented server-side; the forms only provide fast
+client-side feedback with the same Zod schemas.
+
+## Flows
+
+### Registration — `/register`
+
+- Fields: full name, email, password, **confirm password**, terms/privacy acceptance.
+- Zod validation (`registerSchema`) on the client **and** re-validated in the server action.
+- Email normalized to lowercase; password hashed with bcrypt (cost 12).
+- Duplicate accounts: the response is **identical** to a successful registration
+  (anti-enumeration) — same redirect to `/login?registered=1`, same notice text.
+- A welcome notification is created for genuinely new accounts.
+- A verification token is generated for new accounts (see Email verification below).
+
+### Login — `/login`
+
+- Email + password; uniform error for unknown email / wrong password / non-`ACTIVE` account
+  (bcrypt dummy-hash compare keeps timing uniform).
+- **Remember me**: checked (default) → session valid 30 days; unchecked → valid **12 hours**.
+  Implementation: Auth.js fixes the cookie/JWT expiry to `session.maxAge` (30 d), so the deadline
+  is enforced with a `sessionExpiresAt` JWT claim checked in the `jwt` callback — the session
+  server-side dies after 12 h even though the cookie lingers.
+- Redirects honour a `callbackUrl` that must be a same-origin relative path (open-redirect safe).
+- Rate limited: 10 attempts / 5 min per client IP.
+
+### Logout
+
+`signOutAction` (Auth.js `signOut`) clears the session cookie and redirects to the public home
+page. Expired/invalid sessions redirect to login through the standard guards.
+
+### Forgot password — `/forgot-password`
+
+- Rate limited per IP (5/30 min) **and** superseding: requesting a new link marks previous unused
+  tokens used.
+- Token: 32 random bytes (base64url), **only its SHA-256 hash is stored** (single-use, 30 min
+  expiry) in `password_reset_tokens`.
+- Response is **generic** — it never reveals whether the account exists.
+- Email goes through the provider interface (`src/lib/email`). When `RESEND_API_KEY` is not
+  configured the provider is a no-op that logs (never fakes) delivery:
+  - **non-production**: the response includes the reset URL as a labelled *development fallback*
+    so local/E2E flows can complete.
+  - **production**: the response says delivery is not configured; no link is exposed.
+
+### Reset password — `/reset-password?token=…`
+
+- Validates hash + expiry + single use; sets the new bcrypt hash; marks the token used.
+- Bumps `User.sessionVersion` → **every existing JWT session is invalidated immediately**.
+- Creates a SECURITY_ALERT notification and an audit-log entry; redirects to
+  `/login?passwordReset=1`.
+
+### Email verification — `/verify-email?token=…`
+
+- Tokens in `email_verification_tokens` (SHA-256 hashed, single-use, 24 h).
+- Purposes: `verify` (signup) and `email_change` (pending address stored in `pendingEmail`).
+- Users can sign in while unverified; a dashboard banner offers a rate-limited **Resend
+  verification** action (5/30 min). Sensitive actions — email change and account deletion —
+  require a verified address.
+- On success: `emailVerified` set (for email change the address is swapped atomically and
+  sessions are invalidated), redirect with an honest query notice.
+
+### Email change — Settings → Account
+
+Requires verified email + current password; creates an `email_change` token delivered to the
+**new** address; the swap happens only when that link is confirmed; clash re-checked at confirm
+time. Confirmation mail also logged by the no-op provider (dev fallback link in non-production).
+
+### Password change — Settings → Security
+
+Requires current password; new password rules identical to registration; bumps
+`sessionVersion` and signs the user out everywhere; audit + notification + (attempted) alert
+email.
+
+### Account deletion — Settings → Delete account
+
+Requires verified email, password re-authentication and typing `DELETE`. Cascades remove all
+user-owned records; the audit entry is written **before** deletion (`actor_id` has no FK and
+survives).
+
+## Session invalidation model
+
+`User.sessionVersion` (int, default 0) is stamped into the JWT at sign-in (`sv` claim). The
+`jwt` callback re-checks it against the database on every request — a mismatch (or a deleted
+account) yields an empty token, i.e. no session. Bumped by: password change, password reset,
+email change, "sign out everywhere" (`POST /api/me/sessions`).
+
+## What is intentionally NOT here
+
+- **No live email delivery** until `RESEND_API_KEY` is configured (see `docs/setup.md`); the
+  no-op provider logs and reports honestly instead of pretending.
+- **No enumerable server-side session list** — sessions are signed JWTs, so the Security section
+  shows the current session and offers "sign out everywhere" instead of per-device revocation.
+- **No OAuth sign-in yet** (prepared in the adapter/env, not enabled).

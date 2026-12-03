@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { EnvValidationError, parseEnv } from "@/lib/env";
+
+const baseEnv = {
+  NODE_ENV: "test",
+  DATABASE_URL: "postgresql://user:pass@localhost:5432/db?schema=public",
+  AUTH_SECRET: "a".repeat(48),
+};
+
+describe("parseEnv", () => {
+  it("accepts a minimal valid configuration", () => {
+    const env = parseEnv(baseEnv);
+    expect(env.DATABASE_URL).toBe(baseEnv.DATABASE_URL);
+    expect(env.NODE_ENV).toBe("test");
+    expect(env.LOG_LEVEL).toBe("info"); // default
+  });
+
+  it("rejects a missing AUTH_SECRET", () => {
+    const withoutSecret = {
+      NODE_ENV: "test",
+      DATABASE_URL: "postgresql://user:pass@localhost:5432/db?schema=public",
+    };
+    try {
+      parseEnv(withoutSecret);
+      expect.unreachable("should have thrown");
+    } catch (error) {
+      expect(error).toBeInstanceOf(EnvValidationError);
+      expect((error as EnvValidationError).issues.join("\n")).toContain("AUTH_SECRET");
+    }
+  });
+
+  it("rejects an AUTH_SECRET shorter than 32 characters", () => {
+    try {
+      parseEnv({ ...baseEnv, AUTH_SECRET: "too-short" });
+      expect.unreachable("should have thrown");
+    } catch (error) {
+      expect((error as EnvValidationError).issues.join("\n")).toContain("at least 32");
+    }
+  });
+
+  it("rejects a non-PostgreSQL DATABASE_URL", () => {
+    try {
+      parseEnv({ ...baseEnv, DATABASE_URL: "mysql://user:pass@localhost/db" });
+      expect.unreachable("should have thrown");
+    } catch (error) {
+      expect((error as EnvValidationError).issues.join("\n")).toContain("PostgreSQL");
+    }
+  });
+
+  it("rejects an empty DATABASE_URL", () => {
+    try {
+      parseEnv({ ...baseEnv, DATABASE_URL: "" });
+      expect.unreachable("should have thrown");
+    } catch (error) {
+      expect((error as EnvValidationError).issues.join("\n")).toContain("DATABASE_URL");
+    }
+  });
+
+  it("rejects an invalid LOG_LEVEL", () => {
+    try {
+      parseEnv({ ...baseEnv, LOG_LEVEL: "verbose" });
+      expect.unreachable("should have thrown");
+    } catch (error) {
+      expect((error as EnvValidationError).issues.join("\n")).toContain("LOG_LEVEL");
+    }
+  });
+
+  it("rejects an invalid AUTH_URL", () => {
+    try {
+      parseEnv({ ...baseEnv, AUTH_URL: "not-a-url" });
+      expect.unreachable("should have thrown");
+    } catch (error) {
+      expect((error as EnvValidationError).issues.join("\n")).toContain("AUTH_URL");
+    }
+  });
+
+  it("accepts optional future-phase variables and development flags", () => {
+    const env = parseEnv({
+      ...baseEnv,
+      RESEND_API_KEY: "re_xxx",
+      PAYSTACK_SECRET_KEY: "sk_test_x",
+      AI_PROVIDER: "openai",
+      SEED_DEMO_DATA: "true",
+      LOG_LEVEL: "debug",
+    });
+    expect(env.RESEND_API_KEY).toBe("re_xxx");
+    expect(env.SEED_DEMO_DATA).toBe(true);
+    expect(env.LOG_LEVEL).toBe("debug");
+  });
+});

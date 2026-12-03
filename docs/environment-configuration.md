@@ -1,0 +1,34 @@
+# Environment configuration
+
+Validated at runtime by `src/lib/env.ts` (Zod). Server-only values are never sent to the browser; `NEXT_PUBLIC_*` values are the only client-visible ones.
+
+## Required
+
+| Variable | Purpose | Exposure |
+|---|---|---|
+| `DATABASE_URL` | PostgreSQL connection string (Prisma) | server-only |
+| `AUTH_SECRET` | Auth.js JWT signing | server-only, 32+ bytes |
+
+## Conditionally required (feature flags by configuration)
+
+| Variable | Enables | When unset |
+|---|---|---|
+| `RESEND_API_KEY` | Email transport | email no-op; UI states "not configured" truthfully |
+| `PAYSTACK_SECRET_KEY` + `PAYSTACK_PUBLIC_KEY` | Billing/webhooks | billing init/verify unavailable |
+| AI provider key (`ZAI_API_KEY`/`OPENAI_API_KEY` per provider docs) | AI tutor/journal generation | AI features show truthful "no provider configured" |
+| `STORAGE_BUCKET` (+ keys) | Object storage | local storage fallback |
+
+## Optional tuning
+
+| Variable | Default | Notes |
+|---|---|---|
+| `AUTH_TRUST_HOST` | true in dev | set `true` in production only behind a trusted proxy |
+| `AUTH_LOGIN_RATE_LIMIT` / `AUTH_REGISTER_RATE_LIMIT` | 10 / 5 per 5 min | brute-force protection |
+| `LOG_LEVEL` | `info` | structured logging |
+| `E2E_WITH_DB`, `E2E_ADMIN_EMAIL`, `E2E_ADMIN_PASSWORD` | unset | Playwright harness only — never set in production |
+
+## Rules
+
+- Never commit real `.env` files (`.env.example` documents shape only).
+- CI uses clearly fake values (`ci-only-secret-not-a-real-credential`) — production secrets live only in the deployment environment.
+- `NEXT_PUBLIC_*` keys must never contain secrets; anything public is readable by every visitor.

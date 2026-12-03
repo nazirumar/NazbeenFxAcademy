@@ -1,0 +1,3836 @@
+// Nazbeen Academy — initial database schema (Phase 01A)
+//
+// Contains the Auth.js-compatible identity models (User, Account, Session,
+// VerificationToken) plus the Profile extension. Domain models (courses,
+// journal entries, simulator sessions, ...) are added in later phases.
+//
+// Passwords are never stored in plaintext: `passwordHash` holds a bcrypt
+// hash produced by src/lib/security/password.ts.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  MEMBER
+  MENTOR
+  INSTRUCTOR
+  MODERATOR
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  PENDING
+  SUSPENDED
+  BANNED
+}
+
+model User {
+  id             String        @id @default(cuid())
+  name           String?
+  email          String        @unique
+  emailVerified  DateTime?
+  image          String?
+  // bcrypt hash only — plaintext passwords are never persisted.
+  passwordHash   String?
+  role           Role          @default(STUDENT)
+  status         AccountStatus @default(ACTIVE)
+  // Bumped on password change/reset and email change; JWTs carrying an older
+  // sessionVersion are rejected server-side (immediate session invalidation).
+  sessionVersion Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  profile                          Profile?
+  accounts                         Account[]
+  sessions                         Session[]
+  preferences                      UserPreference?
+  enrollments                      CourseEnrollment[]
+  lessonProgress                   LessonProgress[]
+  activities                       StudentActivity[]
+  studySessions                    StudySession[]
+  goals                            LearningGoal[]
+  notifications                    Notification[]
+  passwordResetTokens              PasswordResetToken[]
+  emailVerificationTokens          EmailVerificationToken[]
+  // Phase 04 — course engine
+  certificates                     Certificate[]
+  quizAttempts                     QuizAttempt[]
+  instructorAssignments            CourseInstructor[]
+  createdCourses                   Course[]                          @relation("CourseCreator")
+  // Phase 05 — billing
+  subscriptions                    Subscription[]
+  // Phase 06 — tool presets
+  calculatorPresets                SavedCalculatorPreset[]
+  // Phase 07 — trading journal
+  tradingAccounts                  TradingAccount[]
+  tradingStrategies                TradingStrategy[]
+  tradingSetups                    TradingSetup[]
+  journalTrades                    JournalTrade[]
+  tradingMistakes                  TradingMistake[]
+  tradingRules                     TradingRule[]
+  tradeReviews                     TradeReview[]
+  journalPreferences               JournalPreferences?
+  // Phase 08 — AI journal assistant
+  aiConversations                  AIJournalConversation[]
+  aiInsights                       AIJournalInsight[]
+  aiReviews                        AIJournalReview[]
+  aiGoals                          AIJournalGoal[]
+  aiUsageRecords                   AIUsageRecord[]
+  // Phase 09 — AI tutor
+  tutorConversations               TutorConversation[]
+  tutorPreference                  TutorPreference?
+  tutorFlashcards                  TutorFlashcard[]
+  flashcardProgress                FlashcardProgress[]
+  tutorPracticeQuizzes             TutorPracticeQuiz[]
+  tutorPracticeAttempts            TutorPracticeAttempt[]
+  tutorRecommendations             TutorRecommendation[]
+  knowledgeSourcesCreated          KnowledgeSource[]                 @relation("KnowledgeSourceCreator")
+  knowledgeSourcesApproved         KnowledgeSource[]                 @relation("KnowledgeSourceApprover")
+  payments                         Payment[]
+  entitlements                     Entitlement[]
+  refundsRequested                 Refund[]                          @relation("RefundRequester")
+  // Phase 10 — community
+  communityThreads                 DiscussionThread[]
+  communityPosts                   DiscussionPost[]
+  communityReactions               DiscussionReaction[]
+  communityBookmarks               DiscussionBookmark[]
+  spaceFollows                     SpaceFollow[]
+  threadFollows                    DiscussionFollow[]
+  communityReportsFiled            CommunityReport[]                 @relation("CommunityReportReporter")
+  moderationActionsTaken           ModerationAction[]
+  communityBlocksMade              CommunityBlock[]                  @relation("CommunityBlocker")
+  communityBlocksReceived          CommunityBlock[]                  @relation("CommunityBlocked")
+  spacesCreated                    CommunitySpace[]                  @relation("CommunitySpaceCreator")
+  communitySettingsEdited          CommunitySettings[]               @relation("CommunitySettingsEditor")
+  communityThreadsRemoved          DiscussionThread[]                @relation("ThreadRemovedBy")
+  communityPostsRemoved            DiscussionPost[]                  @relation("PostRemovedBy")
+  communityMentionsReceived        DiscussionMention[]               @relation("MentionedUser")
+  communityMentionsCreated         DiscussionMention[]               @relation("MentionCreatedBy")
+  communityReportsReviewed         CommunityReport[]                 @relation("CommunityReportReviewer")
+  moderationActionsTargeted        ModerationAction[]                @relation("ModerationTargetUser")
+  // Phase 11 — live learning
+  liveSessionsCreated              LiveSession[]                     @relation("LiveSessionCreator")
+  liveInstructorAssignments        LiveSessionInstructor[]           @relation("LiveSessionInstructorUser")
+  liveRegistrations                LiveSessionRegistration[]         @relation("LiveSessionRegistrant")
+  liveAttendance                   LiveSessionAttendance[]           @relation("LiveSessionAttendee")
+  liveResourcesUploaded            LiveSessionResource[]             @relation("LiveResourceUploader")
+  liveRecordingsPublished          LiveSessionRecording[]            @relation("LiveRecordingPublisher")
+  liveReminders                    LiveSessionReminder[]             @relation("LiveSessionReminderUser")
+  liveFeedbackGiven                LiveSessionFeedback[]             @relation("LiveSessionFeedbackUser")
+  // Phase 12 — learning progress & gamification
+  pathEnrollments                  LearningPathEnrollment[]          @relation("PathEnrollments")
+  studentSkills                    StudentSkill[]                    @relation("StudentSkills")
+  skillAssessments                 SkillAssessment[]                 @relation("SkillAssessments")
+  skillAssessmentsGiven            SkillAssessment[]                 @relation("SkillAssessmentsBy")
+  xpTransactions                   XPTransaction[]                   @relation("XpTransactions")
+  studentAchievements              StudentAchievement[]              @relation("StudentAchievements")
+  studentStreak                    StudentStreak?                    @relation("StudentStreak")
+  learningRecommendations          LearningRecommendation[]          @relation("LearningRecommendations")
+  // Phase 13 — instructor & mentor management
+  instructorProfile                InstructorProfile?                @relation("InstructorProfiles")
+  instructorProfilesVerified       InstructorProfile[]               @relation("InstructorVerifiers")
+  instructorApplications           InstructorApplication[]           @relation("InstructorApplications")
+  instructorApplicationDecisions   InstructorApplication[]           @relation("InstructorApplicationDecisions")
+  instructorAvailability           InstructorAvailability[]          @relation("InstructorAvailability")
+  instructorAvailabilityExceptions InstructorAvailabilityException[] @relation("InstructorAvailabilityExceptions")
+  appointmentsAsMentor             InstructorAppointment[]           @relation("AppointmentsAsMentor")
+  appointmentsAsStudent            InstructorAppointment[]           @relation("AppointmentsAsStudent")
+  mentorshipProgramMentors         MentorshipProgramMentor[]         @relation("MentorshipProgramMentors")
+  mentorshipApplications           MentorshipApplication[]           @relation("MentorshipApplications")
+  mentorshipApplicationDecisions   MentorshipApplication[]           @relation("MentorshipApplicationDecisions")
+  mentorshipEnrollments            MentorshipEnrollment[]            @relation("MentorshipEnrollments")
+  mentorshipEnrollmentMentorOf     MentorshipEnrollment[]            @relation("MentorshipEnrollmentMentor")
+  mentorshipNotesAboutMe           MentorshipNote[]                  @relation("MentorshipNoteStudent")
+  mentorshipNotesAuthored          MentorshipNote[]                  @relation("MentorshipNoteAuthor")
+  mentorshipNotesEdited            MentorshipNote[]                  @relation("MentorshipNoteEditor")
+  mentorshipAssignmentsAsMentor    MentorshipAssignment[]            @relation("MentorshipAssignmentMentor")
+  mentorshipAssignmentsAsStudent   MentorshipAssignment[]            @relation("MentorshipAssignmentStudent")
+  feedbackAuthored                 InstructorFeedback[]              @relation("FeedbackAuthor")
+  feedbackReceived                 InstructorFeedback[]              @relation("FeedbackInstructor")
+  compensationAgreements           InstructorCompensationAgreement[] @relation("CompensationAgreements")
+  compensationApprovals            InstructorCompensationAgreement[] @relation("CompensationApprovers")
+  courseInstructorAssignments      CourseInstructor[]                @relation("CourseInstructorAssigners")
+  platformSettingEdits             PlatformSetting[]                 @relation("PlatformSettingEditors")
+  featureFlagsCreated              FeatureFlag[]                     @relation("FeatureFlagCreators")
+  featureFlagsUpdated              FeatureFlag[]                     @relation("FeatureFlagEditors")
+  securityEventsReviewed           SecurityEvent[]                   @relation("SecurityEventReviewers")
+  contentReviewsDone               ContentReview[]                   @relation("ContentReviewers")
+  exportJobsRequested              ExportJob[]                       @relation("ExportJobRequests")
+  approvalRequestsMade             AdminApprovalRequest[]            @relation("ApprovalRequesters")
+  approvalRequestsDecided          AdminApprovalRequest[]            @relation("ApprovalApprovers")
+
+  @@index([role])
+  @@index([status])
+  @@map("users")
+}
+
+model Profile {
+  id                      String          @id @default(cuid())
+  userId                  String          @unique
+  displayName             String?
+  avatarUrl               String?
+  bio                     String?
+  timezone                String          @default("UTC")
+  preferredLanguage       String          @default("en")
+  country                 String?
+  // Phase 10 — community profile & privacy
+  username                String?         @unique
+  interests               String?
+  experienceLevel         String?
+  communityVisible        Boolean         @default(true)
+  activityVisible         Boolean         @default(true)
+  communityStatus         CommunityStatus @default(ACTIVE)
+  communitySuspendedUntil DateTime?
+  createdAt               DateTime        @default(now())
+  updatedAt               DateTime        @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+// Auth.js Prisma adapter models (OAuth/email providers — future phases).
+model Account {
+  id                String   @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?  @db.Text
+  access_token      String?  @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?  @db.Text
+  session_state     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// =============================================================================
+// Phase 03 — student workspace & user management
+// =============================================================================
+
+enum ActivityType {
+  COURSE_ENROLLED
+  LESSON_STARTED
+  LESSON_COMPLETED
+  RESOURCE_VIEWED
+  STUDY_SESSION_STARTED
+  STUDY_SESSION_COMPLETED
+  GOAL_COMPLETED
+  PROFILE_UPDATED
+  PAYMENT_SUCCESS
+  PAYMENT_FAILED
+  SUBSCRIPTION_CANCELLED
+}
+
+enum NotificationType {
+  WELCOME
+  COURSE_ENROLLMENT
+  LESSON_COMPLETION
+  LEARNING_GOALS
+  SECURITY_ALERT
+  ANNOUNCEMENT
+  PAYMENT_SUCCESS
+  PAYMENT_FAILED
+  SUBSCRIPTION_UPDATE
+  // Phase 10 — community
+  COMMUNITY_REPLY
+  COMMUNITY_MENTION
+  COMMUNITY_ANSWER_ACCEPTED
+  COMMUNITY_THREAD_ACTIVITY
+  COMMUNITY_SPACE_ACTIVITY
+  COMMUNITY_MODERATION
+  // Phase 11 — live sessions
+  SESSION_REGISTRATION
+  SESSION_WAITLISTED
+  SESSION_WAITLIST_PROMOTED
+  SESSION_REMINDER
+  SESSION_RESCHEDULED
+  SESSION_POSTPONED
+  SESSION_CANCELLED
+  SESSION_STARTING
+  SESSION_REPLAY
+  SESSION_RESOURCE
+}
+
+enum GoalStatus {
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+  // Phase 12 — fuller lifecycle.
+  PAUSED
+  CANCELLED
+  EXPIRED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  PAUSED
+  CANCELLED
+}
+
+enum LessonProgressStatus {
+  STARTED
+  COMPLETED
+}
+
+/// Append-only learning activity feed, rendered on the dashboard.
+model StudentActivity {
+  id              String       @id @default(cuid())
+  userId          String
+  activityType    ActivityType
+  description     String?
+  metadata        Json?
+  relatedEntityId String?
+  createdAt       DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, activityType])
+  @@map("student_activities")
+}
+
+/// Server-validated study time. The client tracker posts chunks; the server
+/// clamps durations and caps the daily total so learning time cannot be
+/// inflated by arbitrary requests.
+model StudySession {
+  id              String       @id @default(cuid())
+  userId          String
+  startedAt       DateTime
+  endedAt         DateTime?
+  durationSeconds Int
+  activityType    ActivityType @default(STUDY_SESSION_COMPLETED)
+  relatedCourseId String?
+  createdAt       DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startedAt(sort: Desc)])
+  @@index([userId, activityType])
+  @@map("study_sessions")
+}
+
+/// Education-focused goals only (consistency, process, risk awareness) —
+/// never trading performance targets.
+model LearningGoal {
+  id                  String     @id @default(cuid())
+  userId              String
+  title               String
+  description         String?
+  targetMinutesPerDay Int?
+  targetDate          DateTime?
+  // Phase 12 — typed goals with computed progress from real learning events.
+  goalType            GoalType?
+  // course/path/skill reference for typed goals (null for habit goals).
+  refType             String?
+  refId               String?
+  // Target and current value in the goal's unit (lessons, days, minutes…).
+  targetValue         Int?
+  currentValue        Int        @default(0)
+  status              GoalStatus @default(ACTIVE)
+  completedAt         DateTime?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("learning_goals")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      NotificationType
+  readAt    DateTime?
+  actionUrl String?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+/// Per-user workspace settings. Created lazily on first access.
+model UserPreference {
+  userId                  String   @id
+  theme                   String   @default("system") // system | dark | light
+  timezone                String   @default("UTC")
+  preferredLanguage       String   @default("en")
+  dailyStudyGoalMinutes   Int      @default(30)
+  notifyLearningReminders Boolean  @default(true)
+  notifyAnnouncements     Boolean  @default(true)
+  notifyCourseUpdates     Boolean  @default(true)
+  notifyCommunity         Boolean  @default(true)
+  notifyEmail             Boolean  @default(false)
+  updatedAt               DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}
+
+/// Links a student to a course (hard FK to Course since the Phase 04 engine;
+/// the table was empty before the engine landed, so backfilling is safe).
+model CourseEnrollment {
+  id             String           @id @default(cuid())
+  userId         String
+  courseId       String
+  status         EnrollmentStatus @default(ACTIVE)
+  progress       Int              @default(0) // 0–100 percent
+  enrolledAt     DateTime         @default(now())
+  completedAt    DateTime?
+  lastActivityAt DateTime?
+  // Resume support — the most recently viewed lesson in this course.
+  lastLessonId   String?
+
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course     Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lastLesson Lesson? @relation("EnrollmentLastLesson", fields: [lastLessonId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, courseId])
+  @@index([userId, status])
+  @@index([courseId])
+  @@map("course_enrollments")
+}
+
+/// Per-lesson progress. `lessonId` is a hard FK (Lesson) since Phase 04.
+model LessonProgress {
+  id              String               @id @default(cuid())
+  userId          String
+  lessonId        String
+  status          LessonProgressStatus @default(STARTED)
+  startedAt       DateTime             @default(now())
+  completedAt     DateTime?
+  // Resume support — seconds into media; null for article lessons.
+  playbackSeconds Int?
+  lastViewedAt    DateTime             @default(now()) @updatedAt
+  updatedAt       DateTime             @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@index([userId, status])
+  @@map("lesson_progress")
+}
+
+/// Password-reset requests. Only the SHA-256 hash of the token is stored;
+/// tokens are single-use and short-lived.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+/// Email verification & email-change requests (same lifecycle: hashed,
+/// single-use, expiring). `purpose` distinguishes signup verification from
+/// address changes; `pendingEmail` holds the new address for change requests.
+model EmailVerificationToken {
+  id           String    @id @default(cuid())
+  userId       String
+  tokenHash    String    @unique
+  purpose      String // "verify" | "email_change"
+  pendingEmail String?
+  expiresAt    DateTime
+  usedAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_verification_tokens")
+}
+
+/// Privileged/administrative actions. `actorId` intentionally has no FK so
+/// audit entries survive account deletion.
+model AuditLog {
+  id            String   @id @default(cuid())
+  actorId       String
+  actorEmail    String?
+  action        String // e.g. "user.status_changed", "user.role_changed", "account.deleted"
+  targetType    String?
+  targetId      String?
+  targetEmail   String?
+  metadata      Json?
+  outcome       String   @default("SUCCESS")
+  reason        String?
+  correlationId String?
+  createdAt     DateTime @default(now())
+
+  @@index([actorId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@index([targetId])
+  @@map("audit_logs")
+}
+
+// =============================================================================
+// Phase 04 — course engine & learning system
+// =============================================================================
+
+enum CourseStatus {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+enum CourseAccess {
+  FREE
+  PREMIUM
+}
+
+enum Difficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum LessonType {
+  VIDEO
+  ARTICLE
+  PDF
+  AUDIO
+  QUIZ
+  EMBED
+  LIVE
+}
+
+enum LessonStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  SHORT_ANSWER
+  NUMERICAL
+}
+
+enum QuizAttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  GRADED
+  EXPIRED
+}
+
+/// Managed course taxonomy (seeded with the twelve platform categories).
+model CourseCategory {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  courses Course[]
+
+  @@index([order])
+  @@map("course_categories")
+}
+
+model Course {
+  id                     String       @id @default(cuid())
+  slug                   String       @unique
+  title                  String
+  shortDescription       String
+  fullDescription        String
+  thumbnailUrl           String?
+  coverImageUrl          String?
+  categoryId             String
+  difficulty             Difficulty
+  access                 CourseAccess @default(FREE)
+  status                 CourseStatus @default(DRAFT)
+  estimatedDurationHours Int          @default(0)
+  // JSON string arrays — learning objectives / prerequisites bullets.
+  objectives             Json?
+  prerequisites          Json?
+  seoTitle               String?
+  seoDescription         String?
+  // Sample content marker — seeded demo curricula are labelled in the UI.
+  isSample               Boolean      @default(false)
+  createdById            String?
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  category           CourseCategory       @relation(fields: [categoryId], references: [id])
+  createdBy          User?                @relation("CourseCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  modules            CourseModule[]
+  lessons            Lesson[]
+  instructors        CourseInstructor[]
+  contentReviews     ContentReview[]
+  enrollments        CourseEnrollment[]
+  quizzes            Quiz[]
+  certificates       Certificate[]
+  revisions          ContentRevision[]
+  pathEntries        LearningPathCourse[]
+  tutorConversations TutorConversation[]  @relation("TutorConversationCourse")
+  knowledgeSources   KnowledgeSource[]    @relation("KnowledgeSourceCourse")
+  communitySpaces    CommunitySpace[]     @relation("CommunitySpaceCourse")
+  communityThreads   DiscussionThread[]   @relation("CommunityThreadCourse")
+  liveSessions       LiveSession[]        @relation("LiveSessionCourse")
+  pathItems          LearningPathItem[]   @relation("PathItemCourse")
+
+  @@index([status])
+  @@index([categoryId, status])
+  @@map("courses")
+}
+
+model CourseModule {
+  id          String       @id @default(cuid())
+  courseId    String
+  title       String
+  description String?
+  order       Int
+  status      LessonStatus @default(DRAFT)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  course  Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons Lesson[]
+
+  @@index([courseId, order])
+  @@map("course_modules")
+}
+
+model Lesson {
+  id              String       @id @default(cuid())
+  courseId        String
+  moduleId        String
+  slug            String
+  title           String
+  type            LessonType
+  // Sanitized rich-text body (ARTICLE lessons) — allowlisted HTML only.
+  contentHtml     String?
+  videoUrl        String?
+  audioUrl        String?
+  embedUrl        String?
+  // Direct media/document reference for PDF / AUDIO / external VIDEO.
+  sourceUrl       String?
+  durationMinutes Int          @default(0)
+  isRequired      Boolean      @default(true)
+  isPreview       Boolean      @default(false)
+  status          LessonStatus @default(DRAFT)
+  order           Int
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  course                      Course                       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  module                      CourseModule                 @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  tutorConversations          TutorConversation[]          @relation("TutorConversationLesson")
+  communityThreads            DiscussionThread[]           @relation("CommunityThreadLesson")
+  liveSessions                LiveSession[]                @relation("LiveSessionLesson")
+  pathItems                   LearningPathItem[]           @relation("PathItemLesson")
+  instructorLessonAssignments InstructorLessonAssignment[]
+  knowledgeSources            KnowledgeSource[]            @relation("KnowledgeSourceLesson")
+  attachments                 LessonAttachment[]
+  quiz                        Quiz?
+  progress                    LessonProgress[]
+  prerequisites               LessonPrerequisite[]         @relation("LessonPrerequisite")
+  prerequisiteOf              LessonPrerequisite[]         @relation("LessonDependent")
+  lastLessonEnrollments       CourseEnrollment[]           @relation("EnrollmentLastLesson")
+
+  @@unique([courseId, slug])
+  @@index([moduleId, order])
+  @@index([courseId, status])
+  @@map("lessons")
+}
+
+model LessonAttachment {
+  id       String @id @default(cuid())
+  lessonId String
+  title    String
+  // External reference until object storage ships — downloads are proxied
+  // through an access-checked route, never a raw public URL.
+  url      String
+  order    Int    @default(0)
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@index([lessonId])
+  @@map("lesson_attachments")
+}
+
+/// Lesson prerequisites: `lesson` requires `prerequisiteLesson` completed.
+model LessonPrerequisite {
+  lessonId             String
+  prerequisiteLessonId String
+
+  lesson             Lesson @relation("LessonPrerequisite", fields: [lessonId], references: [id], onDelete: Cascade)
+  prerequisiteLesson Lesson @relation("LessonDependent", fields: [prerequisiteLessonId], references: [id], onDelete: Cascade)
+
+  @@id([lessonId, prerequisiteLessonId])
+  @@map("lesson_prerequisites")
+}
+
+model CourseInstructor {
+  id               String                 @id @default(cuid())
+  courseId         String
+  userId           String
+  assignedAt       DateTime               @default(now())
+  // Phase 13 — scoped assignment management
+  role             CourseInstructorRole   @default(LEAD)
+  /// Permission keys (VIEW_COURSE, EDIT_COURSE, MANAGE_CURRICULUM,
+  /// MANAGE_LESSONS, PUBLISH_CONTENT, VIEW_ENROLLED_STUDENTS,
+  /// REVIEW_ASSESSMENTS, ANSWER_COURSE_QUESTIONS,
+  /// MODERATE_COURSE_DISCUSSIONS, MANAGE_COURSE_LIVE_SESSIONS).
+  /// null = LEAD default set.
+  permissions      Json?
+  status           CourseInstructorStatus @default(ACTIVE)
+  responsibilities String?
+  startsAt         DateTime?
+  endsAt           DateTime?
+  assignedById     String?
+
+  course            Course                       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user              User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignedBy        User?                        @relation("CourseInstructorAssigners", fields: [assignedById], references: [id], onDelete: SetNull)
+  lessonAssignments InstructorLessonAssignment[]
+
+  @@unique([courseId, userId])
+  @@index([userId])
+  @@map("course_instructors")
+}
+
+model LearningPath {
+  id                String   @id @default(cuid())
+  slug              String   @unique
+  title             String
+  description       String
+  order             Int      @default(0)
+  // Phase 12 — publication state + revision counter for safe updates
+  // (progress lives in source records, so revisions never erase it).
+  published         Boolean  @default(false)
+  publishedRevision Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  courses     LearningPathCourse[]
+  stages      LearningPathStage[]
+  enrollments LearningPathEnrollment[]
+
+  @@index([order])
+  @@map("learning_paths")
+}
+
+model LearningPathCourse {
+  pathId     String
+  courseId   String
+  order      Int
+  isRequired Boolean @default(true)
+
+  path   LearningPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  course Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([pathId, courseId])
+  @@index([pathId, order])
+  @@map("learning_path_courses")
+}
+
+/// Quiz attached to a course; optionally the assessment for one lesson.
+model Quiz {
+  id                 String   @id @default(cuid())
+  courseId           String
+  lessonId           String?  @unique
+  title              String
+  instructions       String?
+  passingScore       Int      @default(70) // percent
+  timeLimitMinutes   Int?
+  attemptLimit       Int?
+  randomizeQuestions Boolean  @default(false)
+  randomizeOptions   Boolean  @default(false)
+  // Whether finished attempts reveal correct answers + explanations.
+  showCorrectAnswers Boolean  @default(false)
+  published          Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  course    Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lesson    Lesson?            @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  questions QuizQuestion[]
+  attempts  QuizAttempt[]
+  pathItems LearningPathItem[] @relation("PathItemQuiz")
+
+  @@index([courseId])
+  @@map("quizzes")
+}
+
+model QuizQuestion {
+  id               String       @id @default(cuid())
+  quizId           String
+  type             QuestionType
+  prompt           String
+  points           Int          @default(1)
+  order            Int          @default(0)
+  // Revealed after grading only when quiz.showCorrectAnswers is set.
+  explanation      String?
+  // NUMERICAL questions: accepted value ± tolerance.
+  numericAnswer    Float?
+  numericTolerance Float?
+  // SHORT_ANSWER grading notes for instructors.
+  gradingNotes     String?
+
+  quiz    Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  options QuizOption[]
+  answers QuizAnswer[]
+
+  @@index([quizId, order])
+  @@map("quiz_questions")
+}
+
+/// Options are never sent to the student with `isCorrect` attached.
+model QuizOption {
+  id         String  @id @default(cuid())
+  questionId String
+  text       String
+  isCorrect  Boolean @default(false)
+  order      Int     @default(0)
+
+  question QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId, order])
+  @@map("quiz_options")
+}
+
+model QuizAttempt {
+  id           String            @id @default(cuid())
+  quizId       String
+  userId       String
+  status       QuizAttemptStatus @default(IN_PROGRESS)
+  startedAt    DateTime          @default(now())
+  submittedAt  DateTime?
+  // Hard deadline for time-limited quizzes (server-side enforcement).
+  expiresAt    DateTime?
+  scorePercent Float?
+  passed       Boolean?
+
+  quiz    Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers QuizAnswer[]
+
+  @@index([quizId, userId, startedAt])
+  @@index([userId, status])
+  @@map("quiz_attempts")
+}
+
+model QuizAnswer {
+  id                String   @id @default(cuid())
+  attemptId         String
+  questionId        String
+  // MULTIPLE_CHOICE: array of chosen option ids; SINGLE/TRUE_FALSE: one id.
+  selectedOptionIds Json?
+  textAnswer        String?
+  numericAnswer     Float?
+  isCorrect         Boolean?
+  pointsAwarded     Float    @default(0)
+  requiresGrading   Boolean  @default(false)
+
+  attempt  QuizAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@map("quiz_answers")
+}
+
+/// Course completion certificate. One per user+course; revocation is final.
+model Certificate {
+  id             String    @id @default(cuid())
+  userId         String
+  courseId       String
+  // Public, URL-safe verification identifier.
+  verificationId String    @unique
+  // Snapshots — historical certificates survive later course edits.
+  courseTitle    String
+  studentName    String
+  finalScore     Float?
+  issuedAt       DateTime  @default(now())
+  revokedAt      DateTime?
+  revokedReason  String?
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+  @@index([verificationId])
+  @@map("certificates")
+}
+
+/// Publish-time curriculum snapshot — historical progress and attempts never
+/// silently reinterpret published content that changed afterwards.
+model ContentRevision {
+  id            String   @id @default(cuid())
+  courseId      String
+  revision      Int
+  snapshot      Json
+  publishedById String?
+  publishedAt   DateTime @default(now())
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, revision])
+  @@map("content_revisions")
+}
+
+// =============================================================================
+// Phase 05 — membership, subscriptions & payments (Paystack)
+// =============================================================================
+
+enum BillingInterval {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+  ONE_TIME
+}
+
+enum PlanStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  CANCELLED
+  PAST_DUE
+  EXPIRED
+  SUSPENDED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  ABANDONED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+enum WebhookEventStatus {
+  RECEIVED
+  PROCESSED
+  FAILED
+  SKIPPED
+}
+
+enum EntitlementStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+enum EntitlementSource {
+  SUBSCRIPTION
+  COURSE_PURCHASE
+  ADMIN_GRANT
+}
+
+enum EntitlementFeature {
+  COURSE_FREE_ACCESS
+  COURSE_PREMIUM_ACCESS
+  LEARNING_PATH_ADVANCED
+  JOURNAL_ANALYTICS
+  MARKET_LAB_ACCESS
+  MARKET_REPLAY_ACCESS
+  AI_TUTOR_ACCESS
+  STRATEGY_LAB_ACCESS
+  LIVE_CLASSES_ACCESS
+}
+
+/// A configurable membership plan. All money is stored as integer minor units
+/// (kobo for NGN) — floats are never used for money.
+model MembershipPlan {
+  id               String          @id @default(cuid())
+  slug             String          @unique
+  name             String
+  description      String
+  currency         String          @default("NGN")
+  amountMinor      Int
+  promoAmountMinor Int?
+  promoStartsAt    DateTime?
+  promoEndsAt      DateTime?
+  interval         BillingInterval
+  // Ordered feature bullets shown on /pricing.
+  features         Json
+  status           PlanStatus      @default(ACTIVE)
+  displayOrder     Int             @default(0)
+  /// Provider plan code for recurring plans (created/updated server-side when
+  /// the payment provider is configured). ONE_TIME plans have none.
+  providerPlanCode String?
+  /// Trial length in days — only used where the provider supports trials.
+  trialDays        Int?
+  isPublic         Boolean         @default(true)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  subscriptions Subscription[]
+  payments      Payment[]
+
+  @@index([status, displayOrder])
+  @@map("membership_plans")
+}
+
+model Subscription {
+  id                       String             @id @default(cuid())
+  userId                   String
+  planId                   String
+  status                   SubscriptionStatus @default(PENDING)
+  interval                 BillingInterval
+  amountMinor              Int
+  currency                 String             @default("NGN")
+  provider                 String             @default("PAYSTACK")
+  providerSubscriptionCode String?
+  /// Provider's customer email token — required to disable/enable a
+  /// subscription; captured from verified provider payloads.
+  providerEmailToken       String?
+  startedAt                DateTime?
+  currentPeriodStart       DateTime?
+  currentPeriodEnd         DateTime?
+  nextBillingDate          DateTime?
+  /// Cancellation respects the paid-through policy: access continues until
+  /// paidThrough (or currentPeriodEnd) even after CANCELLED.
+  cancelAtPeriodEnd        Boolean            @default(false)
+  cancelledAt              DateTime?
+  paidThrough              DateTime?
+  expiredAt                DateTime?
+  createdAt                DateTime           @default(now())
+  updatedAt                DateTime           @updatedAt
+
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan         MembershipPlan @relation(fields: [planId], references: [id])
+  payments     Payment[]
+  entitlements Entitlement[]
+
+  @@index([userId, status])
+  @@index([planId])
+  @@map("subscriptions")
+}
+
+model Payment {
+  id                    String        @id @default(cuid())
+  userId                String
+  planId                String?
+  subscriptionId        String?
+  provider              String        @default("PAYSTACK")
+  /// Our unique reference, generated server-side before initialization.
+  reference             String        @unique
+  providerTransactionId String?
+  status                PaymentStatus @default(PENDING)
+  /// Expected amount (minor units) — verified against the provider result.
+  amountMinor           Int
+  currency              String        @default("NGN")
+  amountPaidMinor       Int?
+  feesMinor             Int?
+  channel               String?
+  gatewayResponse       String?
+  authorizationLast4    String?
+  authorizationBrand    String?
+  paidAt                DateTime?
+  verifiedAt            DateTime?
+  failedAt              DateTime?
+  failureReason         String?
+  metadata              Json?
+  refundedMinor         Int           @default(0)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan         MembershipPlan? @relation(fields: [planId], references: [id])
+  subscription Subscription?   @relation(fields: [subscriptionId], references: [id])
+  refunds      Refund[]
+  entitlements Entitlement[]
+
+  @@index([userId, status])
+  @@index([status, createdAt])
+  @@map("payments")
+}
+
+model Refund {
+  id               String       @id @default(cuid())
+  paymentId        String
+  providerRefundId String?
+  amountMinor      Int
+  currency         String
+  status           RefundStatus @default(PENDING)
+  /// Reason is required for admin authorization.
+  reason           String
+  requestedById    String?
+  requestedAt      DateTime     @default(now())
+  processedAt      DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  payment     Payment @relation(fields: [paymentId], references: [id])
+  requestedBy User?   @relation("RefundRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+
+  @@index([paymentId])
+  @@map("refunds")
+}
+
+/// Raw webhook deliveries, persisted BEFORE processing. payloadHash (SHA-256
+/// of the raw body) gives idempotency — duplicate deliveries are skipped.
+model WebhookEvent {
+  id             String             @id @default(cuid())
+  provider       String             @default("PAYSTACK")
+  eventType      String
+  /// data.reference or stringified data.id — best-effort correlation key.
+  reference      String?
+  payloadHash    String             @unique
+  signatureValid Boolean            @default(true)
+  status         WebhookEventStatus @default(RECEIVED)
+  error          String?
+  attempts       Int                @default(0)
+  payload        Json
+  receivedAt     DateTime           @default(now())
+  processedAt    DateTime?
+
+  @@index([eventType, status])
+  @@index([receivedAt])
+  @@map("webhook_events")
+}
+
+/// Calculator presets saved by authenticated users. Settings are validated
+/// JSON per calculator type; ownership is enforced on every operation.
+model SavedCalculatorPreset {
+  id             String   @id @default(cuid())
+  userId         String
+  name           String
+  calculatorType String
+  settings       Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, calculatorType, name])
+  @@index([userId])
+  @@map("saved_calculator_presets")
+}
+
+/// Access grants. The entitlement engine is the only writer; students can
+/// never create rows here.
+model Entitlement {
+  id             String             @id @default(cuid())
+  userId         String
+  feature        EntitlementFeature
+  source         EntitlementSource
+  status         EntitlementStatus  @default(ACTIVE)
+  startsAt       DateTime           @default(now())
+  expiresAt      DateTime?
+  subscriptionId String?
+  paymentId      String?
+  grantedById    String?
+  revokedAt      DateTime?
+  revokedById    String?
+  revokedReason  String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id])
+  payment      Payment?      @relation(fields: [paymentId], references: [id])
+
+  @@index([userId, feature, status])
+  @@index([status, expiresAt])
+  @@map("entitlements")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 07 — trading journal & performance analytics
+// Money is stored as integer minor units (BigInt); prices as Decimal(18,8).
+// Every user-owned row carries userId for ownership checks at the query level.
+// ---------------------------------------------------------------------------
+
+/// A journal classification for where trades happened. NOT a broker
+/// connection — no credentials of any kind are stored here.
+model TradingAccount {
+  id             String             @id @default(cuid())
+  userId         String
+  name           String
+  brokerName     String?
+  accountType    TradingAccountType @default(DEMO)
+  baseCurrency   String             @db.Char(3)
+  initialBalance BigInt
+  startingDate   DateTime?
+  notes          String?
+  archived       Boolean            @default(false)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trades  JournalTrade[]
+  reviews TradeReview[]
+
+  @@index([userId, archived])
+  @@map("trading_accounts")
+}
+
+/// A reusable strategy definition owned by a student.
+model TradingStrategy {
+  id            String   @id @default(cuid())
+  userId        String
+  name          String
+  description   String?
+  approach      String?
+  instruments   String[]
+  sessions      String[]
+  timeframes    String[]
+  riskRules     String?
+  entryCriteria String?
+  exitCriteria  String?
+  archived      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  setups TradingSetup[]
+  trades JournalTrade[]
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("trading_strategies")
+}
+
+/// A setup classification inside a strategy (or standalone). Starter
+/// SMC/ICT labels are seeded per user on first journal use and fully
+/// editable/removable — they carry no profitability implication.
+model TradingSetup {
+  id          String   @id @default(cuid())
+  userId      String
+  strategyId  String?
+  name        String
+  description String?
+  archived    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  strategy TradingStrategy? @relation(fields: [strategyId], references: [id], onDelete: SetNull)
+  trades   JournalTrade[]
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("trading_setups")
+}
+
+/// One manually recorded trade. Open trades never contribute to realized
+/// metrics; CANCELLED rows are excluded from performance entirely.
+model JournalTrade {
+  id                 String                  @id @default(cuid())
+  userId             String
+  accountId          String?
+  symbol             String
+  instrumentCategory TradeInstrumentCategory @default(FX_MAJOR)
+  direction          TradeDirection
+  status             TradeStatus             @default(OPEN)
+
+  strategyId String?
+  setupId    String?
+  tags       String[]
+
+  entryPrice      Decimal  @db.Decimal(18, 8)
+  exitPrice       Decimal? @db.Decimal(18, 8)
+  stopLossPrice   Decimal? @db.Decimal(18, 8)
+  takeProfitPrice Decimal? @db.Decimal(18, 8)
+
+  lotSize       Decimal? @db.Decimal(18, 4)
+  contractSize  Decimal? @db.Decimal(18, 4)
+  pipSize       Decimal? @db.Decimal(12, 8)
+  positionUnits BigInt?
+
+  accountCurrency    String    @db.Char(3)
+  plannedRiskMinor   BigInt?
+  plannedRiskPercent Decimal?  @db.Decimal(7, 4)
+  grossPnlMinor      BigInt?
+  commissionMinor    BigInt?
+  swapMinor          BigInt?
+  feesMinor          BigInt?
+  netPnlMinor        BigInt?
+  /// How the stored result was produced: JOURNAL_CALCULATED (engine) or
+  /// MANUAL_ENTRY (user's own number). Manual results are never overwritten.
+  pnlMethod          PnlMethod @default(MANUAL_ENTRY)
+  /// Quote→account conversion rate used for calculated results, if any.
+  conversionRate     Decimal?  @db.Decimal(18, 8)
+  rMultiple          Decimal?  @db.Decimal(10, 4)
+
+  openAt          DateTime
+  closeAt         DateTime?
+  entryTimeframe  String?
+  higherTimeframe String?
+  session         String?
+
+  entryReasoning   String?
+  exitReasoning    String?
+  managementNotes  String?
+  emotionsBefore   String?
+  emotionsDuring   String?
+  emotionsAfter    String?
+  disciplineRating Int?
+  lessonsLearned   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account     TradingAccount?   @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  strategy    TradingStrategy?  @relation(fields: [strategyId], references: [id], onDelete: SetNull)
+  setup       TradingSetup?     @relation(fields: [setupId], references: [id], onDelete: SetNull)
+  screenshots TradeScreenshot[]
+  mistakes    TradeMistakeLog[]
+
+  @@index([userId, status])
+  @@index([userId, closeAt])
+  @@index([userId, accountId])
+  @@index([userId, symbol])
+  @@index([userId, strategyId])
+  @@map("journal_trades")
+}
+
+/// Private chart screenshots / attachments. Bytes live behind the storage
+/// adapter; access flows ONLY through an ownership-checked route.
+model TradeScreenshot {
+  id           String         @id @default(cuid())
+  tradeId      String
+  userId       String
+  kind         ScreenshotKind @default(CHART)
+  storageKey   String         @unique
+  mimeType     String
+  sizeBytes    Int
+  originalName String
+  createdAt    DateTime       @default(now())
+
+  trade JournalTrade @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tradeId])
+  @@map("trade_screenshots")
+}
+
+/// User's reusable mistake catalogue (editable/removable). Logs snapshot the
+/// label so history survives catalogue edits.
+model TradingMistake {
+  id        String   @id @default(cuid())
+  userId    String
+  label     String
+  archived  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, label])
+  @@index([userId])
+  @@map("trading_mistakes")
+}
+
+/// A mistake attached to one trade (label snapshot for stable history).
+model TradeMistakeLog {
+  id        String   @id @default(cuid())
+  tradeId   String
+  userId    String
+  label     String
+  createdAt DateTime @default(now())
+
+  trade JournalTrade @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+
+  @@index([userId, label])
+  @@index([tradeId])
+  @@map("trade_mistake_logs")
+}
+
+/// Personal discipline rules (tracking preferences, not broker enforcement).
+model TradingRule {
+  id        String          @id @default(cuid())
+  userId    String
+  ruleType  TradingRuleType
+  value     String
+  active    Boolean         @default(true)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, ruleType])
+  @@map("trading_rules")
+}
+
+/// Weekly / monthly self-reviews.
+model TradeReview {
+  id                   String           @id @default(cuid())
+  userId               String
+  accountId            String?
+  periodType           ReviewPeriodType
+  periodStart          DateTime
+  periodEnd            DateTime
+  tradesReviewed       Int              @default(0)
+  bestDecisions        String?
+  poorDecisions        String?
+  repeatedMistakes     String?
+  lessonsLearned       String?
+  strategyObservations String?
+  improvementGoals     String?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account TradingAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@index([userId, periodStart])
+  @@map("trade_reviews")
+}
+
+/// Per-user journal preferences (one row per user).
+model JournalPreferences {
+  userId                String   @id
+  timezone              String   @default("UTC")
+  defaultAccountId      String?
+  defaultRiskPercent    Decimal? @db.Decimal(7, 4)
+  defaultSession        String?
+  defaultEntryTimeframe String?
+  updatedAt             DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("journal_preferences")
+}
+
+enum TradingAccountType {
+  DEMO
+  LIVE
+}
+
+enum TradeInstrumentCategory {
+  FX_MAJOR
+  FX_MINOR
+  JPY_QUOTE
+  METAL
+  INDEX
+  CRYPTO
+  COMMODITY
+  CUSTOM
+}
+
+enum TradeDirection {
+  BUY
+  SELL
+}
+
+enum TradeStatus {
+  OPEN
+  CLOSED
+  CANCELLED
+}
+
+enum PnlMethod {
+  JOURNAL_CALCULATED
+  MANUAL_ENTRY
+}
+
+enum ScreenshotKind {
+  ENTRY
+  EXIT
+  CHART
+  NOTES
+}
+
+enum TradingRuleType {
+  MAX_RISK_PER_TRADE
+  MAX_TRADES_PER_DAY
+  PREFERRED_SESSIONS
+  REQUIRED_ENTRY_CONFIRMATION
+  MIN_RISK_REWARD
+  DAILY_LOSS_LIMIT
+}
+
+enum ReviewPeriodType {
+  WEEKLY
+  MONTHLY
+}
+
+// ---------------------------------------------------------------------------
+// Phase 08 — AI journal assistant. Every user-owned row carries userId;
+// conversations cascade to messages; feedback is unique per user+message.
+// Provider credentials are NEVER stored — configuration is server env only.
+// ---------------------------------------------------------------------------
+
+/// One chat conversation. Ownership: userId, enforced at the query level.
+model AIJournalConversation {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String   @default("New conversation")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages AIJournalMessage[]
+
+  @@index([userId, updatedAt])
+  @@map("ai_journal_conversations")
+}
+
+/// One persisted chat message (user or assistant). Usage metadata is stored
+/// per assistant message; message content is the user's own record.
+model AIJournalMessage {
+  id             String        @id @default(cuid())
+  conversationId String
+  userId         String
+  role           AIMessageRole
+  content        String
+  provider       String?
+  model          String?
+  inputTokens    Int?
+  outputTokens   Int?
+  latencyMs      Int?
+  /// The data period label that context was built for (e.g. "This month").
+  contextPeriod  String?
+  contextNote    String?
+  createdAt      DateTime      @default(now())
+
+  conversation AIJournalConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  feedback     AIJournalFeedback[]
+
+  @@index([userId, createdAt])
+  @@index([conversationId, createdAt])
+  @@map("ai_journal_messages")
+}
+
+/// Deterministic insight (backend-computed) with optional AI narrative.
+/// Evidence JSON carries metric, value, period, trade count, filters,
+/// limitations and owned trade references.
+model AIJournalInsight {
+  id               String           @id @default(cuid())
+  userId           String
+  kind             String
+  title            String
+  description      String
+  evidence         Json
+  narrative        String?
+  provider         String?
+  model            String?
+  periodStart      DateTime
+  periodEnd        DateTime
+  evidenceStrength EvidenceStrength
+  status           InsightStatus    @default(NEW)
+  createdAt        DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, status])
+  @@map("ai_journal_insights")
+}
+
+/// An AI-generated weekly/monthly/custom review over the user's journal.
+/// Deterministic journal data is stored separately from AI interpretation.
+model AIJournalReview {
+  id           String             @id @default(cuid())
+  userId       String
+  periodType   AIReviewPeriodType
+  periodStart  DateTime
+  periodEnd    DateTime
+  journalData  Json
+  aiSections   Json?
+  provider     String?
+  model        String?
+  inputTokens  Int?
+  outputTokens Int?
+  createdAt    DateTime           @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, periodStart])
+  @@map("ai_journal_reviews")
+}
+
+/// A personal improvement plan (educational; the student stays in control).
+model AIJournalGoal {
+  id                 String       @id @default(cuid())
+  userId             String
+  title              String
+  description        String?
+  evidence           Json?
+  startDate          DateTime     @default(now())
+  targetDate         DateTime?
+  objective          String
+  completionCriteria String
+  status             AIPlanStatus @default(ACTIVE)
+  progressNotes      String?
+  completedAt        DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("ai_journal_goals")
+}
+
+/// Feedback on an assistant message (one per user per message).
+model AIJournalFeedback {
+  id        String         @id @default(cuid())
+  messageId String
+  userId    String
+  rating    FeedbackRating
+  comment   String?
+  createdAt DateTime       @default(now())
+
+  message AIJournalMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, messageId])
+  @@map("ai_journal_feedback")
+}
+
+/// Token/request accounting per user (privacy: no prompt content stored).
+model AIUsageRecord {
+  id           String   @id @default(cuid())
+  userId       String
+  provider     String
+  model        String
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  status       String
+  kind         String
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("ai_usage_records")
+}
+
+enum AIMessageRole {
+  USER
+  ASSISTANT
+}
+
+enum EvidenceStrength {
+  VERY_LIMITED
+  PRELIMINARY
+  SUBSTANTIAL
+}
+
+enum InsightStatus {
+  NEW
+  DISMISSED
+}
+
+enum AIReviewPeriodType {
+  WEEKLY
+  MONTHLY
+  CUSTOM
+}
+
+enum FeedbackRating {
+  UP
+  DOWN
+}
+
+enum AIPlanStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+// ---------------------------------------------------------------------------
+// Phase 09 — AI Forex tutor & personalized learning assistant.
+// Reuses Phase 08 provider abstraction and AIUsageRecord (kind="tutor-*").
+// Retrieval: Postgres native FTS + trigram (no pgvector available in this
+// deployment); access filters are applied in the retrieval service BEFORE any
+// chunk can leave the database. Practice quizzes are student-scoped and
+// separate from the graded Phase 04 course quiz engine.
+// ---------------------------------------------------------------------------
+
+/// One tutor chat conversation (general Forex or course-aware).
+model TutorConversation {
+  id        String        @id @default(cuid())
+  userId    String
+  title     String        @default("New conversation")
+  mode      TutorMode     @default(DETAILED)
+  level     Difficulty    @default(BEGINNER)
+  language  TutorLanguage @default(EN)
+  /// Optional course/lesson scope for course-aware chats.
+  courseId  String?
+  lessonId  String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages TutorMessage[]
+  course   Course?        @relation("TutorConversationCourse", fields: [courseId], references: [id], onDelete: SetNull)
+  lesson   Lesson?        @relation("TutorConversationLesson", fields: [lessonId], references: [id], onDelete: SetNull)
+
+  @@index([userId, updatedAt])
+  @@map("tutor_conversations")
+}
+
+/// One tutor message. Citations reference the knowledge used for the answer.
+model TutorMessage {
+  id             String           @id @default(cuid())
+  conversationId String
+  userId         String
+  role           AIMessageRole
+  kind           TutorMessageKind @default(CHAT)
+  content        String
+  provider       String?
+  model          String?
+  inputTokens    Int?
+  outputTokens   Int?
+  latencyMs      Int?
+  citations      Json?
+  createdAt      DateTime         @default(now())
+
+  conversation TutorConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  feedback     TutorFeedback[]
+
+  @@index([userId, createdAt])
+  @@index([conversationId, createdAt])
+  @@map("tutor_messages")
+}
+
+/// Feedback on a tutor answer (one per user per message).
+model TutorFeedback {
+  id        String         @id @default(cuid())
+  messageId String
+  userId    String
+  rating    FeedbackRating
+  comment   String?
+  createdAt DateTime       @default(now())
+
+  message TutorMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, messageId])
+  @@map("tutor_feedback")
+}
+
+/// Per-user tutor preferences (level, answer style, language).
+model TutorPreference {
+  userId      String           @id
+  level       Difficulty       @default(BEGINNER)
+  answerStyle TutorAnswerStyle @default(CONCISE)
+  language    TutorLanguage    @default(EN)
+  updatedAt   DateTime         @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("tutor_preferences")
+}
+
+/// An educational knowledge source registered for the tutor knowledge base.
+/// Content enters the shared index ONLY after admin approval (APPROVED).
+model KnowledgeSource {
+  id             String                    @id @default(cuid())
+  title          String
+  sourceType     KnowledgeSourceType
+  accessLevel    KnowledgeAccessLevel      @default(PUBLIC)
+  status         KnowledgeProcessingStatus @default(PENDING)
+  approval       KnowledgeApproval         @default(PENDING_APPROVAL)
+  courseId       String?
+  lessonId       String?
+  moduleId       String?
+  contentVersion Int                       @default(1)
+  /// Uploaded/linked document metadata (null for lesson/article sources).
+  fileName       String?
+  mimeType       String?
+  sizeBytes      Int?
+  externalUrl    String?
+  textHash       String?
+  extractedText  String?
+  chunkCount     Int                       @default(0)
+  error          String?
+  approvedById   String?
+  createdById    String
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+
+  chunks     KnowledgeChunk[]
+  jobs       KnowledgeProcessingJob[]
+  course     Course?                  @relation("KnowledgeSourceCourse", fields: [courseId], references: [id], onDelete: SetNull)
+  lesson     Lesson?                  @relation("KnowledgeSourceLesson", fields: [lessonId], references: [id], onDelete: SetNull)
+  createdBy  User                     @relation("KnowledgeSourceCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  approvedBy User?                    @relation("KnowledgeSourceApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, approval])
+  @@index([courseId])
+  @@map("knowledge_sources")
+}
+
+/// A searchable chunk of a knowledge source. Access is enforced via the
+/// source (accessLevel + course/lesson) in the retrieval service.
+model KnowledgeChunk {
+  id           String   @id @default(cuid())
+  sourceId     String
+  ordinal      Int
+  sectionTitle String?
+  content      String
+  contentHash  String
+  createdAt    DateTime @default(now())
+
+  source KnowledgeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceId, ordinal])
+  @@index([sourceId])
+  @@map("knowledge_chunks")
+}
+
+/// Processing pipeline audit row per run (extract → chunk → index).
+model KnowledgeProcessingJob {
+  id         String                    @id @default(cuid())
+  sourceId   String
+  status     KnowledgeProcessingStatus
+  detail     String?
+  error      String?
+  startedAt  DateTime                  @default(now())
+  finishedAt DateTime?
+
+  source KnowledgeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@index([sourceId, startedAt])
+  @@map("knowledge_processing_jobs")
+}
+
+/// Structured Forex topic library entry (seeded from the curriculum design).
+model TutorTopic {
+  id                String             @id @default(cuid())
+  slug              String             @unique
+  title             String
+  category          TutorTopicCategory
+  description       String
+  difficulty        Difficulty
+  objectives        Json
+  relatedTopicSlugs Json               @default("[]")
+  lessonLinks       Json               @default("[]")
+  contentMd         String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([category, difficulty])
+  @@map("tutor_topics")
+}
+
+/// A student's revision flashcard (personal; never shared).
+model TutorFlashcard {
+  id         String              @id @default(cuid())
+  userId     String
+  question   String
+  answer     String
+  example    String?
+  topicSlug  String?
+  difficulty Difficulty          @default(BEGINNER)
+  sourceType FlashcardSourceType
+  sourceRef  Json?
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+
+  user     User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  progress FlashcardProgress[]
+
+  @@index([userId, updatedAt])
+  @@index([userId, topicSlug])
+  @@map("tutor_flashcards")
+}
+
+/// Leitner-box spaced-repetition state for a flashcard (documented: boxes
+/// 1–5 with 1/2/4/8/16-day intervals; "understood" is an explicit user mark).
+model FlashcardProgress {
+  id             String          @id @default(cuid())
+  cardId         String
+  userId         String
+  box            Int             @default(1)
+  dueAt          DateTime        @default(now())
+  lastReviewedAt DateTime?
+  reviewCount    Int             @default(0)
+  correctCount   Int             @default(0)
+  status         FlashcardStatus @default(REVIEWING)
+
+  card TutorFlashcard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  user User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([cardId, userId])
+  @@index([userId, dueAt])
+  @@map("flashcard_progress")
+}
+
+/// An AI-generated PRACTICE quiz (student-scoped; distinct from the graded
+/// Phase 04 course quiz engine). Correct answers are server-side only.
+model TutorPracticeQuiz {
+  id         String             @id @default(cuid())
+  userId     String
+  title      String
+  topicSlug  String?
+  courseId   String?
+  lessonId   String?
+  difficulty Difficulty
+  status     PracticeQuizStatus @default(READY)
+  createdAt  DateTime           @default(now())
+
+  user      User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questions TutorPracticeQuestion[]
+  attempts  TutorPracticeAttempt[]
+
+  @@index([userId, createdAt])
+  @@map("tutor_practice_quizzes")
+}
+
+model TutorPracticeQuestion {
+  id            String               @id @default(cuid())
+  quizId        String
+  ordinal       Int
+  type          PracticeQuestionType
+  prompt        String
+  options       Json?
+  correctAnswer Json
+  explanation   String?
+  sourceRef     Json?
+  points        Int                  @default(1)
+
+  quiz TutorPracticeQuiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([quizId, ordinal])
+  @@map("tutor_practice_questions")
+}
+
+model TutorPracticeAttempt {
+  id           String   @id @default(cuid())
+  quizId       String
+  userId       String
+  answers      Json
+  scorePercent Int
+  perQuestion  Json
+  aiGraded     Json?
+  createdAt    DateTime @default(now())
+
+  quiz TutorPracticeQuiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("tutor_practice_attempts")
+}
+
+/// Personalized learning recommendation (deterministically derived).
+model TutorRecommendation {
+  id          String               @id @default(cuid())
+  userId      String
+  kind        RecommendationKind
+  title       String
+  description String
+  evidence    Json
+  targetRef   Json?
+  status      RecommendationStatus @default(OPEN)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("tutor_recommendations")
+}
+
+enum TutorMode {
+  SIMPLE
+  DETAILED
+  STEP_BY_STEP
+  EXAMPLE
+  COMPARE
+  REVISION
+  ASK_ME
+  QUIZ_ME
+}
+
+enum TutorLanguage {
+  EN
+  HA
+}
+
+enum TutorAnswerStyle {
+  CONCISE
+  DETAILED
+}
+
+enum TutorMessageKind {
+  CHAT
+  SUMMARY
+}
+
+enum KnowledgeSourceType {
+  LESSON
+  ARTICLE
+  PDF
+  NOTE
+  EXTERNAL
+  INSTRUCTOR
+}
+
+enum KnowledgeAccessLevel {
+  PUBLIC
+  ENROLLED
+  PREMIUM
+}
+
+enum KnowledgeProcessingStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+  ARCHIVED
+}
+
+enum KnowledgeApproval {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+}
+
+enum TutorTopicCategory {
+  FOREX_FOUNDATIONS
+  TECHNICAL_ANALYSIS
+  SMART_MONEY_CONCEPTS
+  ICT_CONCEPTS
+  CRT
+  RISK_MANAGEMENT
+  TRADING_PSYCHOLOGY
+}
+
+enum FlashcardSourceType {
+  LESSON
+  TOPIC
+  MANUAL
+}
+
+enum FlashcardStatus {
+  REVIEWING
+  UNDERSTOOD
+}
+
+enum PracticeQuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  SHORT_ANSWER
+  CONCEPT
+}
+
+enum PracticeQuizStatus {
+  READY
+  ARCHIVED
+}
+
+enum RecommendationKind {
+  REVIEW_TOPIC
+  PREREQUISITE_LESSON
+  PRACTICE_CONCEPT
+  RETRY_QUIZ
+  NEXT_MODULE
+}
+
+enum RecommendationStatus {
+  OPEN
+  ACCEPTED
+  DISMISSED
+  DONE
+}
+
+// =============================================================================
+// Phase 10 — Community, discussion forums & student collaboration
+// =============================================================================
+
+/// A community space (topic-based board). COURSE-type spaces are tied to a
+/// course; their threads additionally require course access (enrollment).
+model CommunitySpace {
+  id          String               @id @default(cuid())
+  slug        String               @unique
+  name        String
+  description String
+  /// GENERAL topic board or COURSE-bound discussion space.
+  kind        CommunitySpaceKind   @default(GENERAL)
+  courseId    String?
+  /// OPEN = every signed-in student can post; STAFF_ONLY = only staff can post
+  /// (e.g. Academy Announcements); everyone may read.
+  posting     CommunityPosting     @default(OPEN)
+  status      CommunitySpaceStatus @default(ACTIVE)
+  sortOrder   Int                  @default(0)
+  createdById String?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  course    Course?            @relation("CommunitySpaceCourse", fields: [courseId], references: [id], onDelete: SetNull)
+  createdBy User?              @relation("CommunitySpaceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  threads   DiscussionThread[]
+  follows   SpaceFollow[]
+
+  @@index([status, sortOrder])
+  @@index([courseId])
+  @@map("community_spaces")
+}
+
+/// A discussion thread inside a space. Q&A threads track an accepted answer.
+/// Moderation is soft: REMOVED threads stay in the DB (restoreable) but are
+/// excluded from every reader except moderators and the author.
+model DiscussionThread {
+  id             String                 @id @default(cuid())
+  spaceId        String
+  authorId       String
+  title          String
+  type           DiscussionType         @default(GENERAL)
+  bodyMd         String
+  /// Sanitized HTML rendered server-side at write time — never client input.
+  bodyHtml       String
+  /// Plain text used for full-text search (markdown syntax stripped).
+  bodyPlain      String
+  tags           String[]               @default([])
+  status         CommunityContentStatus @default(VISIBLE)
+  pinned         Boolean                @default(false)
+  locked         Boolean                @default(false)
+  /// Q&A: the accepted DiscussionPost (null until accepted).
+  acceptedPostId String?                @unique
+  replyCount     Int                    @default(0)
+  reactionCount  Int                    @default(0)
+  lastPostAt     DateTime?
+  /// Optional course/lesson binding (COURSE_QUESTION + lesson discussions).
+  courseId       String?
+  lessonId       String?
+  removedById    String?
+  removedAt      DateTime?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  space        CommunitySpace       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  author       User                 @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  acceptedPost DiscussionPost?      @relation("ThreadAcceptedPost", fields: [acceptedPostId], references: [id], onDelete: SetNull)
+  removedBy    User?                @relation("ThreadRemovedBy", fields: [removedById], references: [id], onDelete: SetNull)
+  posts        DiscussionPost[]
+  reactions    DiscussionReaction[]
+  bookmarks    DiscussionBookmark[]
+  follows      DiscussionFollow[]
+  course       Course?              @relation("CommunityThreadCourse", fields: [courseId], references: [id], onDelete: SetNull)
+  lesson       Lesson?              @relation("CommunityThreadLesson", fields: [lessonId], references: [id], onDelete: SetNull)
+
+  @@index([spaceId, status, pinned, lastPostAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([courseId, status])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("discussion_threads")
+}
+
+/// A post (reply) inside a thread. parentPostId builds the reply tree — the
+/// service layer caps nesting depth so rendering can never recurse deeply.
+model DiscussionPost {
+  id           String                 @id @default(cuid())
+  threadId     String
+  authorId     String
+  parentPostId String?
+  /// Depth of nesting (0 = top-level reply); capped by the service layer.
+  depth        Int                    @default(0)
+  bodyMd       String
+  bodyHtml     String
+  bodyPlain    String
+  status       CommunityContentStatus @default(VISIBLE)
+  acceptedAt   DateTime?
+  editedAt     DateTime?
+  removedById  String?
+  removedAt    DateTime?
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+
+  thread           DiscussionThread     @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author           User                 @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parentPost       DiscussionPost?      @relation("PostReplies", fields: [parentPostId], references: [id], onDelete: SetNull)
+  replies          DiscussionPost[]     @relation("PostReplies")
+  acceptedByThread DiscussionThread?    @relation("ThreadAcceptedPost")
+  removedBy        User?                @relation("PostRemovedBy", fields: [removedById], references: [id], onDelete: SetNull)
+  reactions        DiscussionReaction[]
+  mentions         DiscussionMention[]
+
+  @@index([threadId, status, createdAt])
+  @@index([parentPostId])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@map("discussion_posts")
+}
+
+/// One reaction per user per target; changing the reaction updates the row.
+model DiscussionReaction {
+  id         String         @id @default(cuid())
+  userId     String
+  targetType ReactionTarget
+  /// Id of the targeted thread or post (non-null dedupe key).
+  targetId   String
+  threadId   String?
+  postId     String?
+  reaction   ReactionKind
+  createdAt  DateTime       @default(now())
+
+  user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  thread DiscussionThread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  post   DiscussionPost?   @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, targetType, targetId])
+  @@index([threadId])
+  @@index([postId])
+  @@index([targetId])
+  @@map("discussion_reactions")
+}
+
+model DiscussionBookmark {
+  id        String   @id @default(cuid())
+  userId    String
+  threadId  String
+  createdAt DateTime @default(now())
+
+  user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  thread DiscussionThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, threadId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("discussion_bookmarks")
+}
+
+model SpaceFollow {
+  id        String   @id @default(cuid())
+  userId    String
+  spaceId   String
+  createdAt DateTime @default(now())
+
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  space CommunitySpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, spaceId])
+  @@index([spaceId])
+  @@map("space_follows")
+}
+
+model DiscussionFollow {
+  id        String   @id @default(cuid())
+  userId    String
+  threadId  String
+  createdAt DateTime @default(now())
+
+  user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  thread DiscussionThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, threadId])
+  @@index([threadId])
+  @@map("discussion_follows")
+}
+
+/// A resolved @username mention (dedupe basis for notification + display).
+model DiscussionMention {
+  id              String   @id @default(cuid())
+  postId          String
+  mentionedUserId String
+  createdById     String
+  createdAt       DateTime @default(now())
+
+  post          DiscussionPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  mentionedUser User           @relation("MentionedUser", fields: [mentionedUserId], references: [id], onDelete: Cascade)
+  createdBy     User           @relation("MentionCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@unique([postId, mentionedUserId])
+  @@index([mentionedUserId, createdAt(sort: Desc)])
+  @@map("discussion_mentions")
+}
+
+/// A user-submitted report. One report per reporter per target; the moderator
+/// queue dedupes identical open reports on the same target.
+model CommunityReport {
+  id             String                @id @default(cuid())
+  reporterId     String
+  targetType     ReportTargetType
+  /// Id of the reported thread, post, or user (non-null dedupe key).
+  targetId       String
+  threadId       String?
+  postId         String?
+  reportedUserId String?
+  reason         ReportReason
+  details        String?
+  status         CommunityReportStatus @default(OPEN)
+  reviewedById   String?
+  reviewedAt     DateTime?
+  resolutionNote String?
+  actionId       String?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  reporter   User  @relation("CommunityReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("CommunityReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([reporterId, targetType, targetId])
+  @@index([status, createdAt(sort: Desc)])
+  @@index([reporterId])
+  @@map("community_reports")
+}
+
+/// Immutable moderation history row; also mirrored into the admin audit log.
+model ModerationAction {
+  id           String               @id @default(cuid())
+  moderatorId  String
+  action       ModerationActionKind
+  targetType   ReportTargetType
+  threadId     String?
+  postId       String?
+  targetUserId String?
+  reportId     String?
+  reason       String?
+  metadata     Json?
+  createdAt    DateTime             @default(now())
+
+  moderator  User  @relation(fields: [moderatorId], references: [id], onDelete: Cascade)
+  targetUser User? @relation("ModerationTargetUser", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  @@index([moderatorId, createdAt(sort: Desc)])
+  @@index([targetUserId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+  @@map("moderation_actions")
+}
+
+/// A user block. One-sided visibility: the blocker never sees the blocked
+/// user's community content; a blocked pair can never interact.
+model CommunityBlock {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  blocker User @relation("CommunityBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("CommunityBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("community_blocks")
+}
+
+/// Global community configuration (single row, id fixed to "default").
+model CommunitySettings {
+  id             String   @id @default("default")
+  postingEnabled Boolean  @default(true)
+  guidelinesMd   String?
+  updatedById    String?
+  updatedAt      DateTime @updatedAt
+
+  updatedBy User? @relation("CommunitySettingsEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("community_settings")
+}
+
+// --- Phase 10 enums ----------------------------------------------------------
+
+enum CommunitySpaceKind {
+  GENERAL
+  COURSE
+}
+
+enum CommunityPosting {
+  OPEN
+  STAFF_ONLY
+}
+
+enum CommunitySpaceStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum DiscussionType {
+  GENERAL
+  QUESTION
+  EDUCATIONAL_ANALYSIS
+  STRATEGY_DISCUSSION
+  ANNOUNCEMENT
+  COURSE_QUESTION
+}
+
+enum CommunityContentStatus {
+  VISIBLE
+  REMOVED
+}
+
+enum ReactionTarget {
+  THREAD
+  POST
+}
+
+enum ReactionKind {
+  HELPFUL
+  INSIGHTFUL
+  SUPPORT
+}
+
+enum ReportTargetType {
+  THREAD
+  POST
+  USER
+}
+
+enum ReportReason {
+  SPAM
+  SCAM
+  HARASSMENT
+  ABUSIVE_CONTENT
+  MISLEADING_FINANCIAL_CLAIMS
+  PRIVACY_VIOLATION
+  INAPPROPRIATE_CONTENT
+  OTHER
+}
+
+enum CommunityReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+}
+
+enum ModerationActionKind {
+  REMOVE_THREAD
+  RESTORE_THREAD
+  REMOVE_POST
+  RESTORE_POST
+  PIN_THREAD
+  UNPIN_THREAD
+  LOCK_THREAD
+  UNLOCK_THREAD
+  WARN_USER
+  SUSPEND_COMMUNITY_ACCESS
+  LIFT_COMMUNITY_SUSPENSION
+  BAN_USER
+  UNBAN_USER
+  DISMISS_REPORT
+}
+
+enum CommunityStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+}
+
+// =============================================================================
+// Phase 11 — Live classes, webinars & session management
+// =============================================================================
+
+/// A live learning session (class, webinar, workshop, Q&A, mentorship…).
+/// Timestamps are UTC; `timezone` retains the presenter's IANA zone for
+/// display. meetingUrl is server-only — it never reaches page source.
+model LiveSession {
+  id                   String                @id @default(cuid())
+  slug                 String                @unique
+  title                String
+  summary              String
+  descriptionMd        String
+  /// Sanitized HTML rendered server-side at write time.
+  descriptionHtml      String
+  descriptionPlain     String
+  type                 LiveSessionType
+  categoryId           String?
+  status               LiveSessionStatus     @default(DRAFT)
+  startsAt             DateTime
+  endsAt               DateTime
+  timezone             String                @default("UTC")
+  capacity             Int?
+  /// Atomic capacity guard — incremented only inside the registration
+  /// transaction when `registrationCount < capacity` still holds.
+  registrationCount    Int                   @default(0)
+  waitlistEnabled      Boolean               @default(false)
+  registrationDeadline DateTime?
+  visibility           LiveSessionVisibility @default(MEMBERS)
+  /// Minutes before startsAt when the join action unlocks.
+  joinWindowMinutes    Int                   @default(15)
+  /// Admin-curated featured flag (no invented popularity).
+  featured             Boolean               @default(false)
+  providerId           String?
+  meetingUrl           String?
+  meetingInstructions  String?
+  courseId             String?
+  lessonId             String?
+  communityThreadId    String?
+  communitySpaceId     String?
+  /// Shared check-in code hash (SHA-256); valid from the join window until
+  /// endsAt + CHECKIN_GRACE_MINUTES. Instructors see the code; never students.
+  checkinCodeHash      String?
+  createdById          String?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  category      LiveSessionCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  provider      LiveSessionProvider?      @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  createdBy     User?                     @relation("LiveSessionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  course        Course?                   @relation("LiveSessionCourse", fields: [courseId], references: [id], onDelete: SetNull)
+  lesson        Lesson?                   @relation("LiveSessionLesson", fields: [lessonId], references: [id], onDelete: SetNull)
+  instructors   LiveSessionInstructor[]
+  registrations LiveSessionRegistration[]
+  attendance    LiveSessionAttendance[]
+  resources     LiveSessionResource[]
+  recording     LiveSessionRecording?
+  reminders     LiveSessionReminder[]
+  feedback      LiveSessionFeedback[]
+  auditLogs     LiveSessionAuditLog[]
+
+  @@index([status, startsAt])
+  @@index([status, featured, startsAt])
+  @@index([startsAt])
+  @@index([courseId, status])
+  @@map("live_sessions")
+}
+
+/// Instructor co-presenter assignment. Instructors manage only sessions they
+/// are assigned to (admins manage all).
+model LiveSessionInstructor {
+  id        String                    @id @default(cuid())
+  sessionId String
+  userId    String
+  role      LiveSessionInstructorRole @default(LEAD)
+  createdAt DateTime                  @default(now())
+
+  session LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User        @relation("LiveSessionInstructorUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, userId])
+  @@index([userId])
+  @@map("live_session_instructors")
+}
+
+/// One registration row per student per session. Re-registering after a
+/// cancellation re-activates the same row (capacity-guarded).
+model LiveSessionRegistration {
+  id               String                 @id @default(cuid())
+  sessionId        String
+  userId           String
+  status           LiveRegistrationStatus @default(REGISTERED)
+  /// WAITLISTED position (lower = earlier); null otherwise.
+  waitlistPosition Int?
+  registeredAt     DateTime               @default(now())
+  cancelledAt      DateTime?
+  notes            String?
+  updatedAt        DateTime               @updatedAt
+
+  session   LiveSession           @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user      User                  @relation("LiveSessionRegistrant", fields: [userId], references: [id], onDelete: Cascade)
+  reminders LiveSessionReminder[]
+
+  @@unique([sessionId, userId])
+  @@index([userId, status])
+  @@index([sessionId, status, waitlistPosition])
+  @@map("live_session_registrations")
+}
+
+/// Attendance is recorded, never assumed: registration ≠ attendance.
+model LiveSessionAttendance {
+  id              String               @id @default(cuid())
+  sessionId       String
+  userId          String
+  status          LiveAttendanceStatus @default(ABSENT)
+  method          LiveAttendanceMethod
+  /// Verified join/leave instants only (check-in code or provider data).
+  joinAt          DateTime?
+  leaveAt         DateTime?
+  /// Only set when derived from reliable provider data (never fabricated).
+  durationMinutes Int?
+  recordedById    String
+  updatedAt       DateTime             @updatedAt
+
+  session LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User        @relation("LiveSessionAttendee", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, userId])
+  @@index([userId, status])
+  @@map("live_session_attendance")
+}
+
+/// Downloadable/reference materials. storageKey follows the Phase 07 pattern:
+/// random UUID + extension, bytes served only through the access-checked route.
+model LiveSessionResource {
+  id           String           @id @default(cuid())
+  sessionId    String
+  title        String
+  kind         LiveResourceKind
+  storageKey   String?
+  externalUrl  String?
+  mimeType     String?
+  sizeBytes    Int?
+  visibleFrom  DateTime?
+  uploadedById String
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  session    LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  uploadedBy User        @relation("LiveResourceUploader", fields: [uploadedById], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, kind])
+  @@map("live_session_resources")
+}
+
+/// Replay metadata. Access is resolved server-side from status + accessLevel.
+model LiveSessionRecording {
+  id            String           @id @default(cuid())
+  sessionId     String           @unique
+  title         String
+  description   String?
+  provider      String?
+  url           String?
+  storageKey    String?
+  status        LiveReplayStatus @default(NOT_AVAILABLE)
+  accessLevel   LiveReplayAccess @default(SESSION_ACCESS)
+  publishedAt   DateTime?
+  publishedById String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  session     LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  publishedBy User?       @relation("LiveRecordingPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  @@index([status, publishedAt(sort: Desc)])
+  @@map("live_session_recordings")
+}
+
+/// Reminder/delivery jobs. Unique (session,user,kind) makes every job
+/// idempotent — retries and sweeps cannot double-send.
+model LiveSessionReminder {
+  id             String                     @id @default(cuid())
+  sessionId      String
+  registrationId String?
+  userId         String
+  kind           LiveReminderKind
+  scheduledFor   DateTime
+  status         LiveReminderDeliveryStatus @default(PENDING)
+  sentAt         DateTime?
+  error          String?
+  createdAt      DateTime                   @default(now())
+
+  session      LiveSession              @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  registration LiveSessionRegistration? @relation(fields: [registrationId], references: [id], onDelete: SetNull)
+  user         User                     @relation("LiveSessionReminderUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, userId, kind])
+  @@index([status, scheduledFor])
+  @@map("live_session_reminders")
+}
+
+/// Meeting provider configuration. EXTERNAL_LINK is the implemented driver;
+/// API/EMBEDDED drivers exist behind the same interface and report truthful
+/// "not configured" states until credentials exist.
+model LiveSessionProvider {
+  id             String           @id @default(cuid())
+  slug           String           @unique
+  name           String
+  kind           LiveProviderKind @default(EXTERNAL_LINK)
+  /// Hosts allowed for meeting links / embeds (defense in depth).
+  allowedDomains String[]         @default([])
+  enabled        Boolean          @default(true)
+  config         Json?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  sessions LiveSession[]
+
+  @@map("live_session_providers")
+}
+
+/// Optional post-session feedback, one per participant per session.
+model LiveSessionFeedback {
+  id               String   @id @default(cuid())
+  sessionId        String
+  userId           String
+  overall          Int
+  clarity          Int?
+  instructorRating Int?
+  suggestion       String?
+  createdAt        DateTime @default(now())
+
+  session LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User        @relation("LiveSessionFeedbackUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, userId])
+  @@map("live_session_feedback")
+}
+
+/// Session-scoped audit trail (privileged actions, state transitions,
+/// attendance corrections). Privileged actions are also mirrored to the
+/// platform audit log.
+model LiveSessionAuditLog {
+  id         String   @id @default(cuid())
+  sessionId  String?
+  actorId    String
+  actorEmail String?
+  action     String
+  targetType String
+  targetId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  session LiveSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId, createdAt(sort: Desc)])
+  @@index([actorId, createdAt(sort: Desc)])
+  @@map("live_session_audit_logs")
+}
+
+/// Configurable session categories (admin-managed).
+model LiveSessionCategory {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  sessions LiveSession[]
+
+  @@map("live_session_categories")
+}
+
+// --- Phase 11 enums ----------------------------------------------------------
+
+enum LiveSessionType {
+  LIVE_CLASS
+  WEBINAR
+  WORKSHOP
+  QA_SESSION
+  MENTORSHIP
+  STRATEGY_REVIEW
+  COURSE_LIVE
+  COMMUNITY_SESSION
+}
+
+enum LiveSessionStatus {
+  DRAFT
+  PUBLISHED
+  SCHEDULED
+  LIVE
+  COMPLETED
+  CANCELLED
+  POSTPONED
+}
+
+enum LiveSessionVisibility {
+  PUBLIC
+  MEMBERS
+  PAID_MEMBERS
+  COURSE_ENROLLED
+  PRIVATE
+}
+
+enum LiveRegistrationStatus {
+  REGISTERED
+  WAITLISTED
+  CANCELLED
+  ATTENDED
+  ABSENT
+}
+
+enum LiveAttendanceStatus {
+  ATTENDED
+  PARTIAL
+  ABSENT
+}
+
+enum LiveAttendanceMethod {
+  MANUAL_INSTRUCTOR
+  MANUAL_ADMIN
+  CHECKIN_CODE
+  PROVIDER_IMPORT
+}
+
+enum LiveResourceKind {
+  PDF
+  SLIDES
+  WORKSHEET
+  IMAGE
+  EXTERNAL_LINK
+  OUTLINE
+  ASSIGNMENT
+}
+
+enum LiveReplayStatus {
+  NOT_AVAILABLE
+  PROCESSING
+  AVAILABLE
+  RESTRICTED
+  REMOVED
+}
+
+enum LiveReplayAccess {
+  SESSION_ACCESS
+  COURSE_ONLY
+  MEMBERS
+  PUBLIC
+}
+
+enum LiveReminderKind {
+  REMINDER_24H
+  REMINDER_1H
+  REMINDER_15M
+  SESSION_STARTING
+  SESSION_RESCHEDULED
+  SESSION_POSTPONED
+  SESSION_CANCELLED
+  SESSION_REPLAY
+  SESSION_RESOURCE
+  WAITLIST_PROMOTED
+}
+
+enum LiveReminderDeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+enum LiveProviderKind {
+  EXTERNAL_LINK
+  API
+  EMBEDDED
+}
+
+enum LiveSessionInstructorRole {
+  LEAD
+  SUPPORT
+}
+
+// =============================================================================
+// Phase 12 — Personalized learning paths, progress & gamification
+// =============================================================================
+
+/// Ordered stage inside a learning path (existing Phase 04 LearningPath).
+model LearningPathStage {
+  id          String   @id @default(cuid())
+  pathId      String
+  title       String
+  description String?
+  order       Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  path  LearningPath       @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  items LearningPathItem[]
+
+  @@unique([pathId, order])
+  @@map("learning_path_stages")
+}
+
+/// One curriculum item inside a stage. KIND courses resolve completion through
+/// CourseEnrollment, LESSON through LessonProgress, QUIZ through a passed
+/// QuizAttempt, ACTIVITY through qualifying StudySession time. Progress is
+/// never cached per item — it is computed from these source records.
+model LearningPathItem {
+  id               String               @id @default(cuid())
+  stageId          String
+  kind             LearningPathItemKind
+  courseId         String?
+  lessonId         String?
+  quizId           String?
+  title            String?
+  /// For ACTIVITY items: minimum qualifying study seconds and the anchor
+  /// course the study session must reference (server-verified data only).
+  minStudySeconds  Int?
+  anchorCourseId   String?
+  isRequired       Boolean              @default(true)
+  order            Int
+  estimatedMinutes Int?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  stage  LearningPathStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  course Course?           @relation("PathItemCourse", fields: [courseId], references: [id], onDelete: Cascade)
+  lesson Lesson?           @relation("PathItemLesson", fields: [lessonId], references: [id], onDelete: Cascade)
+  quiz   Quiz?             @relation("PathItemQuiz", fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@unique([stageId, order])
+  @@index([kind])
+  @@map("learning_path_items")
+}
+
+/// Student enrollment in a learning path. Unique per user+path — duplicate
+/// enrollments are impossible at the database level.
+model LearningPathEnrollment {
+  id          String               @id @default(cuid())
+  userId      String
+  pathId      String
+  via         PathEnrollmentVia    @default(SELF)
+  status      PathEnrollmentStatus @default(ACTIVE)
+  enrolledAt  DateTime             @default(now())
+  completedAt DateTime?
+
+  user User         @relation("PathEnrollments", fields: [userId], references: [id], onDelete: Cascade)
+  path LearningPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, pathId])
+  @@index([pathId])
+  @@map("learning_path_enrollments")
+}
+
+/// Forex education skill framework (seeded; admin-managed).
+model Skill {
+  id              String      @id @default(cuid())
+  slug            String      @unique
+  name            String
+  description     String
+  category        String
+  displayOrder    Int         @default(0)
+  /// Structured, declarative mastery criteria — no arbitrary code:
+  /// { lessonsRequired, quizzesRequired, passThresholdPercent,
+  ///   repeatEvidenceRequired, instructorVerificationRequired }
+  masteryCriteria Json
+  status          SkillStatus @default(ACTIVE)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  studentSkills StudentSkill[]
+  assessments   SkillAssessment[]
+
+  @@index([category, displayOrder])
+  @@map("skills")
+}
+
+/// Per-student mastery state for one skill. Status derives from stored
+/// evidence — never from "watched a lesson" alone.
+model StudentSkill {
+  id                 String       @id @default(cuid())
+  userId             String
+  skillId            String
+  mastery            MasteryLevel @default(NOT_STARTED)
+  /// Human-readable explanation of why the current mastery holds.
+  evidenceSummary    String?
+  /// True when the last transition was set by an authorized instructor
+  /// review (overrides automatic derivation until superseded by evidence).
+  instructorVerified Boolean      @default(false)
+  updatedAt          DateTime     @updatedAt
+
+  user  User  @relation("StudentSkills", fields: [userId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, skillId])
+  @@map("student_skills")
+}
+
+/// Evidence record backing a mastery level. Quiz/lesson evidence is written
+/// automatically from real activity; instructor reviews are manual + audited.
+model SkillAssessment {
+  id           String            @id @default(cuid())
+  userId       String
+  skillId      String
+  evidenceType SkillEvidenceType
+  sourceType   String
+  sourceId     String?
+  /// Result detail, e.g. quiz score percent or instructor verdict.
+  result       String?
+  notes        String?
+  examinerId   String?
+  createdAt    DateTime          @default(now())
+
+  user     User  @relation("SkillAssessments", fields: [userId], references: [id], onDelete: Cascade)
+  skill    Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  examiner User? @relation("SkillAssessmentsBy", fields: [examinerId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, skillId, evidenceType, sourceType, sourceId])
+  @@index([userId, skillId])
+  @@map("skill_assessments")
+}
+
+/// Configurable XP reward rule (admin-managed; seeded defaults).
+model XPRule {
+  id          String      @id @default(cuid())
+  eventType   XpEventType @unique
+  points      Int
+  description String
+  enabled     Boolean     @default(true)
+  updatedAt   DateTime    @updatedAt
+}
+
+/// Immutable XP ledger. Awards dedupe on idempotencyKey; corrections are
+/// compensating REVERSAL transactions — rows are never edited or deleted.
+model XPTransaction {
+  id                  String      @id @default(cuid())
+  userId              String
+  eventType           XpEventType
+  points              Int
+  reason              String
+  sourceType          String?
+  sourceId            String?
+  idempotencyKey      String      @unique
+  /// Points awarded through an explicit admin adjustment reference.
+  adminAdjustmentById String?
+  createdAt           DateTime    @default(now())
+
+  user User @relation("XpTransactions", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, eventType])
+  @@map("xp_transactions")
+}
+
+/// Configurable achievement with declarative criteria (no arbitrary code).
+model Achievement {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String
+  icon        String
+  category    String
+  rarityLabel String?
+  xpReward    Int      @default(0)
+  /// Declarative criteria: { metric, threshold } where metric ∈
+  /// lessonsCompleted | quizzesPassed | coursesCompleted | streakDays |
+  /// goalsCompleted | pathsEnrolled | riskLessonsCompleted
+  criteria    Json
+  isActive    Boolean  @default(true)
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  earned StudentAchievement[]
+
+  @@map("achievements")
+}
+
+/// One award per student per achievement (unique). earnedAt is immutable.
+model StudentAchievement {
+  id               String   @id @default(cuid())
+  userId           String
+  achievementId    String
+  earnedAt         DateTime @default(now())
+  /// Metric values at award time (provenance snapshot).
+  progressSnapshot Json?
+
+  user        User        @relation("StudentAchievements", fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@map("student_achievements")
+}
+
+/// Cached streak summary; recalculated deterministically from source events
+/// (lesson completions, passed quizzes, qualifying study sessions).
+model StudentStreak {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  timezone          String   @default("UTC")
+  currentStreak     Int      @default(0)
+  longestStreak     Int      @default(0)
+  lastQualifyingDay String?
+  updatedAt         DateTime @updatedAt
+
+  user User @relation("StudentStreak", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("student_streaks")
+}
+
+/// Deterministic, evidence-based recommendation. Unique per user+kind+source
+/// prevents duplicates; status tracks lifecycle.
+model LearningRecommendation {
+  id         String                       @id @default(cuid())
+  userId     String
+  kind       LearningRecommendationKind
+  reason     String
+  refType    String
+  refId      String
+  refTitle   String
+  priority   Int                          @default(50)
+  status     LearningRecommendationStatus @default(OPEN)
+  createdAt  DateTime                     @default(now())
+  updatedAt  DateTime                     @updatedAt
+  resolvedAt DateTime?
+
+  user User @relation("LearningRecommendations", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, refType, refId])
+  @@index([userId, status, priority])
+  @@map("learning_recommendations")
+}
+
+// --- Phase 12 enums ----------------------------------------------------------
+
+enum LearningPathItemKind {
+  COURSE
+  LESSON
+  QUIZ
+  ACTIVITY
+}
+
+enum PathEnrollmentVia {
+  SELF
+  ADMIN
+  AUTO
+}
+
+enum PathEnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  WITHDRAWN
+}
+
+enum SkillStatus {
+  ACTIVE
+  RETIRED
+}
+
+enum MasteryLevel {
+  NOT_STARTED
+  LEARNING
+  PRACTISING
+  DEVELOPING
+  DEMONSTRATED
+}
+
+enum SkillEvidenceType {
+  QUIZ_RESULT
+  LESSON_COMPLETION
+  INSTRUCTOR_REVIEW
+}
+
+enum XpEventType {
+  LESSON_COMPLETED
+  QUIZ_PASSED
+  MODULE_COMPLETED
+  COURSE_COMPLETED
+  PATH_STAGE_COMPLETED
+  PATH_COMPLETED
+  GOAL_COMPLETED
+  ACHIEVEMENT_AWARD
+  ADMIN_ADJUSTMENT
+  REVERSAL
+}
+
+enum LearningRecommendationKind {
+  RETRY_FAILED_QUIZ
+  REVIEW_PREREQUISITE
+  CONTINUE_PATH
+  SKILL_PRACTICE
+  GOAL_SUGGESTION
+}
+
+enum LearningRecommendationStatus {
+  OPEN
+  DISMISSED
+  COMPLETED
+}
+
+enum GoalType {
+  STUDY_DAYS_PER_WEEK
+  LESSONS_PER_WEEK
+  MINUTES_PER_DAY
+  COMPLETE_COURSE_BY_DATE
+  COMPLETE_PATH
+  IMPROVE_QUIZ_PERFORMANCE
+  PRACTISE_SKILL
+}
+
+// =============================================================================
+// Phase 13 — Instructor & mentor management
+// =============================================================================
+
+/// Public-facing instructor profile (1:1 with a user). Verification is
+/// granted ONLY by authorized admins — never inferred from self-submitted
+/// application data.
+model InstructorProfile {
+  id                String                  @id @default(cuid())
+  userId            String                  @unique
+  slug              String                  @unique
+  headline          String?
+  biography         String
+  expertise         String[]
+  teachingSubjects  String[]
+  experienceNote    String?
+  qualifications    String[]
+  certifications    String[]
+  links             Json?
+  /// PUBLIC contact preference — profiles never expose personal email,
+  /// phone or address regardless of this value.
+  contactPreference String                  @default("NONE")
+  avatarUrl         String?
+  visibility        InstructorVisibility    @default(PRIVATE)
+  status            InstructorProfileStatus @default(DRAFT)
+  verified          Boolean                 @default(false)
+  verifiedAt        DateTime?
+  verifiedById      String?
+  verificationNote  String?
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  user       User  @relation("InstructorProfiles", fields: [userId], references: [id], onDelete: Cascade)
+  verifiedBy User? @relation("InstructorVerifiers", fields: [verifiedById], references: [id], onDelete: SetNull)
+
+  @@map("instructor_profiles")
+}
+
+/// Instructor application — self-submitted, admin-reviewed, audited.
+/// An applicant can never decide their own application.
+model InstructorApplication {
+  id              String                      @id @default(cuid())
+  userId          String
+  fullName        String
+  displayName     String
+  biography       String
+  forexExperience String
+  expertise       String
+  qualifications  String
+  certifications  String?
+  teachingYears   Int?
+  portfolioUrl    String?
+  websiteUrl      String?
+  sampleUrl       String?
+  availability    String?
+  /// Access-checked storage keys for supporting documents.
+  documents       Json?
+  status          InstructorApplicationStatus @default(DRAFT)
+  submittedAt     DateTime?
+  reviewNotes     String?
+  requestedInfo   String?
+  decidedById     String?
+  decidedAt       DateTime?
+  decisionReason  String?
+  createdAt       DateTime                    @default(now())
+  updatedAt       DateTime                    @updatedAt
+
+  user      User  @relation("InstructorApplications", fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy User? @relation("InstructorApplicationDecisions", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([status, submittedAt(sort: Desc)])
+  @@index([userId, status])
+  @@map("instructor_applications")
+}
+
+/// Instructor availability rules — weekly template + date exceptions.
+model InstructorAvailability {
+  id             String   @id @default(cuid())
+  userId         String
+  weekday        Int
+  /// "HH:MM" local times in `timezone`.
+  startTime      String
+  endTime        String
+  slotMinutes    Int      @default(30)
+  bufferMinutes  Int      @default(0)
+  minNoticeHours Int      @default(24)
+  maxWindowDays  Int      @default(30)
+  timezone       String   @default("UTC")
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation("InstructorAvailability", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekday, startTime, endTime])
+  @@index([userId, isActive])
+  @@map("instructor_availability")
+}
+
+/// Date-specific overrides: full blackout or custom hours for one local date.
+model InstructorAvailabilityException {
+  id        String                    @id @default(cuid())
+  userId    String
+  date      String
+  kind      AvailabilityExceptionKind @default(UNAVAILABLE)
+  startTime String?
+  endTime   String?
+  createdAt DateTime                  @default(now())
+
+  user User @relation("InstructorAvailabilityExceptions", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@map("instructor_availability_exceptions")
+}
+
+/// 1:1 mentor↔student appointment. Times stored UTC; timezone is the IANA id
+/// for rendering. Overlaps are prevented transactionally. Optionally links to
+/// a Phase 11 LiveSession for the online meeting — no new meeting engine.
+model InstructorAppointment {
+  id                 String            @id @default(cuid())
+  mentorId           String
+  studentId          String
+  programId          String?
+  startsAt           DateTime
+  endsAt             DateTime
+  timezone           String            @default("UTC")
+  topic              String
+  studentNote        String?
+  mentorNote         String?
+  status             AppointmentStatus @default(REQUESTED)
+  cancellationReason String?
+  liveSessionId      String?
+  decidedAt          DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  mentor  User               @relation("AppointmentsAsMentor", fields: [mentorId], references: [id], onDelete: Cascade)
+  student User               @relation("AppointmentsAsStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  program MentorshipProgram? @relation(fields: [programId], references: [id], onDelete: SetNull)
+
+  @@index([mentorId, startsAt])
+  @@index([studentId, startsAt])
+  @@index([status])
+  @@map("instructor_appointments")
+}
+
+/// Structured mentorship program (admin-managed, mentor-assigned).
+model MentorshipProgram {
+  id                  String                  @id @default(cuid())
+  slug                String                  @unique
+  title               String
+  description         String
+  objectives          String
+  type                MentorshipProgramType
+  durationWeeks       Int?
+  maxParticipants     Int?
+  applicationDeadline DateTime?
+  startsAt            DateTime?
+  endsAt              DateTime?
+  scheduleNote        String?
+  eligibilityNote     String?
+  membershipPlanSlug  String?
+  priceReferenceMinor Int?
+  currency            String                  @default("USD")
+  status              MentorshipProgramStatus @default(DRAFT)
+  isPublic            Boolean                 @default(true)
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+
+  mentors      MentorshipProgramMentor[]
+  applications MentorshipApplication[]
+  enrollments  MentorshipEnrollment[]
+  notes        MentorshipNote[]
+  assignments  MentorshipAssignment[]
+  appointments InstructorAppointment[]
+  feedback     InstructorFeedback[]
+
+  @@index([status, isPublic])
+  @@map("mentorship_programs")
+}
+
+model MentorshipProgramMentor {
+  id         String   @id @default(cuid())
+  programId  String
+  mentorId   String
+  isLead     Boolean  @default(false)
+  assignedAt DateTime @default(now())
+
+  program MentorshipProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  mentor  User              @relation("MentorshipProgramMentors", fields: [mentorId], references: [id], onDelete: Cascade)
+
+  @@unique([programId, mentorId])
+  @@index([mentorId])
+  @@map("mentorship_program_mentors")
+}
+
+/// Student application to a program. One ACTIVE application per user+program
+/// (unique partial enforced in service + unique on (programId,userId) with
+/// withdrawn rows reopened rather than duplicated).
+model MentorshipApplication {
+  id          String                      @id @default(cuid())
+  programId   String
+  userId      String
+  motivation  String
+  experience  String?
+  status      MentorshipApplicationStatus @default(APPLIED)
+  decidedById String?
+  decidedAt   DateTime?
+  reviewNote  String?
+  createdAt   DateTime                    @default(now())
+  updatedAt   DateTime                    @updatedAt
+
+  program   MentorshipProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  user      User              @relation("MentorshipApplications", fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy User?             @relation("MentorshipApplicationDecisions", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@unique([programId, userId])
+  @@index([status])
+  @@map("mentorship_applications")
+}
+
+model MentorshipEnrollment {
+  id            String                     @id @default(cuid())
+  programId     String
+  userId        String
+  mentorId      String?
+  applicationId String?
+  status        MentorshipEnrollmentStatus @default(ACTIVE)
+  enrolledAt    DateTime                   @default(now())
+  completedAt   DateTime?
+
+  program MentorshipProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  user    User              @relation("MentorshipEnrollments", fields: [userId], references: [id], onDelete: Cascade)
+  mentor  User?             @relation("MentorshipEnrollmentMentor", fields: [mentorId], references: [id], onDelete: SetNull)
+
+  @@unique([programId, userId])
+  @@index([userId])
+  @@map("mentorship_enrollments")
+}
+
+/// Mentor notes with EXPLICIT visibility — server-enforced per reader.
+model MentorshipNote {
+  id         String         @id @default(cuid())
+  programId  String
+  studentId  String
+  authorId   String
+  visibility NoteVisibility
+  title      String
+  body       String
+  editedAt   DateTime?
+  editedById String?
+  createdAt  DateTime       @default(now())
+
+  program  MentorshipProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  student  User              @relation("MentorshipNoteStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  author   User              @relation("MentorshipNoteAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  editedBy User?             @relation("MentorshipNoteEditor", fields: [editedById], references: [id], onDelete: SetNull)
+
+  @@index([programId, studentId, visibility])
+  @@map("mentorship_notes")
+}
+
+/// Educational mentor→student assignment (not a goal duplicate; integrates
+/// with Phase 12 goals via optional learningGoalId).
+model MentorshipAssignment {
+  id             String                     @id @default(cuid())
+  programId      String?
+  mentorId       String
+  studentId      String
+  title          String
+  instructions   String
+  refType        String?
+  refId          String?
+  refTitle       String?
+  learningGoalId String?
+  dueDate        DateTime?
+  status         MentorshipAssignmentStatus @default(ASSIGNED)
+  submissionNote String?
+  feedback       String?
+  reviewedAt     DateTime?
+  createdAt      DateTime                   @default(now())
+  updatedAt      DateTime                   @updatedAt
+
+  program MentorshipProgram? @relation(fields: [programId], references: [id], onDelete: SetNull)
+  mentor  User               @relation("MentorshipAssignmentMentor", fields: [mentorId], references: [id], onDelete: Cascade)
+  student User               @relation("MentorshipAssignmentStudent", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, status])
+  @@index([mentorId])
+  @@map("mentorship_assignments")
+}
+
+/// Student feedback about a teaching/mentorship experience. Never auto-
+/// published; moderation is auditable; identity protected by default.
+model InstructorFeedback {
+  id             String             @id @default(cuid())
+  authorId       String
+  instructorId   String
+  experienceType FeedbackExperience @default(COURSE)
+  courseId       String?
+  programId      String?
+  clarity        Int
+  helpfulness    Int
+  organization   Int
+  responsiveness Int
+  comment        String
+  status         FeedbackStatus     @default(PENDING)
+  decidedById    String?
+  moderationNote String?
+  createdAt      DateTime           @default(now())
+
+  author     User               @relation("FeedbackAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  instructor User               @relation("FeedbackInstructor", fields: [instructorId], references: [id], onDelete: Cascade)
+  program    MentorshipProgram? @relation(fields: [programId], references: [id], onDelete: SetNull)
+
+  @@unique([authorId, instructorId, experienceType, courseId, programId])
+  @@index([instructorId, status])
+  @@map("instructor_feedback")
+}
+
+/// Compensation AGREEMENT (configuration) — financial-admin only. No payouts
+/// are executed in Phase 13; this is configuration + calculation records.
+model InstructorCompensationAgreement {
+  id               String             @id @default(cuid())
+  instructorId     String
+  type             CompensationType
+  courseId         String?
+  programId        String?
+  /// Minor units (e.g. cents) — integers only, never floats.
+  fixedAmountMinor Int?
+  percentage       Int?
+  currency         String             @default("USD")
+  effectiveFrom    DateTime
+  effectiveTo      DateTime?
+  status           CompensationStatus @default(DRAFT)
+  approvedById     String?
+  approvedAt       DateTime?
+  notes            String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  instructor User                           @relation("CompensationAgreements", fields: [instructorId], references: [id], onDelete: Cascade)
+  approvedBy User?                          @relation("CompensationApprovers", fields: [approvedById], references: [id], onDelete: SetNull)
+  records    InstructorCompensationRecord[]
+
+  @@index([instructorId, status])
+  @@map("instructor_compensation_agreements")
+}
+
+/// Compensation CALCULATION record derived from VERIFIED Phase 05 payment
+/// rows (PENDING/FAILED payments never count; refunds/chargebacks are
+/// negative adjustment records).
+model InstructorCompensationRecord {
+  id           String                 @id @default(cuid())
+  agreementId  String
+  sourceType   CompensationSourceType
+  sourceId     String
+  /// Signed minor units — refunds/chargebacks are negative.
+  amountMinor  Int
+  currency     String
+  note         String?
+  computedById String?
+  computedAt   DateTime               @default(now())
+
+  agreement InstructorCompensationAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+
+  @@unique([agreementId, sourceType, sourceId])
+  @@index([agreementId])
+  @@map("instructor_compensation_records")
+}
+
+/// Lesson-level instructor assignment (scoped permissions support).
+model InstructorLessonAssignment {
+  id                 String   @id @default(cuid())
+  courseInstructorId String
+  lessonId           String
+  assignedAt         DateTime @default(now())
+
+  courseInstructor CourseInstructor @relation(fields: [courseInstructorId], references: [id], onDelete: Cascade)
+  lesson           Lesson           @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([courseInstructorId, lessonId])
+  @@index([lessonId])
+  @@map("instructor_lesson_assignments")
+}
+
+// --- Phase 13 enums ----------------------------------------------------------
+
+enum InstructorVisibility {
+  PUBLIC
+  LINK_ONLY
+  PRIVATE
+}
+
+enum InstructorProfileStatus {
+  DRAFT
+  PUBLISHED
+  UNPUBLISHED
+  ARCHIVED
+}
+
+enum InstructorApplicationStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  MORE_INFORMATION_REQUIRED
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+enum AvailabilityExceptionKind {
+  UNAVAILABLE
+  CUSTOM_HOURS
+}
+
+enum AppointmentStatus {
+  REQUESTED
+  CONFIRMED
+  RESCHEDULED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum MentorshipProgramType {
+  INDIVIDUAL
+  GROUP
+  COURSE_BASED
+  SHORT_TERM
+  STRUCTURED_LEARNING
+  STRATEGY_DEVELOPMENT
+}
+
+enum MentorshipProgramStatus {
+  DRAFT
+  PUBLISHED
+  APPLICATION_OPEN
+  APPLICATION_CLOSED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  ARCHIVED
+}
+
+enum MentorshipApplicationStatus {
+  APPLIED
+  UNDER_REVIEW
+  ACCEPTED
+  REJECTED
+  WAITLISTED
+  WITHDRAWN
+}
+
+enum MentorshipEnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  LEFT
+}
+
+enum NoteVisibility {
+  MENTOR_PRIVATE
+  STUDENT_VISIBLE
+  ADMIN_VISIBLE
+}
+
+enum MentorshipAssignmentStatus {
+  ASSIGNED
+  IN_PROGRESS
+  SUBMITTED
+  REVIEWED
+  COMPLETED
+  OVERDUE
+}
+
+enum FeedbackExperience {
+  COURSE
+  PROGRAM
+}
+
+enum FeedbackStatus {
+  PENDING
+  APPROVED
+  REMOVED
+}
+
+enum CompensationType {
+  FIXED_PER_COURSE
+  FIXED_PER_SESSION
+  FIXED_PER_PROGRAM
+  REVENUE_SHARE
+  CUSTOM
+}
+
+enum CompensationStatus {
+  DRAFT
+  ACTIVE
+  SUSPENDED
+  EXPIRED
+}
+
+enum CompensationSourceType {
+  PAYMENT
+  REFUND
+  CHARGEBACK
+  ADJUSTMENT
+}
+
+enum CourseInstructorRole {
+  LEAD
+  SUPPORTING
+}
+
+enum CourseInstructorStatus {
+  ACTIVE
+  SUSPENDED
+  ENDED
+}
+
+// =============================================================================
+// Phase 14 — Admin control center & platform operations
+// =============================================================================
+
+/// DB-backed safe platform settings (display name, support contact, default
+/// timezone/currency, registration availability, maintenance banner). Secrets
+/// NEVER live here — they stay in deployment configuration.
+model PlatformSetting {
+  key         String   @id
+  value       String
+  /// Scalar type hint for the admin editor: text | bool | int.
+  valueType   String   @default("text")
+  description String?
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  updatedBy User? @relation("PlatformSettingEditors", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("platform_settings")
+}
+
+/// Server-side feature flags. Protected functionality evaluates these ONLY on
+/// the server; a frontend flag state is never a security control.
+model FeatureFlag {
+  key         String   @id
+  description String?
+  enabled     Boolean  @default(false)
+  /// Optional coarse targeting: role allow-list (empty = everyone).
+  roles       String[]
+  createdById String?
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy User? @relation("FeatureFlagCreators", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy User? @relation("FeatureFlagEditors", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("feature_flags")
+}
+
+/// Security-relevant events (login failures, lockouts, role-change alerts,
+/// rate-limit hits, session/cookie signOut anomalies). Safe metadata only.
+model SecurityEvent {
+  id           String    @id @default(cuid())
+  kind         String
+  severity     String    @default("INFO")
+  userId       String?
+  userEmail    String?
+  /// Correlation key (e.g. email or IP hash) — never raw secrets.
+  subject      String?
+  detail       String?
+  reviewed     Boolean   @default(false)
+  reviewedById String?
+  reviewedAt   DateTime?
+  notes        String?
+  createdAt    DateTime  @default(now())
+
+  reviewedBy User? @relation("SecurityEventReviewers", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([kind, createdAt(sort: Desc)])
+  @@index([reviewed, createdAt(sort: Desc)])
+  @@map("security_events")
+}
+
+/// Content review records over the EXISTING CourseStatus lifecycle
+/// (DRAFT → IN_REVIEW → PUBLISHED/ARCHIVED). One review per course+round.
+model ContentReview {
+  id         String              @id @default(cuid())
+  courseId   String
+  reviewerId String?
+  status     ContentReviewStatus @default(UNDER_REVIEW)
+  comments   String?
+  decidedAt  DateTime?
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  reviewer User?  @relation("ContentReviewers", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([courseId])
+  @@map("content_reviews")
+}
+
+/// Administrative export job (CSV/JSON). Outputs are generated from authorized
+/// records with redaction + formula-injection protection; downloads audited.
+model ExportJob {
+  id            String          @id @default(cuid())
+  kind          String
+  format        String
+  status        ExportJobStatus @default(PENDING)
+  filters       Json?
+  rowCount      Int?
+  /// Content stored only for small exports; large ones stream on request.
+  content       String?
+  error         String?
+  requestedById String
+  completedAt   DateTime?
+  createdAt     DateTime        @default(now())
+
+  requestedBy User @relation("ExportJobRequests", fields: [requestedById], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([requestedById])
+  @@map("export_jobs")
+}
+
+/// Two-person approval for high-impact operations (e.g. granting SUPER_ADMIN).
+/// The requester can never approve their own request.
+model AdminApprovalRequest {
+  id           String                @id @default(cuid())
+  kind         String
+  targetId     String?
+  targetLabel  String?
+  payload      Json?
+  reason       String
+  status       ApprovalRequestStatus @default(PENDING)
+  requesterId  String
+  approverId   String?
+  decisionNote String?
+  decidedAt    DateTime?
+  createdAt    DateTime              @default(now())
+
+  requester User  @relation("ApprovalRequesters", fields: [requesterId], references: [id], onDelete: Cascade)
+  approver  User? @relation("ApprovalApprovers", fields: [approverId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@map("admin_approval_requests")
+}
+
+enum ContentReviewStatus {
+  UNDER_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  REJECTED
+}
+
+enum ExportJobStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum ApprovalRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}

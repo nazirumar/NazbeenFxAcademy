@@ -1,0 +1,118 @@
+import { z } from "zod";
+import "server-only";
+import { logger } from "@/lib/logger";
+
+/**
+ * Server environment validation (fail fast).
+ *
+ * `parseEnv` is a pure function exported for unit tests; `env` is the parsed
+ * singleton used across the server. Invalid configuration aborts startup with
+ * a readable error instead of surfacing as a cryptic runtime failure later.
+ *
+ * Optional future-phase variables (payments, AI, storage, email) are declared
+ * so that adding them later cannot silently bypass validation.
+ */
+
+const postgresUrl = z
+  .string()
+  .min(1, "DATABASE_URL is required")
+  .refine(
+    (value) => value.startsWith("postgresql://") || value.startsWith("postgres://"),
+    "DATABASE_URL must be a PostgreSQL connection string (postgresql://...)",
+  );
+
+const serverEnvSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+
+  // Database
+  DATABASE_URL: postgresUrl,
+
+  // Auth.js — REQUIRED. Generate with: openssl rand -base64 32
+  AUTH_SECRET: z
+    .string()
+    .min(32, "AUTH_SECRET must be at least 32 characters (openssl rand -base64 32)"),
+  AUTH_URL: z.string().url().optional(),
+  AUTH_TRUST_HOST: z.stringbool().optional(),
+
+  // OAuth (optional in Phase 01A)
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+
+  // Email (future phase)
+  RESEND_API_KEY: z.string().min(1).optional(),
+  EMAIL_FROM: z.string().min(3).optional(),
+
+  // Payments (future phase)
+  PAYSTACK_SECRET_KEY: z.string().min(1).optional(),
+  PAYSTACK_PUBLIC_KEY: z.string().min(1).optional(),
+
+  // AI journal assistant (Phase 08) — provider: openai (OpenAI-compatible),
+  // groq, local (any OpenAI-compatible local server). Credentials are
+  // server-only; without configuration the module reports it truthfully.
+  AI_PROVIDER: z.enum(["openai", "groq", "local"]).optional(),
+  AI_API_KEY: z.string().min(1).optional(),
+  AI_BASE_URL: z.string().min(1).optional(),
+  AI_MODEL: z.string().min(1).optional(),
+  AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).optional(),
+  AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(128).max(8192).optional(),
+  AI_TEMPERATURE: z.coerce.number().min(0).max(1).optional(),
+  AI_DAILY_REQUEST_LIMIT: z.coerce.number().int().min(1).max(500).optional(),
+  AI_MONTHLY_TOKEN_LIMIT: z.coerce.number().int().min(1000).optional(),
+
+  // Storage (future phase)
+  STORAGE_ENDPOINT: z.string().min(1).optional(),
+  STORAGE_REGION: z.string().min(1).optional(),
+  STORAGE_BUCKET: z.string().min(1).optional(),
+  STORAGE_ACCESS_KEY_ID: z.string().min(1).optional(),
+  STORAGE_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+
+  // Development flags
+  SEED_DEMO_DATA: z.stringbool().optional(),
+  LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+});
+
+export type ServerEnv = z.infer<typeof serverEnvSchema>;
+
+export class EnvValidationError extends Error {
+  readonly issues: string[];
+
+  constructor(issues: string[]) {
+    super(
+      `Invalid environment configuration:\n${issues
+        .map((issue) => `  - ${issue}`)
+        .join("\n")}\nFix .env (see .env.example) before starting the app.`,
+    );
+    this.name = "EnvValidationError";
+    this.issues = issues;
+  }
+}
+
+/** Pure validation entry point — exported for unit tests. */
+export function parseEnv(raw: Record<string, string | undefined>): ServerEnv {
+  const result = serverEnvSchema.safeParse(raw);
+  if (!result.success) {
+    const issues = result.error.issues.map(
+      (issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`,
+    );
+    throw new EnvValidationError(issues);
+  }
+  return result.data;
+}
+
+let cached: ServerEnv | undefined;
+
+/** Parse-once accessor. Throws EnvValidationError on invalid configuration. */
+export function getEnv(): ServerEnv {
+  cached ??= parseEnv(process.env as Record<string, string | undefined>);
+  return cached;
+}
+
+// Fail fast: importing this module validates the environment.
+export const env: ServerEnv = getEnv();
+
+if (env.NODE_ENV === "development") {
+  logger.debug("environment validated", {
+    nodeEnv: env.NODE_ENV,
+    logLevel: env.LOG_LEVEL,
+  });
+}

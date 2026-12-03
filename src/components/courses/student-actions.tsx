@@ -1,0 +1,109 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useActionState, useState, useTransition } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { enrollAction } from "@/modules/courses/actions";
+import { idleFormState } from "@/types/actions";
+
+/** Enrollment button — free courses enroll directly; premium explains honestly. */
+export function EnrollButton({ slug, premium }: { slug: string; premium: boolean }) {
+  const [state, formAction, pending] = useActionState(enrollAction, idleFormState);
+
+  if (premium) {
+    return (
+      <div className="space-y-2">
+        <Button disabled className="w-full sm:w-auto">
+          Enroll — paid tiers open later
+        </Button>
+        <p className="text-xs text-muted-foreground">
+          Subscriptions are not purchasable yet. Free preview lessons are available meanwhile — no
+          fake checkout, no waitlist theater.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      action={formAction}
+      onSubmit={() => {
+        // The server action redirects on success; this only guards double clicks.
+      }}
+      className="space-y-2"
+    >
+      <input type="hidden" name="slug" value={slug} />
+      <Button type="submit" disabled={pending} className="w-full sm:w-auto">
+        {pending ? "Enrolling…" : "Enroll for free"}
+      </Button>
+      {state.status === "error" && state.message ? (
+        <p role="alert" className="text-xs text-destructive">
+          {state.message}
+        </p>
+      ) : null}
+      <p className="text-xs text-muted-foreground">No card required. Progress is saved to your account.</p>
+    </form>
+  );
+}
+
+/** Mark-complete button — posts to the access-checked API and refreshes. */
+export function CompleteLessonButton({
+  lessonId,
+  completed,
+}: {
+  lessonId: string;
+  completed: boolean;
+}) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [busy, setBusy] = useState(false);
+
+  if (completed) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-success/15 px-3 py-1 text-xs font-medium text-success ring-1 ring-success/30">
+        Completed
+      </span>
+    );
+  }
+
+  return (
+    <Button
+      size="sm"
+      disabled={pending || busy}
+      onClick={() => {
+        startTransition(async () => {
+          setBusy(true);
+          try {
+            const response = await fetch(`/api/lessons/${lessonId}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ lessonId }),
+            });
+            const body = (await response.json()) as {
+              ok: boolean;
+              error?: { message: string };
+              data?: { courseProgress: number; courseCompleted: boolean; certificateIssued: boolean };
+            };
+            if (body.ok && body.data) {
+              toast.success(
+                body.data.courseCompleted
+                  ? body.data.certificateIssued
+                    ? "Course complete — certificate issued!"
+                    : "Course complete!"
+                  : `Lesson completed — ${body.data.courseProgress}% of the course`,
+              );
+              router.refresh();
+            } else {
+              toast.error(body.error?.message ?? "Could not mark the lesson complete");
+            }
+          } finally {
+            setBusy(false);
+          }
+        });
+      }}
+    >
+      {pending || busy ? "Saving…" : "Mark lesson complete"}
+    </Button>
+  );
+}

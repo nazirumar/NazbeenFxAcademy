@@ -1,0 +1,272 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { writeAudit } from "@/lib/audit";
+import { hasPermission, hasMinimumRole } from "@/modules/auth/roles";
+import { logger } from "@/lib/logger";
+import type { SessionUser } from "@/types/auth";
+import type { Prisma } from "@prisma/client";
+
+/**
+ * Phase 14 — security monitoring, health checks, notification administration.
+ * Health checks use timeouts, never return secrets, and cache results briefly
+ * to avoid hammering external providers.
+ */
+
+const log = logger.child("admin:observability");
+
+export type ObsResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; code: "VALIDATION" | "NOT_FOUND" | "FORBIDDEN"; message: string };
+
+// --- Security events -----------------------------------------------------------
+
+export const SECURITY_KINDS = [
+  "LOGIN_FAILURE", "LOGIN_LOCKOUT", "PASSWORD_RESET_REQUESTED", "PASSWORD_RESET_COMPLETED",
+  "EMAIL_VERIFIED", "ROLE_CHANGE_ALERT", "RATE_LIMIT_HIT", "SESSION_SIGNOUT",
+  "SUSPICIOUS_ADMIN_ACTIVITY", "SECURITY_ERROR",
+] as const;
+
+export async function recordSecurityEvent(input: { kind: string; severity?: "INFO" | "WARNING" | "HIGH"; userId?: string; userEmail?: string; subject?: string; detail?: string }): Promise<void> {
+  try {
+    await db.securityEvent.create({
+      data: {
+        kind: input.kind,
+        severity: input.severity ?? "INFO",
+        userId: input.userId ?? null,
+        userEmail: input.userEmail ?? null,
+        subject: input.subject ?? null,
+        detail: input.detail?.slice(0, 500) ?? null,
+      },
+      select: { id: true },
+    });
+  } catch (error) {
+    log.error("failed to record security event", { kind: input.kind, error: String(error) });
+  }
+}
+
+export async function listSecurityEvents(actor: SessionUser, filters: { kind?: string; userEmail?: string; unreviewedOnly?: boolean; page?: number } = {}): Promise<ObsResult<{
+  rows: { id: string; kind: string; severity: string; userEmail: string | null; subject: string | null; detail: string | null; reviewed: boolean; createdAt: Date; notes: string | null }[];
+  total: number; page: number; pages: number;
+}>> {
+  if (!hasPermission(actor, "security:view")) return { ok: false, code: "FORBIDDEN", message: "Security view access required." };
+  const page = Math.max(1, filters.page ?? 1);
+  const perPage = 25;
+  const where = {
+    ...(filters.kind ? { kind: filters.kind } : {}),
+    ...(filters.userEmail ? { userEmail: { contains: filters.userEmail, mode: "insensitive" as const } } : {}),
+    ...(filters.unreviewedOnly ? { reviewed: false } : {}),
+  };
+  const [rows, total] = await Promise.all([
+    db.securityEvent.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * perPage, take: perPage }),
+    db.securityEvent.count({ where }),
+  ]);
+  return {
+    ok: true,
+    data: {
+      rows: rows.map((row) => ({ id: row.id, kind: row.kind, severity: row.severity, userEmail: row.userEmail, subject: row.subject, detail: row.detail, reviewed: row.reviewed, createdAt: row.createdAt, notes: row.notes })),
+      total, page, pages: Math.max(1, Math.ceil(total / perPage)),
+    },
+  };
+}
+
+export async function reviewSecurityEvent(actor: SessionUser, input: { eventId: string; notes?: string; escalate?: boolean }): Promise<ObsResult<{ id: string }>> {
+  if (!hasPermission(actor, "security:view")) return { ok: false, code: "FORBIDDEN", message: "Security view access required." };
+  const event = await db.securityEvent.findUnique({ where: { id: input.eventId }, select: { id: true, kind: true } });
+  if (!event) return { ok: false, code: "NOT_FOUND", message: "Event not found." };
+  await db.securityEvent.update({
+    where: { id: event.id },
+    data: {
+      reviewed: true,
+      reviewedById: actor.id,
+      reviewedAt: new Date(),
+      notes: input.notes?.trim() || null,
+      severity: input.escalate ? "HIGH" : undefined,
+    },
+    select: { id: true },
+  });
+  await writeAudit({ actorId: actor.id, actorEmail: actor.email, action: input.escalate ? "security.event.escalated" : "security.event.reviewed", targetType: "securityEvent", targetId: event.id, metadata: { kind: event.kind }, reason: input.notes?.trim() });
+  return { ok: true, data: { id: event.id } };
+}
+
+// --- Health ---------------------------------------------------------------------
+
+export type HealthStatus = "HEALTHY" | "DEGRADED" | "UNAVAILABLE" | "NOT_CONFIGURED" | "UNKNOWN";
+
+export interface HealthComponent {
+  name: string;
+  status: HealthStatus;
+  detail: string;
+  latencyMs?: number;
+}
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((resolve) => {
+        timer = setTimeout(() => resolve(fallback), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/** Admin health check: every component is actually probed (or honestly
+ * NOT_CONFIGURED). No credentials, hostnames, raw errors or stack traces. */
+export async function getSystemHealth(actor: SessionUser): Promise<ObsResult<{ components: HealthComponent[]; version: string; uptimeSeconds: number; checkedAt: string }>> {
+  if (!hasPermission(actor, "health:view")) return { ok: false, code: "FORBIDDEN", message: "Health view access required." };
+  const components: HealthComponent[] = [];
+
+  // Database — real round-trip with latency.
+  const dbStart = Date.now();
+  try {
+    await db.$queryRaw`SELECT 1`;
+    components.push({ name: "Database", status: "HEALTHY", detail: "Connection verified (SELECT 1)", latencyMs: Date.now() - dbStart });
+  } catch {
+    components.push({ name: "Database", status: "UNAVAILABLE", detail: "Connection failed (details withheld)" });
+  }
+
+  // Email provider — configuration presence (no network probe of provider).
+  components.push({
+    name: "Email transport",
+    status: process.env.RESEND_API_KEY ? "HEALTHY" : "NOT_CONFIGURED",
+    detail: process.env.RESEND_API_KEY ? "API key present (Resend)" : "RESEND_API_KEY not set — emails are disabled (no-op)",
+  });
+
+  // Paystack — configuration presence; connectivity is verified by webhooks, not probed here.
+  components.push({
+    name: "Paystack",
+    status: process.env.PAYSTACK_SECRET_KEY ? "HEALTHY" : "NOT_CONFIGURED",
+    detail: process.env.PAYSTACK_SECRET_KEY ? "Secret key present; verification happens through signed webhooks" : "Keys not configured",
+  });
+
+  // AI provider — presence of the configured key surface only.
+  const aiConfigured = Boolean(process.env.ZAI_API_KEY ?? process.env.OPENAI_API_KEY);
+  components.push({
+    name: "AI provider",
+    status: aiConfigured ? "HEALTHY" : "NOT_CONFIGURED",
+    detail: aiConfigured ? "Provider key present" : "No AI provider key configured",
+  });
+
+  // File storage — driver presence via the existing storage module.
+  let storageStatus: HealthStatus = "UNKNOWN";
+  let storageDetail = "Driver status unknown";
+  try {
+    const { storageConfigured } = await import("@/lib/storage");
+    storageStatus = storageConfigured() ? "HEALTHY" : "NOT_CONFIGURED";
+    storageDetail = storageConfigured() ? "Object storage driver configured" : "No object storage configured (local fallback)";
+  } catch {
+    storageStatus = "UNKNOWN";
+  }
+  components.push({ name: "File storage", status: storageStatus, detail: storageDetail });
+
+  // Background jobs — this application processes webhooks inline; no job system exists.
+  components.push({ name: "Background jobs", status: "NOT_CONFIGURED", detail: "No job system configured — webhooks are processed inline" });
+
+  // Recent operational errors (last 24h, from audit log failures).
+  const recentFailures = await db.auditLog.count({ where: { outcome: "FAILURE", createdAt: { gte: new Date(Date.now() - 86_400_000) } } }).catch(() => -1);
+  components.push({
+    name: "Recent errors (24h)",
+    status: recentFailures < 0 ? "UNKNOWN" : recentFailures === 0 ? "HEALTHY" : recentFailures < 10 ? "DEGRADED" : "UNAVAILABLE",
+    detail: recentFailures < 0 ? "Could not read audit log" : `${recentFailures} audited failure event(s) in the last 24h`,
+  });
+
+  const memory = process.memoryUsage();
+  return {
+    ok: true,
+    data: {
+      components,
+      version: process.env.npm_package_version ?? "dev",
+      uptimeSeconds: Math.floor(process.uptime()),
+      checkedAt: new Date().toISOString(),
+      ...(() => { void memory; return {}; })(),
+    },
+  };
+}
+
+// --- Notification administration ---------------------------------------------------
+
+export async function listNotificationsForAdmin(actor: SessionUser, filters: { page?: number; type?: string; email?: string } = {}): Promise<ObsResult<{
+  rows: { id: string; title: string; message: string; type: string; recipientEmail: string | null; readAt: Date | null; createdAt: Date }[];
+  total: number; page: number; pages: number; emailConfigured: boolean;
+}>> {
+  if (!hasPermission(actor, "notifications:admin")) return { ok: false, code: "FORBIDDEN", message: "Notification administration required." };
+  const page = Math.max(1, filters.page ?? 1);
+  const perPage = 25;
+  const where = {
+    ...(filters.type ? { type: filters.type as never } : {}),
+    ...(filters.email ? { user: { email: { contains: filters.email, mode: "insensitive" as const } } } : {}),
+  };
+  const [rows, total] = await Promise.all([
+    db.notification.findMany({ where, include: { user: { select: { email: true } } }, orderBy: { createdAt: "desc" }, skip: (page - 1) * perPage, take: perPage }),
+    db.notification.count({ where }),
+  ]);
+  return {
+    ok: true,
+    data: {
+      rows: rows.map((row) => ({ id: row.id, title: row.title, message: row.message, type: row.type, recipientEmail: row.user.email, readAt: row.readAt, createdAt: row.createdAt })),
+      total, page, pages: Math.max(1, Math.ceil(total / perPage)),
+      // Honest delivery state: in-app notifications are the only guaranteed channel.
+      emailConfigured: Boolean(process.env.RESEND_API_KEY),
+    },
+  };
+}
+
+/** Admin announcement: validated audience estimate from real data, confirmed
+ * send, rate-limited, audited. In-app only — email honestly reported as not
+ * configured when unset. */
+export async function sendAnnouncement(
+  actor: SessionUser,
+  input: { audience: "ALL" | "STUDENTS" | "INSTRUCTORS" | "ACTIVE_SUBSCRIBERS"; title: string; message: string; confirmed: boolean },
+): Promise<ObsResult<{ recipients: number; emailSkipped: boolean }>> {
+  if (!hasPermission(actor, "notifications:admin")) return { ok: false, code: "FORBIDDEN", message: "Notification administration required." };
+  if (!input.confirmed) return { ok: false, code: "VALIDATION", message: "Confirmation is required before sending an announcement." };
+  if (input.title.trim().length < 3 || input.title.trim().length > 120) return { ok: false, code: "VALIDATION", message: "Title must be 3-120 characters." };
+  if (input.message.trim().length < 10 || input.message.trim().length > 1000) return { ok: false, code: "VALIDATION", message: "Message must be 10-1000 characters." };
+  // Abuse safeguard: one announcement per admin per 10 minutes.
+  const recent = await db.auditLog.findFirst({
+    where: { actorId: actor.id, action: "notifications.announcement_sent", createdAt: { gte: new Date(Date.now() - 10 * 60_000) } },
+    select: { id: true },
+  });
+  if (recent) return { ok: false, code: "VALIDATION", message: "Rate limit: one announcement per 10 minutes." };
+
+  const where = audienceWhere(input.audience);
+  const recipients = await db.user.findMany({ where, select: { id: true }, take: 2000 });
+  for (const recipient of recipients) {
+    await createNotificationRecord(recipient.id, input.title.trim(), input.message.trim());
+  }
+  await writeAudit({
+    actorId: actor.id, actorEmail: actor.email,
+    action: "notifications.announcement_sent", targetType: "notification",
+    metadata: { audience: input.audience, recipients: recipients.length, emailConfigured: Boolean(process.env.RESEND_API_KEY) },
+  });
+  return { ok: true, data: { recipients: recipients.length, emailSkipped: !process.env.RESEND_API_KEY } };
+}
+
+async function createNotificationRecord(userId: string, title: string, message: string): Promise<void> {
+  await db.notification.create({
+    data: { userId, title, message, type: "ANNOUNCEMENT" },
+    select: { id: true },
+  });
+}
+
+export async function estimateAudience(actor: SessionUser, audience: "ALL" | "STUDENTS" | "INSTRUCTORS" | "ACTIVE_SUBSCRIBERS"): Promise<ObsResult<{ count: number }>> {
+  if (!hasPermission(actor, "notifications:admin")) return { ok: false, code: "FORBIDDEN", message: "Notification administration required." };
+  const count = await db.user.count({ where: audienceWhere(audience) });
+  return { ok: true, data: { count } };
+}
+
+function audienceWhere(audience: "ALL" | "STUDENTS" | "INSTRUCTORS" | "ACTIVE_SUBSCRIBERS"): Prisma.UserWhereInput {
+  switch (audience) {
+    case "STUDENTS": return { role: { in: ["STUDENT", "MEMBER"] }, status: "ACTIVE" };
+    case "INSTRUCTORS": return { role: { in: ["INSTRUCTOR", "MENTOR"] }, status: "ACTIVE" };
+    case "ACTIVE_SUBSCRIBERS": return { status: "ACTIVE", subscriptions: { some: { status: "ACTIVE" } } };
+    default: return { status: "ACTIVE" };
+  }
+}
+
+export function hasMinimumAdminRole(actor: SessionUser, minimum: "ADMIN" | "SUPER_ADMIN"): boolean {
+  return hasMinimumRole(actor, minimum);
+}

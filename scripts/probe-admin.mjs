@@ -1,0 +1,17 @@
+import { chromium } from "@playwright/test";
+const base = "http://127.0.0.1:3100";
+const browser = await chromium.launch();
+const page = await browser.newPage();
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message.slice(0, 150)));
+await page.goto(`${base}/login`);
+await page.getByLabel("Email").fill("admin@nazbeen.example");
+await page.getByLabel("Password", { exact: true }).fill("Nazbeen-Admin-2026");
+await page.getByRole("button", { name: "Sign in" }).click();
+await page.waitForTimeout(1800);
+console.log("login:", page.url());
+await page.goto(`${base}/admin/students`);
+await page.waitForTimeout(1500);
+console.log("students page:", page.url(), "| search input:", await page.getByLabel("Search name or email").count(), "| h1:", await page.locator("h1").first().innerText().catch(() => "none"));
+console.log("errors:", errors.slice(0, 3));
+await browser.close();

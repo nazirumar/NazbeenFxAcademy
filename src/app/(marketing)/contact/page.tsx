@@ -1,0 +1,86 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Clock, Mail, MessageSquare, ShieldCheck } from "lucide-react";
+import { ContactForm } from "@/components/forms/contact-form";
+import { PageHeader } from "@/components/shared/page-header";
+import { Card, CardContent } from "@/components/ui/card";
+
+export const metadata: Metadata = {
+  title: "Contact",
+  description:
+    "Contact Nazbeen Academy: questions about courses, memberships, tools, technical issues or account support.",
+  alternates: { canonical: "/contact" },
+};
+
+const expectations = [
+  {
+    icon: Clock,
+    title: "Response time",
+    body: "Support infrastructure is still being built. Messages are recorded immediately and reviewed as the platform grows.",
+  },
+  {
+    icon: Mail,
+    title: "What happens to your message",
+    body: "Email delivery is not configured yet, so submissions are recorded server-side for the operator — nothing is silently discarded.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Privacy",
+    body: "We use your details only to reply to your inquiry. See the privacy policy for how this platform handles data.",
+  },
+  {
+    icon: MessageSquare,
+    title: "Faster answers",
+    body: "Many questions are answered in the FAQ — memberships, payments, tools and risk are covered there.",
+  },
+] as const;
+
+export default function ContactPage() {
+  return (
+    <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+      <PageHeader
+        crumbs={[{ label: "Home", href: "/" }, { label: "Contact" }]}
+        title="Contact the academy."
+        description="Questions about courses, memberships, tools or your account — send them here. Every field is validated and every submission is recorded."
+      />
+
+      <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_20rem]">
+        <Card>
+          <CardContent className="p-6 sm:p-8">
+            <ContactForm />
+          </CardContent>
+        </Card>
+
+        <aside className="space-y-4">
+          {expectations.map(({ icon: Icon, title, body }) => (
+            <Card key={title}>
+              <CardContent className="space-y-2 p-5">
+                <span className="flex size-9 items-center justify-center rounded-lg bg-primary/12 text-primary">
+                  <Icon className="size-4.5" aria-hidden="true" />
+                </span>
+                <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+                <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
+              </CardContent>
+            </Card>
+          ))}
+          <p className="px-1 text-xs text-muted-foreground">
+            Related:{" "}
+            <Link
+              href="/faq"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              FAQ
+            </Link>{" "}
+            ·{" "}
+            <Link
+              href="/risk-disclosure"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Risk disclosure
+            </Link>
+          </p>
+        </aside>
+      </div>
+    </div>
+  );
+}

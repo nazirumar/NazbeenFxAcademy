@@ -1,0 +1,89 @@
+# Phase 15 — CI pipeline. Runs on every push/PR: lockfile install, typecheck,
+# lint, unit+integration tests, dependency audit, production build.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    env:
+      AUTH_SECRET: ci-only-secret-not-a-real-credential
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci_test
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies (from lockfile)
+        run: npm ci
+      # Next 16 generates the PageProps global types in .next/types only when a
+      # `next` command runs — on a fresh clone tsc would fail without this.
+      - name: Generate Next.js route types
+        run: npx next typegen
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npx next lint --max-warnings=0 || npx eslint . --max-warnings=0
+      - name: Apply migrations (isolated CI database)
+        run: npx prisma migrate deploy
+      - name: Unit & integration tests
+        run: npx vitest run
+      - name: Dependency security audit
+        run: npm audit --audit-level=high
+      - name: Production build
+        run: npx next build
+
+  # E2E runs in a separate job so the fast checks finish first. Requires the
+  # E2E secrets to be configured in the repository settings; skipped when
+  # they are absent (the job passes only what can be verified in CI).
+  e2e:
+    runs-on: ubuntu-latest
+    needs: quality
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    env:
+      AUTH_SECRET: ci-only-secret-not-a-real-credential
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci_test
+      E2E_WITH_DB: "1"
+      E2E_ADMIN_EMAIL: admin@nazbeen.example
+      E2E_ADMIN_PASSWORD: Nazbeen-Admin-2026
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: node scripts/create-admin.ts || npx tsx scripts/create-admin.ts
+        continue-on-error: true
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=chromium
