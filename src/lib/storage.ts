@@ -2,20 +2,22 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { deleteObject, getObject, getObjectStorageConfig, putObject } from "@/lib/object-storage";
 
 /**
  * Journal attachment storage (Phase 07).
  *
- * A pluggable adapter interface with a local-disk driver. Bytes NEVER leave
- * the server through a static path — every read flows through the
- * ownership-checked attachments route, and storage keys carry no user data
- * (random UUID + extension). If a future object-storage provider is added,
- * it implements the same interface and no journal code changes.
+ * A pluggable adapter interface with a local-disk driver and a Neon Object
+ * Storage (S3-compatible) driver. Bytes NEVER leave the server through a
+ * static path — every read flows through the ownership-checked attachments
+ * route, and storage keys carry no user data (random UUID + extension).
  *
- * Configuration: the local driver is active when JOURNAL_UPLOAD_DIR is set
- * (the repo defaults it to .data/journal-uploads in development). Without a
- * configured driver the UI shows a truthful "not configured" message instead
- * of pretending an upload succeeded.
+ * Configuration: Neon Object Storage is active when the injected AWS_* /
+ * STORAGE_* variables are present (production). Otherwise the local driver is
+ * active when JOURNAL_UPLOAD_DIR is set (the repo defaults it to
+ * .data/journal-uploads in development). Without a configured driver the UI
+ * shows a truthful "not configured" message instead of pretending an upload
+ * succeeded.
  */
 
 export const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -25,7 +27,7 @@ export const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/we
 export interface StorageDriver {
   readonly id: string;
   isConfigured(): boolean;
-  put(key: string, bytes: Uint8Array): Promise<void>;
+  put(key: string, bytes: Uint8Array, contentType?: string): Promise<void>;
   get(key: string): Promise<Uint8Array | null>;
   remove(key: string): Promise<void>;
 }
@@ -70,9 +72,24 @@ const localDriver: StorageDriver = {
   },
 };
 
-/** The active driver (swap here for object storage later). */
+/** Neon Object Storage driver — used whenever the branch credentials exist. */
+const s3Driver: StorageDriver = {
+  id: "neon-object-storage",
+  isConfigured: () => getObjectStorageConfig() !== null,
+  async put(key, bytes, contentType) {
+    await putObject(key, bytes, { contentType });
+  },
+  async get(key) {
+    return getObject(key);
+  },
+  async remove(key) {
+    await deleteObject(key);
+  },
+};
+
+/** The active driver: Neon Object Storage when configured, else local disk. */
 export function getStorageDriver(): StorageDriver {
-  return localDriver;
+  return s3Driver.isConfigured() ? s3Driver : localDriver;
 }
 
 export function storageConfigured(): boolean {

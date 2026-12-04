@@ -204,6 +204,8 @@ npm run start            # serve the production build (expects migrations applie
   in production without `ALLOW_PRODUCTION_ADMIN_CREATE="true"`).
 - Liveness probe: `GET /api/health` (status booleans only); admin readiness:
   `/admin/system/health`.
+- Neon platform services (Postgres, AI Gateway, Object Storage, Auth, Functions, Realtime)
+  are wired through optional env vars; see [docs/neon.md](docs/neon.md).
 - **Known honest limitations** (see docs/phase-15-production-readiness.md): email transport
   needs `RESEND_API_KEY`; billing needs Paystack keys + webhook smoke test; NDPA legal
   review is required before launch; recurring scheduled backups and off-site storage need

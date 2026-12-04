@@ -2,6 +2,20 @@ import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV === "development";
 
+// Neon Realtime is a browser WebSocket (wss://). Only the public URL is exposed
+// to the client; the sealing secret stays server-side.
+function realtimeConnectSource(): string | null {
+  const raw = process.env.NEXT_PUBLIC_NEON_REALTIME_URL;
+  if (!raw) return null;
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return null;
+  }
+}
+
+const realtimeOrigin = realtimeConnectSource();
+
 /**
  * Security headers applied to every response.
  *
@@ -28,7 +42,7 @@ const securityHeaders = [
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob:",
       "font-src 'self' data:",
-      "connect-src 'self'",
+      "connect-src 'self'" + (realtimeOrigin ? ` ${realtimeOrigin}` : ""),
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",

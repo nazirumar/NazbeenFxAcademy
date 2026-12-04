@@ -47,9 +47,11 @@ const serverEnvSchema = z.object({
   PAYSTACK_PUBLIC_KEY: z.string().min(1).optional(),
 
   // AI journal assistant (Phase 08) — provider: openai (OpenAI-compatible),
-  // groq, local (any OpenAI-compatible local server). Credentials are
-  // server-only; without configuration the module reports it truthfully.
-  AI_PROVIDER: z.enum(["openai", "groq", "local"]).optional(),
+  // groq, local (any OpenAI-compatible local server) or neon (Neon AI
+  // Gateway). Credentials are server-only; without configuration the module
+  // reports it truthfully. An optional second provider is used as a fallback
+  // when the primary fails (e.g. gateway credits exhausted).
+  AI_PROVIDER: z.enum(["openai", "groq", "local", "neon"]).optional(),
   AI_API_KEY: z.string().min(1).optional(),
   AI_BASE_URL: z.string().min(1).optional(),
   AI_MODEL: z.string().min(1).optional(),
@@ -58,13 +60,34 @@ const serverEnvSchema = z.object({
   AI_TEMPERATURE: z.coerce.number().min(0).max(1).optional(),
   AI_DAILY_REQUEST_LIMIT: z.coerce.number().int().min(1).max(500).optional(),
   AI_MONTHLY_TOKEN_LIMIT: z.coerce.number().int().min(1000).optional(),
+  AI_FALLBACK_PROVIDER: z.enum(["openai", "groq", "local"]).optional(),
+  AI_FALLBACK_API_KEY: z.string().min(1).optional(),
+  AI_FALLBACK_BASE_URL: z.string().min(1).optional(),
+  AI_FALLBACK_MODEL: z.string().min(1).optional(),
 
-  // Storage (future phase)
+  // Neon services (provisioned by `neon init` / `neon deploy`).
+  NEON_BRANCH: z.string().min(1).optional(),
+  NEON_BRANCH_ID: z.string().min(1).optional(),
+  NEON_AI_GATEWAY_BASE_URL: z.string().url().optional(),
+  NEON_AI_GATEWAY_TOKEN: z.string().min(1).optional(),
+  NEON_AUTH_BASE_URL: z.string().url().optional(),
+  NEON_AUTH_JWKS_URL: z.string().url().optional(),
+  NEON_AUTH_COOKIE_SECRET: z.string().min(32).optional(),
+  NEON_REALTIME_URL: z.string().url().optional(),
+  NEON_REALTIME_SECRET: z.string().min(1).optional(),
+  NEON_FUNCTION_HOST_SUFFIX: z.string().min(1).optional(),
+
+  // Object storage (Neon Object Storage is S3-compatible; the AWS_* names are
+  // what `neon env pull` writes, STORAGE_* remain supported aliases).
   STORAGE_ENDPOINT: z.string().min(1).optional(),
   STORAGE_REGION: z.string().min(1).optional(),
   STORAGE_BUCKET: z.string().min(1).optional(),
   STORAGE_ACCESS_KEY_ID: z.string().min(1).optional(),
   STORAGE_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  AWS_ENDPOINT_URL_S3: z.string().min(1).optional(),
+  AWS_REGION: z.string().min(1).optional(),
+  AWS_ACCESS_KEY_ID: z.string().min(1).optional(),
+  AWS_SECRET_ACCESS_KEY: z.string().min(1).optional(),
 
   // Development flags
   SEED_DEMO_DATA: z.stringbool().optional(),

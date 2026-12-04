@@ -44,7 +44,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const storageKey = buildStorageKey(validated.mimeType);
-  await driver.put(storageKey, bytes);
+  await driver.put(storageKey, bytes, validated.mimeType);
   const screenshot = await db.tradeScreenshot.create({
     data: {
       tradeId,
