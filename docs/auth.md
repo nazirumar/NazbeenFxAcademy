@@ -2,7 +2,8 @@
 
 Phase 03 scope: registration, login, logout, forgot/reset password, email verification, session
 invalidation and remember-me. All flows are implemented server-side; the forms only provide fast
-client-side feedback with the same Zod schemas.
+client-side feedback with the same Zod schemas. Google OAuth is an optional additive provider
+(see below) — credentials remain the primary flow.
 
 ## Flows
 
@@ -26,6 +27,29 @@ client-side feedback with the same Zod schemas.
   server-side dies after 12 h even though the cookie lingers.
 - Redirects honour a `callbackUrl` that must be a same-origin relative path (open-redirect safe).
 - Rate limited: 10 attempts / 5 min per client IP.
+
+### Google sign-in (optional) — `/login`
+
+- Enabled **only** when both `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` are set
+  (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` accepted as aliases). Without them the button is not
+  rendered and nothing fails; credentials sign-in is unaffected.
+- Authorized redirect URI: `{AUTH_URL}/api/auth/callback/google`.
+- Email-based account linking **is** allowed (`allowDangerousEmailAccountLinking: true`) because
+  Google only returns verified addresses: a password account can also use "Continue with Google"
+  for the same email, and an existing user is never duplicated.
+- New Google users are created by the Prisma adapter with schema defaults (`STUDENT`/`ACTIVE`) and
+  the verified Google email; they do **not** get a password hash.
+- The `signIn` callback re-checks `status` so suspended/banned accounts cannot enter through OAuth,
+  and records a `LOGIN_FAILURE` security event. OAuth sessions are treated as "remembered" because
+  the provider has no remember-me checkbox.
+
+### Owner accounts (always SUPER_ADMIN)
+
+`nazirumar888@gmail.com` is a baked-in owner in `src/modules/auth/superuser.ts`; additional owner
+addresses can be listed in `SUPERUSER_EMAILS`. `getCurrentUser` (and the JWT callback) resolve those
+**verified** emails to `SUPER_ADMIN` regardless of the stored role, so an accidental demotion or a
+fresh database cannot lock the owner out. Unverified addresses never qualify, so nobody can claim
+an owner email simply by registering it.
 
 ### Logout
 
@@ -91,6 +115,7 @@ email change, "sign out everywhere" (`POST /api/me/sessions`).
 
 - **No live email delivery** until `RESEND_API_KEY` is configured (see `docs/setup.md`); the
   no-op provider logs and reports honestly instead of pretending.
-- **No enumerable server-side session list** — sessions are signed JWTs, so the Security section
+- **No per-device revocation list** — sessions are signed JWTs, so the Security section
   shows the current session and offers "sign out everywhere" instead of per-device revocation.
-- **No OAuth sign-in yet** (prepared in the adapter/env, not enabled).
+- **No OAuth providers beyond Google** — the adapter is ready, but each extra provider needs its
+  own credentials and review.

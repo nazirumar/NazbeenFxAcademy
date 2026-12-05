@@ -34,9 +34,17 @@ const serverEnvSchema = z.object({
   AUTH_URL: z.string().url().optional(),
   AUTH_TRUST_HOST: z.stringbool().optional(),
 
-  // OAuth (optional in Phase 01A)
+  // OAuth (optional — Google sign-in is enabled only when both id + secret
+  // are present). AUTH_GOOGLE_* is Auth.js' documented naming; GOOGLE_* is
+  // accepted as an alias for deployments that already use it.
+  AUTH_GOOGLE_ID: z.string().min(1).optional(),
+  AUTH_GOOGLE_SECRET: z.string().min(1).optional(),
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+
+  // Owner accounts that are always SUPER_ADMIN (comma-separated, verified
+  // emails). The primary owner is baked into src/modules/auth/superuser.ts.
+  SUPERUSER_EMAILS: z.string().optional(),
 
   // Email (future phase)
   RESEND_API_KEY: z.string().min(1).optional(),

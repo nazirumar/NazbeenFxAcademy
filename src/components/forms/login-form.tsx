@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { loginAction } from "@/modules/auth/actions";
+import { googleSignInAction, loginAction } from "@/modules/auth/actions";
 import { loginSchema, type LoginFormValues } from "@/modules/auth/schemas";
 import { idleFormState } from "@/types/actions";
 
@@ -20,7 +20,13 @@ import { idleFormState } from "@/types/actions";
  * enhancement) and the server re-validates with the same Zod schema. React
  * Hook Form provides instant client-side feedback on blur/change.
  */
-export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
+export function LoginForm({
+  callbackUrl,
+  googleEnabled = false,
+}: {
+  callbackUrl?: string;
+  googleEnabled?: boolean;
+}) {
   const [state, formAction, isPending] = useActionState(loginAction, idleFormState);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -32,7 +38,8 @@ export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
 
 
   return (
-    <form action={formAction} noValidate className="space-y-4">
+    <div className="space-y-4">
+      <form action={formAction} noValidate className="space-y-4">
       <input type="hidden" name="callbackUrl" value={callbackUrl ?? "/dashboard"} />
       {state.status === "error" && state.message ? (
         <p
@@ -109,6 +116,23 @@ export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
       <Button type="submit" className="w-full" disabled={isPending}>
         {isPending ? "Signing in…" : "Sign in"}
       </Button>
-    </form>
+      </form>
+
+      {googleEnabled ? (
+        <div className="space-y-3 border-t border-border pt-4">
+          <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-muted-foreground">
+            <span className="h-px flex-1 bg-border" aria-hidden="true" />
+            <span>or</span>
+            <span className="h-px flex-1 bg-border" aria-hidden="true" />
+          </div>
+          <form action={googleSignInAction}>
+            <input type="hidden" name="callbackUrl" value={callbackUrl ?? "/dashboard"} />
+            <Button type="submit" variant="outline" className="w-full">
+              Continue with Google
+            </Button>
+          </form>
+        </div>
+      ) : null}
+    </div>
   );
 }

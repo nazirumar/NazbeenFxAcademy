@@ -11,6 +11,7 @@ import {
   type Permission,
   type Role,
 } from "@/modules/auth/roles";
+import { isSuperuserEmail } from "@/modules/auth/superuser";
 import type { SessionUser } from "@/types/auth";
 
 export type { SessionUser };
@@ -44,6 +45,13 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   });
 
   if (!user || user.status !== "ACTIVE") return null;
+
+  // Owner accounts are always SUPER_ADMIN. Verification is required so an
+  // attacker cannot pre-register an owner address and inherit the role.
+  if (user.emailVerified && isSuperuserEmail(user.email)) {
+    return { ...user, role: "SUPER_ADMIN" };
+  }
+
   return user;
 });
 

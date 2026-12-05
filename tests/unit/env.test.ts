@@ -87,4 +87,22 @@ describe("parseEnv", () => {
     expect(env.SEED_DEMO_DATA).toBe(true);
     expect(env.LOG_LEVEL).toBe("debug");
   });
+
+  it("accepts both Google OAuth variable namings and keeps them optional", () => {
+    const withoutGoogle = parseEnv(baseEnv);
+    expect(withoutGoogle.AUTH_GOOGLE_ID).toBeUndefined();
+    expect(withoutGoogle.GOOGLE_CLIENT_ID).toBeUndefined();
+
+    const env = parseEnv({
+      ...baseEnv,
+      AUTH_GOOGLE_ID: "123.apps.googleusercontent.com",
+      AUTH_GOOGLE_SECRET: "GOCSPX-test",
+      GOOGLE_CLIENT_ID: "123.apps.googleusercontent.com",
+      GOOGLE_CLIENT_SECRET: "GOCSPX-test",
+    });
+    expect(env.AUTH_GOOGLE_ID).toBe("123.apps.googleusercontent.com");
+    expect(env.AUTH_GOOGLE_SECRET).toBe("GOCSPX-test");
+    expect(env.GOOGLE_CLIENT_ID).toBe("123.apps.googleusercontent.com");
+    expect(env.GOOGLE_CLIENT_SECRET).toBe("GOCSPX-test");
+  });
 });

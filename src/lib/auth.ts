@@ -1,12 +1,15 @@
 import "server-only";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import Google from "next-auth/providers/google";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { verifyPassword } from "@/lib/security/password";
 import { loginSchema } from "@/modules/auth/schemas";
+import { isSuperuserEmail } from "@/modules/auth/superuser";
 import type { Role } from "@/modules/auth/roles";
+import type { UserStatus } from "@/types/auth";
 import type { JWT } from "next-auth/jwt";
 
 /**
@@ -30,6 +33,12 @@ const DUMMY_HASH = "$2b$12$h5EkYbNhfYnqhO140UA2qu7VZIa1G9TafcuPwl4LU0lmj2oXZiyfy
 
 const REMEMBERED_SESSION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days (cookie maxAge)
 const SHORT_SESSION_MS = 12 * 60 * 60 * 1000; // 12 hours
+
+// Google is enabled only when both credentials are present; without them the
+// app keeps working with credentials alone (no broken button, no startup error).
+const GOOGLE_CLIENT_ID = env.AUTH_GOOGLE_ID ?? env.GOOGLE_CLIENT_ID ?? null;
+const GOOGLE_CLIENT_SECRET = env.AUTH_GOOGLE_SECRET ?? env.GOOGLE_CLIENT_SECRET ?? null;
+export const googleOAuthEnabled = Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET);
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(db),
@@ -100,19 +109,79 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         };
       },
     }),
-    // Google OAuth is prepared for a later phase but intentionally not
-    // enabled: it must not require credentials to run locally. See docs/setup.md.
+    // Google OAuth is additive: credentials remain the primary sign-in and
+    // the provider is registered only when configured. New Google users get
+    // the schema defaults (STUDENT / ACTIVE). Email-based linking is allowed
+    // because Google only returns verified addresses — someone who controls
+    // the Google inbox controls the same email anyway — so an existing
+    // password account (e.g. the owner) can use "Continue with Google".
+    ...(googleOAuthEnabled
+      ? [
+          Google({
+            clientId: GOOGLE_CLIENT_ID!,
+            clientSecret: GOOGLE_CLIENT_SECRET!,
+            allowDangerousEmailAccountLinking: true,
+          }),
+        ]
+      : []),
   ],
   callbacks: {
-    async jwt({ token, user }) {
-      // Fresh credentials sign-in: stamp identity, session version and the
-      // remember-me deadline onto the token.
-      if (user && user.id && user.role && user.status) {
+    async signIn({ user, account }) {
+      // OAuth users bypass the credentials authorize() check, so enforce the
+      // same account-status rule here before any session is issued.
+      if (account?.provider === "google") {
+        const email = user.email?.trim().toLowerCase();
+        if (!email) return false;
+        const existing = await db.user.findUnique({
+          where: { email },
+          select: { id: true, status: true },
+        });
+        if (existing && existing.status !== "ACTIVE") {
+          const { recordSecurityEvent } = await import("@/modules/admin/observability");
+          await recordSecurityEvent({
+            kind: "LOGIN_FAILURE",
+            severity: "WARNING",
+            userId: existing.id,
+            userEmail: email,
+            subject: email.slice(0, 64),
+            detail: "Google sign-in attempt on a non-active account",
+          });
+          return false;
+        }
+      }
+      return true;
+    },
+    async jwt({ token, user, account }) {
+      // Fresh sign-in: stamp identity, session version and the expiry deadline.
+      // Credentials users already carry role/status; the OAuth adapter user may
+      // not, so read the authoritative row from the database in that case.
+      if (user && user.id) {
+        const snapshot =
+          user.role && user.status && typeof user.sessionVersion === "number"
+            ? { role: user.role, status: user.status, sessionVersion: user.sessionVersion }
+            : await db.user.findUnique({
+                where: { id: user.id },
+                select: { role: true, status: true, sessionVersion: true },
+              });
+        if (!snapshot || snapshot.status !== "ACTIVE" || !snapshot.role) {
+          return {} as JWT;
+        }
         token.id = user.id;
-        token.role = user.role;
-        token.status = user.status;
-        token.sv = user.sessionVersion;
-        token.sessionExpiresAt = Date.now() + (user.remember ? REMEMBERED_SESSION_MS : SHORT_SESSION_MS);
+        token.role = snapshot.role as Role;
+        token.status = snapshot.status as UserStatus;
+        token.sv = snapshot.sessionVersion;
+        // Owner accounts are always SUPER_ADMIN (verified email required).
+        if (isSuperuserEmail(user.email)) {
+          const owner = await db.user.findUnique({
+            where: { id: user.id },
+            select: { emailVerified: true },
+          });
+          if (owner?.emailVerified) token.role = "SUPER_ADMIN";
+        }
+        // OAuth has no "remember me" checkbox; a Google-verified sign-in is
+        // treated as remembered so the user is not signed out every 12 hours.
+        const remembered = user.remember === true || account?.provider === "google";
+        token.sessionExpiresAt = Date.now() + (remembered ? REMEMBERED_SESSION_MS : SHORT_SESSION_MS);
         return token;
       }
 
@@ -128,10 +197,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (typeof token.sv === "number" && token.id) {
         const current = await db.user.findUnique({
           where: { id: token.id },
-          select: { sessionVersion: true, status: true },
+          select: { sessionVersion: true, status: true, email: true, emailVerified: true },
         });
         if (!current || current.sessionVersion !== token.sv || current.status !== "ACTIVE") {
           return {} as JWT;
+        }
+        // Keep owner accounts at SUPER_ADMIN even for sessions minted before
+        // the promotion (and even if the stored role was demoted).
+        if (current.emailVerified && isSuperuserEmail(current.email)) {
+          token.role = "SUPER_ADMIN";
         }
       }
 

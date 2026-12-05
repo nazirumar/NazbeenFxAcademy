@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 import { LoginForm } from "@/components/forms/login-form";
+import { googleOAuthEnabled } from "@/lib/auth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
@@ -46,7 +47,12 @@ function noticesFor(searchParams: Record<string, string | string[] | undefined>)
       text: "All sessions were signed out as requested. Sign in to start a new session.",
     });
   }
-  if (searchParams.error !== undefined) {
+  if (searchParams.error === "AccessDenied") {
+    notices.push({
+      tone: "error",
+      text: "That account cannot sign in right now. If it was suspended, contact support.",
+    });
+  } else if (searchParams.error !== undefined) {
     notices.push({
       tone: "error",
       text: "Sign-in could not be completed. Please try again.",
@@ -113,7 +119,7 @@ export default async function LoginPage(props: PageProps<"/login">) {
           </p>
         ) : null}
 
-        <LoginForm callbackUrl={callbackUrl} />
+        <LoginForm callbackUrl={callbackUrl} googleEnabled={googleOAuthEnabled} />
         <div className="flex flex-col gap-2 border-t border-border pt-4 text-sm">
           <p className="text-muted-foreground">
             New to the academy?{" "}

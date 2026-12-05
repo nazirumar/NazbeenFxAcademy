@@ -2,7 +2,7 @@
 
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
-import { signIn, signOut } from "@/lib/auth";
+import { signIn, signOut, googleOAuthEnabled } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   passwordResetEmail,
@@ -192,6 +192,23 @@ export async function loginAction(_prevState: FormState, formData: FormData): Pr
   }
 
   return { status: "idle" };
+}
+
+/**
+ * Google OAuth. Auth.js throws NEXT_REDIRECT on success (to Google or the
+ * callback URL), so the action returns void; failures land on /login with an
+ * error code through the configured error page.
+ */
+export async function googleSignInAction(formData: FormData): Promise<void> {
+  if (!googleOAuthEnabled) {
+    redirect("/login?error=OAuthNotConfigured");
+  }
+  const limit = rateLimit(await clientKey("google-login"), AUTH_RATE_LIMITS.login);
+  if (!limit.allowed) {
+    redirect(`/login?error=RateLimited`);
+  }
+  const redirectTo = safeCallbackUrl(formData.get("callbackUrl"));
+  await signIn("google", { redirectTo });
 }
 
 export async function signOutAction(): Promise<void> {

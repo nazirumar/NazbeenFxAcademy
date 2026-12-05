@@ -6,8 +6,13 @@
  * clear the amount in Admin → Memberships without a redeploy. Feature keys map
  * 1:1 to the entitlement catalog; unimplemented features never activate access.
  */
-import "dotenv/config";
+import { config as loadEnv } from "dotenv";
 import { PrismaClient } from "@prisma/client";
+
+// Match Next's precedence (.env.local over .env) so Paystack plan sync works
+// when the keys only live in .env.local.
+loadEnv({ path: ".env.local" });
+loadEnv();
 
 const prisma = new PrismaClient();
 

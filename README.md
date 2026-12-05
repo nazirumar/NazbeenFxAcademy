@@ -135,6 +135,8 @@ misbehaving later. Secrets are never exposed to the client bundle; `src/lib/env.
 | `DATABASE_URL` | yes | PostgreSQL connection string |
 | `AUTH_SECRET` | yes | Session signing key — `openssl rand -base64 32` |
 | `AUTH_URL` / `AUTH_TRUST_HOST` | optional | Behind a proxy/CDN or dev tunnel |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | optional | Google sign-in (button appears only when both are set) |
+| `SUPERUSER_EMAILS` | optional | Extra verified emails that are always SUPER_ADMIN (primary owner is built in) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | optional | Email transport (verification/reset) |
 | `PAYSTACK_SECRET_KEY`, `APP_URL` | optional | Paystack checkout + webhook |
 | `AI_PROVIDER`, `AI_API_KEY`, … | optional | AI journal assistant + tutor |
