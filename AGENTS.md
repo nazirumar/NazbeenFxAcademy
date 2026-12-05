@@ -44,7 +44,7 @@ Single Next.js 16 App Router app (React 19, TypeScript, Tailwind 4, Prisma/Postg
 - `src/lib/env.ts` validates at startup and is `server-only`; `.env.example` + `src/lib/env.ts` are the env source of truth.
 - `npm run db:migrate` locally; `npm run db:deploy` for CI/production; `npm run db:generate` after schema edits.
 - `npm run db:seed` runs only `prisma/seed.ts`: no-op unless `SEED_DEMO_DATA=true`; it creates only the demo student, never admins. Bootstrap admins with `npm run admin:create` (`ADMIN_EMAIL`, `ADMIN_PASSWORD`, optional `ADMIN_ROLE`; it promotes existing users without changing their password).
-- Standalone idempotent seeds (not wired into `db:seed`): `prisma/seed-plans.ts`, `seed-courses.ts`, `seed-community.ts`, `seed-live.ts`, `seed-learning.ts` (run each with `npx tsx prisma/<file>`). They populate the data DB-backed E2E expects.
+- Standalone idempotent seeds (not wired into `db:seed`): `prisma/seed-plans.ts`, `seed-courses.ts`, `seed-community.ts`, `seed-live.ts`, `seed-learning.ts` (run each with `npx tsx prisma/<file>`). They populate the data DB-backed E2E expects. `seed-admin.ts` additionally fills every user-scoped table for `admin@example.com` (deterministic ids, safe to re-run; skips auth artifacts; uploads one real demo screenshot to the configured storage driver).
 - After a fresh database, run `npx tsx scripts/apply-phase09-indexes.ts` once (tutor pg_trgm/full-text indexes).
 - `prisma/schema.prisma` is large (125 models); migrations are additive — never edit migration history.
 
