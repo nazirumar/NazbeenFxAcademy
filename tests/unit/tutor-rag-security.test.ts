@@ -204,14 +204,24 @@ beforeAll(async () => {
     data: { userId: premiumUserId, courseId, status: "ACTIVE" },
     select: { id: true },
   });
-});
+}, 60_000);
 
 afterAll(async () => {
-  await db.course.deleteMany({ where: { id: { in: [courseId, draftCourseId] } } });
-  await db.knowledgeSource.deleteMany({ where: { id: unapprovedSourceId } });
-  await db.user.deleteMany({ where: { id: { in: [freeUserId, premiumUserId] } } });
+  // A timed-out beforeAll leaves some fixture ids undefined — never pass
+  // undefined into `in` (Prisma rejects it), and only delete what exists.
+  const courseIds = [courseId, draftCourseId].filter((id): id is string => Boolean(id));
+  if (courseIds.length > 0) {
+    await db.course.deleteMany({ where: { id: { in: courseIds } } });
+  }
+  if (unapprovedSourceId) {
+    await db.knowledgeSource.deleteMany({ where: { id: unapprovedSourceId } });
+  }
+  const userIds = [freeUserId, premiumUserId].filter((id): id is string => Boolean(id));
+  if (userIds.length > 0) {
+    await db.user.deleteMany({ where: { id: { in: userIds } } });
+  }
   await db.$disconnect();
-});
+}, 60_000);
 
 describe("RAG access security (real DB)", () => {
   test("premium course knowledge is DENIED for a non-enrolled student", async () => {

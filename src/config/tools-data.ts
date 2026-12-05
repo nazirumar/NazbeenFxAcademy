@@ -1,11 +1,12 @@
 /**
- * Trading technology showcase data (Phase 02).
+ * Trading technology showcase data.
  *
- * AVAILABILITY HONESTY: none of these tools ship until their actual
- * functionality exists and has been verified in the product. Every tool is
- * therefore `coming-soon` in this phase. States: available | preview |
- * coming-soon — the marketing UI must never render a tool as available
- * unless this data says so truthfully.
+ * AVAILABILITY HONESTY: a tool is only `available` when its functionality
+ * exists and has been verified in the product. The trading journal, strategy
+ * lab, AI tutor and the public calculators ship today; Market Lab and Market
+ * Replay are still `coming-soon`. States: available | preview | coming-soon —
+ * the marketing UI must never render a tool as available unless this data says
+ * so truthfully.
  */
 
 export type ToolAvailability = "available" | "preview" | "coming-soon";
@@ -17,7 +18,7 @@ export interface ToolFeature {
   description: string;
   benefits: readonly string[];
   availability: ToolAvailability;
-  /** Who will be able to use it when it ships. */
+  /** Who can use it today (or when it ships). */
   accessRequirement: string;
   /** Where an available tool actually lives. */
   href?: string;
@@ -62,10 +63,11 @@ export const TOOL_FEATURES: readonly ToolFeature[] = [
     benefits: [
       "Structured entries with compliance tracking",
       "Process statistics computed only from your own logged practice",
-      "Exports for external review",
+      "CSV import/export and chart screenshots",
     ],
-    availability: "coming-soon",
-    accessRequirement: "Manual journal planned for free accounts; analytics for paid tiers",
+    availability: "available",
+    href: "/dashboard/journal",
+    accessRequirement: "Manual journaling is free; advanced analytics are a Pro entitlement",
   },
   {
     slug: "risk-calculator",
@@ -75,26 +77,27 @@ export const TOOL_FEATURES: readonly ToolFeature[] = [
       "Enter account size, risk percentage and stop distance; get the exact position size and monetary risk. Built to make prudent sizing the easiest path, with the math shown openly.",
     benefits: [
       "Instant position size from account risk and stop distance",
-      "Exposure warnings for correlated stacking",
+      "Pip value and risk-to-reward calculators",
       "The formula displayed — you learn the math while using it",
     ],
     availability: "available",
     href: "/tools/position-size",
-    accessRequirement: "Planned to be free for every account from day one of availability",
+    accessRequirement: "Free for every visitor, no account required",
   },
   {
     slug: "strategy-lab",
     name: "Strategy Lab",
     tagline: "Turn ideas into written, testable rules",
     description:
-      "Document strategies as explicit if/then rule sets, attach replay drill results, and track rule changes one variable at a time — the infrastructure for evidence-driven improvement.",
+      "Document strategies as explicit if/then rule sets, attach them to journal trades, and track rule changes one variable at a time — the infrastructure for evidence-driven improvement.",
     benefits: [
       "Strategy specification templates (entry, risk, invalidation)",
-      "Linked replay-drill evidence per rule set",
-      "Change history so improvement is traceable",
+      "Link trades and setups to the strategy that produced them",
+      "Archive rather than delete so improvement stays traceable",
     ],
-    availability: "coming-soon",
-    accessRequirement: "Planned for paid tiers",
+    availability: "available",
+    href: "/dashboard/journal/strategies",
+    accessRequirement: "Included with a free account's trading journal",
   },
   {
     slug: "ai-trading-tutor",
@@ -107,8 +110,8 @@ export const TOOL_FEATURES: readonly ToolFeature[] = [
       "Pattern detection across your logged practice",
       "Lesson recommendations tied to observed mistakes",
     ],
-    availability: "coming-soon",
-    accessRequirement:
-      "Planned for paid tiers, with usage limits; provider configuration already prepared",
+    availability: "available",
+    href: "/dashboard/tutor",
+    accessRequirement: "Pro entitlement; usage is rate-limited and requires a configured AI provider",
   },
 ];

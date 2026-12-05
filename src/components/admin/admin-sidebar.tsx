@@ -43,7 +43,7 @@ const itemIcons: Record<string, ComponentType<{ className?: string }>> = {
   "/admin/instructors": GraduationCap,
   "/admin/courses": BookOpen,
   "/admin/lessons": FileText,
-  "/admin/learning-paths": Route,
+  "/admin/learning/paths": Route,
   "/admin/memberships": GraduationCap,
   "/admin/payments": CreditCard,
   "/admin/community": Megaphone,
@@ -56,7 +56,7 @@ const itemIcons: Record<string, ComponentType<{ className?: string }>> = {
 const plannedSections = new Set([
   "/admin/courses",
   "/admin/lessons",
-  "/admin/learning-paths",
+  "/admin/learning/paths",
   "/admin/memberships",
   "/admin/payments",
   "/admin/community",

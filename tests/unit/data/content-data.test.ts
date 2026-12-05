@@ -104,12 +104,12 @@ describe("tools data integrity", () => {
     ]);
   });
 
-  it("marks every tool honestly (Phase 06: risk calculator ships, the rest stay coming-soon)", () => {
+  it("marks every tool honestly (journal, strategy lab and AI tutor ship today)", () => {
     for (const tool of TOOL_FEATURES) {
       expect(tool.benefits.length).toBeGreaterThan(0);
       if (tool.availability === "available") {
         // Available tools must link to a real implementation route.
-        expect(tool.href).toMatch(/^\/tools\//);
+        expect(tool.href).toMatch(/^\/(tools|dashboard)\//);
       } else {
         expect(tool.availability).toBe("coming-soon");
         expect(tool.href).toBeUndefined();
@@ -133,7 +133,8 @@ describe("pricing data integrity", () => {
     const free = PRICING_PLANS.find((plan) => plan.id === "free");
     const pro = PRICING_PLANS.find((plan) => plan.id === "pro");
     expect(formatPlanPrice(free!)).toBe("Free");
-    expect(formatPlanPrice(pro!)).toBe("TBA");
+    // Static copy holds no live price; the DB-backed pricing page does.
+    expect(formatPlanPrice(pro!)).toBe("See pricing page");
   });
 
   it("keeps comparison rows in sync with plan ids", () => {

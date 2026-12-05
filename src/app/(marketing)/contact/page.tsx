@@ -21,7 +21,7 @@ const expectations = [
   {
     icon: Mail,
     title: "What happens to your message",
-    body: "Email delivery is not configured yet, so submissions are recorded server-side for the operator — nothing is silently discarded.",
+    body: "Every submission is recorded server-side. When email delivery is configured it is also sent to the operator; otherwise it stays in the server log — nothing is silently discarded.",
   },
   {
     icon: ShieldCheck,

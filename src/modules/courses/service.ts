@@ -810,10 +810,14 @@ export async function enrollInCourse(
     return fail("FORBIDDEN", "This course is not open for enrollment yet.");
   }
   if (course.access === "PREMIUM") {
-    return fail(
-      "PAYMENT_REQUIRED",
-      "This course is part of a paid tier — subscriptions open in a later phase. Free preview lessons are available meanwhile.",
-    );
+    const { hasPremiumCourseAccess } = await import("@/modules/billing/entitlements");
+    const entitled = await hasPremiumCourseAccess(userId);
+    if (!entitled) {
+      return fail(
+        "PAYMENT_REQUIRED",
+        "This course is part of the Pro membership. Subscribe on the pricing page to unlock it — free preview lessons stay open without a subscription.",
+      );
+    }
   }
 
   const existing = await db.courseEnrollment.findUnique({

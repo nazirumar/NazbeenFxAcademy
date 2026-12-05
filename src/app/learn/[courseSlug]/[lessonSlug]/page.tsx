@@ -10,6 +10,7 @@ import { CompleteLessonButton, EnrollButton } from "@/components/courses/student
 import { LessonMedia, LessonTypeIcon } from "@/components/courses/lesson-media";
 import { QuizPlayer } from "@/components/courses/quiz-player";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
@@ -320,8 +321,8 @@ function LockedPanel({
 }) {
   const messages: Record<string, { title: string; body: string }> = {
     PAYMENT_REQUIRED: {
-      title: "This lesson is part of a paid course",
-      body: "Subscriptions open in a later phase. Free preview lessons are marked in the curriculum — no purchasable access exists yet, and none is simulated.",
+      title: "This lesson is part of a Pro course",
+      body: "An active Pro membership unlocks every lesson in this course. Free preview lessons are marked in the curriculum and stay open without a subscription — nothing is simulated.",
     },
     NOT_ENROLLED: {
       title: "Enroll to continue",
@@ -351,7 +352,13 @@ function LockedPanel({
           <p className="text-xs text-muted-foreground">
             Lesson: {lessonTitle} · Course: {courseTitle}
           </p>
-          {!enrolled && !premium ? (
+          {reason === "PAYMENT_REQUIRED" ? (
+            <div className="flex justify-center">
+              <Button asChild>
+                <Link href="/pricing">See Pro pricing</Link>
+              </Button>
+            </div>
+          ) : !enrolled && !premium ? (
             <div className="flex justify-center">
               <EnrollButton slug={courseSlug} premium={false} />
             </div>

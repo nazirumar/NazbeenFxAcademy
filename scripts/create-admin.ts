@@ -13,8 +13,15 @@
  *  - Pass credentials through environment variables, not CLI arguments, to
  *    keep them out of shell history.
  */
+import { config as loadEnv } from "dotenv";
 import { PrismaClient, Role, AccountStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
+
+// Next loads .env.local before .env; plain tsx does not, so a CLI run with
+// ADMIN_EMAIL/ADMIN_PASSWORD in .env.local would otherwise report them missing.
+// Real environment variables still win — dotenv never overwrites them.
+loadEnv({ path: ".env.local" });
+loadEnv();
 
 const prisma = new PrismaClient();
 
@@ -76,6 +83,10 @@ async function main(): Promise<void> {
       passwordHash,
       role: requestedRole,
       status: AccountStatus.ACTIVE,
+      // The operator bootstraps this account directly with a password — there
+      // is no verification email to click, so mark it verified instead of
+      // showing the admin as an unverified/“inactive” account forever.
+      emailVerified: new Date(),
       profile: {
         create: {
           displayName: requestedRole === Role.SUPER_ADMIN ? "Super Admin" : "Admin",

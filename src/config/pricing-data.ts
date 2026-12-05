@@ -1,10 +1,9 @@
 /**
- * Membership plan data (Phase 02).
- *
- * PRICE HONESTY: only the free plan has a final price ($0). Paid-tier prices
- * are deliberately `null` — they will be announced before the billing phase
- * opens, and never invented here. There is no checkout anywhere on the site
- * because payments are not implemented.
+ * Static marketing plan copy (the homepage preview and the pricing
+ * comparison table). It intentionally holds no live price: the real amounts,
+ * promotional windows and checkout state live in the MembershipPlan records and
+ * are read by `/pricing` and `/checkout`. When a paid tier has no configured
+ * price this data says so instead of inventing one.
  */
 
 export interface PricingPlan {
@@ -41,19 +40,18 @@ export const PRICING_PLANS: readonly PricingPlan[] = [
     name: "Pro",
     priceMonthlyUsd: null,
     blurb:
-      "The full curriculum and every practice tool, at a price announced before enrollment opens.",
+      "The full curriculum, trading journal and Pro learning tools, billed monthly through Paystack.",
     features: [
       { text: "Everything in Free", included: true },
       { text: "All premium courses and learning paths", included: true },
-      { text: "Market Lab, Market Replay and full journal", included: true },
-      { text: "Journal analytics and exports", included: true },
-      { text: "Strategy Lab and AI learning tools", included: true },
-      { text: "Practice features as they are released", included: true },
+      { text: "Trading journal, analytics and exports", included: true },
+      { text: "Strategy Lab and AI tutor", included: true },
+      { text: "Market Lab and Market Replay (when released)", included: false },
     ],
-    cta: { label: "Enrollment opens with billing", href: "/faq#memberships", enabled: false },
+    cta: { label: "See live pricing & subscribe", href: "/pricing", enabled: true },
     highlight: true,
     footnote:
-      "Price to be announced before subscriptions open — founding members will be notified in advance.",
+      "The current price and Paystack checkout are on the pricing page; amounts come from the platform's own plan records.",
   },
   {
     id: "mentorship",
@@ -97,6 +95,6 @@ export const PRICING_COMPARISON: readonly {
 
 export function formatPlanPrice(plan: PricingPlan): string {
   if (plan.priceMonthlyUsd === 0) return "Free";
-  if (plan.priceMonthlyUsd === null) return "TBA";
+  if (plan.priceMonthlyUsd === null) return "See pricing page";
   return `$${plan.priceMonthlyUsd}/mo`;
 }

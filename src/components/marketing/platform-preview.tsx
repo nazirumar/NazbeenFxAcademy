@@ -21,12 +21,12 @@ export function PlatformPreviewSection() {
             align="start"
             eyebrow="Platform preview"
             title="One calm dashboard for the whole loop"
-            description="Your learning, practice tools and review data live behind a single, uncluttered dashboard. Here is the shell you will sign into — widgets fill in as features ship."
+            description="Your learning, practice tools and review data live behind a single, uncluttered dashboard. This is the layout you sign into — the preview shows honest empty states instead of invented student data."
           />
           <ul className="mt-6 space-y-2.5">
             {[
               "Structured courses with progress checkpoints",
-              "Daily practice drills in Market Lab and Market Replay",
+              "A strategy lab for written, testable trade rules",
               "A journal that reviews your process, not just your results",
               "Risk and exposure checks built into every tool",
             ].map((item) => (

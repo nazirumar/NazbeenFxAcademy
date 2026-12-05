@@ -340,7 +340,7 @@ export const RESOURCES: readonly ResourceArticle[] = [
       },
       {
         type: "callout",
-        text: "The academy's full journal with statistics and AI-assisted review ships in a later phase. Until then, a disciplined spreadsheet beats any tool used carelessly.",
+        text: "The academy's trading journal — structured trades, statistics, CSV import/export and AI-assisted review — is available in your dashboard. A disciplined process still matters more than any tool used carelessly.",
       },
     ],
   },

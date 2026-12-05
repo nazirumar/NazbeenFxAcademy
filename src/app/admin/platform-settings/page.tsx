@@ -21,8 +21,8 @@ export default function AdminPlatformSettingsPage() {
     {
       label: "Payments",
       value: process.env.PAYSTACK_SECRET_KEY
-        ? "Paystack keys present (billing not implemented)"
-        : "not configured (billing not implemented)",
+        ? "Paystack configured (checkout + webhooks live)"
+        : "not configured (checkout stays closed)",
     },
     {
       label: "Storage",

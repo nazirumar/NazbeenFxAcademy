@@ -6,8 +6,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { CourseEnrollmentDTO } from "@/modules/dashboard/dto";
 
 /**
- * Course enrollment card. Enrollment creation ships with the course engine —
- * the card renders whatever real enrollment records exist (empty for now).
+ * Course enrollment card. Renders the viewer's real enrollment records and
+ * their computed progress — no placeholder rows.
  */
 export function CourseProgressCard({ enrollment }: { enrollment: CourseEnrollmentDTO }) {
   return (

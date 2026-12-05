@@ -6,8 +6,9 @@ import type { SessionUser } from "@/types/auth";
 /**
  * Centralized course-access service. Every course page, lesson retrieval,
  * attachment download and API route resolves access HERE — never from
- * browser parameters. Payment integration is a later phase: premium access
- * currently reports PAYMENT_REQUIRED honestly (no fake entitlements).
+ * browser parameters. Premium access is resolved by the entitlement engine:
+ * unentitled viewers get PAYMENT_REQUIRED (no fake entitlements), Pro members
+ * and enrolled students proceed.
  */
 
 export type CourseAccessReason =

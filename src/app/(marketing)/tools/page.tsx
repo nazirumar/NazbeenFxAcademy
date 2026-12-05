@@ -72,7 +72,7 @@ export default function ToolsPage() {
       <PageHeader
         crumbs={[{ label: "Home", href: "/" }, { label: "Trading Tools" }]}
         title="Practice technology, honestly labeled."
-        description="Each tool turns a piece of the education loop — analysis, execution, review — into something you can train deliberately. Availability states reflect what actually exists today: the calculators and session tools below are live; the practice workspaces are still on the roadmap, and every card says so."
+        description="Each tool turns a piece of the education loop — analysis, execution, review — into something you can train deliberately. Availability states reflect what actually exists today: the calculators, the trading journal, the strategy lab and the AI tutor are live; Market Lab and Market Replay are still on the roadmap, and every card says so."
       />
 
       <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

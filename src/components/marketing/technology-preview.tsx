@@ -15,6 +15,12 @@ const toolIcons: Record<string, ComponentType<{ className?: string }>> = {
   "ai-trading-tutor": Bot,
 };
 
+const availabilityLabel = {
+  available: "Available",
+  preview: "Preview",
+  "coming-soon": "Coming soon",
+} as const;
+
 export function TechnologyPreviewSection() {
   return (
     <section id="platform" className="scroll-mt-20 border-t border-border">
@@ -43,12 +49,22 @@ export function TechnologyPreviewSection() {
                     <span className="flex size-9 items-center justify-center rounded-lg bg-primary/12 text-primary">
                       <Icon className="size-4.5" aria-hidden="true" />
                     </span>
-                    <Badge variant="outline" className="text-muted-foreground">
-                      Coming soon
+                    <Badge
+                      variant="outline"
+                      className={
+                        tool.availability === "available"
+                          ? "bg-success/15 text-success ring-1 ring-success/30"
+                          : "text-muted-foreground"
+                      }
+                    >
+                      {availabilityLabel[tool.availability]}
                     </Badge>
                   </div>
                   <h3 className="text-base font-semibold text-foreground">
-                    <Link href="/tools" className="transition-colors hover:text-primary">
+                    <Link
+                      href={tool.availability === "available" && tool.href ? tool.href : "/tools"}
+                      className="transition-colors hover:text-primary"
+                    >
                       {tool.name}
                     </Link>
                   </h3>

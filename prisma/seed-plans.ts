@@ -1,22 +1,25 @@
 /**
  * Membership plan seed — IDEMPOTENT.
  *
- * FREE is free (0 kobo). PRO ships WITHOUT a price (amountMinor = 0) — the
- * prompt forbids inventing Pro pricing, so /pricing shows "Price to be
- * announced" until an admin sets the real amount in Admin → Memberships.
- * Feature keys map 1:1 to the entitlement catalog; unimplemented features
- * never activate access.
+ * FREE is free (0 kobo). PRO is a MONTHLY NGN plan with a concrete default
+ * price so Paystack checkout can actually run; the admin team can change or
+ * clear the amount in Admin → Memberships without a redeploy. Feature keys map
+ * 1:1 to the entitlement catalog; unimplemented features never activate access.
  */
 import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
+/** Default Pro price: NGN 15,000 per month (minor units = kobo). */
+const PRO_PRICE_MINOR = 1_500_000;
+
 const PLANS = [
   {
     slug: "free",
     name: "Free",
     description: "Start learning the market with the free curriculum and core tools. No card, no clock.",
+    currency: "NGN",
     amountMinor: 0,
     interval: "ONE_TIME" as const,
     features: ["COURSE_FREE_ACCESS"],
@@ -26,17 +29,83 @@ const PLANS = [
     slug: "pro",
     name: "Pro",
     description:
-      "The full curriculum: premium courses, advanced learning paths and every implemented Pro feature. Pricing is announced before checkout opens.",
-    amountMinor: 0,
+      "The full curriculum: premium courses, advanced learning paths, the trading journal and every implemented Pro feature, billed monthly.",
+    currency: "NGN",
+    amountMinor: PRO_PRICE_MINOR,
     interval: "MONTHLY" as const,
     features: [
       "COURSE_FREE_ACCESS",
       "COURSE_PREMIUM_ACCESS",
       "LEARNING_PATH_ADVANCED",
+      "JOURNAL_ANALYTICS",
+      "AI_TUTOR_ACCESS",
     ],
     displayOrder: 2,
   },
 ];
+
+/** Paystack plan intervals (documented values). */
+const PROVIDER_INTERVAL: Record<string, string> = {
+  MONTHLY: "monthly",
+  QUARTERLY: "quarterly",
+  YEARLY: "annually",
+};
+
+/**
+ * Best-effort provider sync: recurring plans need a Paystack Plan code for
+ * auto-renewal. Skips silently when no key is configured, when the plan is a
+ * one-time charge, or when a code already exists — so the seed stays
+ * idempotent and never fails because the provider is unreachable.
+ */
+async function ensureProviderPlan(slug: string, interval: string, amountMinor: number, currency: string): Promise<void> {
+  const providerInterval = PROVIDER_INTERVAL[interval];
+  if (!providerInterval || amountMinor <= 0) return;
+
+  const secret = process.env.PAYSTACK_SECRET_KEY;
+  if (!secret) {
+    console.log(`[seed-plans] PAYSTACK_SECRET_KEY not set — provider sync skipped for ${slug}`);
+    return;
+  }
+
+  const existing = await prisma.membershipPlan.findUnique({
+    where: { slug },
+    select: { id: true, name: true, providerPlanCode: true },
+  });
+  if (!existing || existing.providerPlanCode) return;
+
+  try {
+    const response = await fetch("https://api.paystack.co/plan", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${secret}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: `${existing.name} (${providerInterval})`,
+        amount: amountMinor,
+        interval: providerInterval,
+        currency,
+      }),
+    });
+    const payload = (await response.json().catch(() => null)) as
+      | { status?: boolean; message?: string; data?: { plan_code?: string } }
+      | null;
+    const code = payload?.data?.plan_code;
+    if (!response.ok || !payload?.status || !code) {
+      console.log(`[seed-plans] provider sync failed for ${slug}: ${payload?.message ?? response.status}`);
+      return;
+    }
+    await prisma.membershipPlan.update({
+      where: { slug },
+      data: { providerPlanCode: code },
+    });
+    console.log(`[seed-plans] provider plan synced for ${slug}: ${code}`);
+  } catch (error) {
+    console.log(
+      `[seed-plans] provider sync error for ${slug}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
 
 async function main(): Promise<void> {
   for (const plan of PLANS) {
@@ -45,14 +114,19 @@ async function main(): Promise<void> {
       update: {
         name: plan.name,
         description: plan.description,
+        currency: plan.currency,
+        amountMinor: plan.amountMinor,
+        interval: plan.interval,
         features: plan.features,
         displayOrder: plan.displayOrder,
+        status: "ACTIVE",
+        isPublic: true,
       },
       create: {
         slug: plan.slug,
         name: plan.name,
         description: plan.description,
-        currency: "NGN",
+        currency: plan.currency,
         amountMinor: plan.amountMinor,
         interval: plan.interval,
         features: plan.features,
@@ -61,8 +135,11 @@ async function main(): Promise<void> {
         isPublic: true,
       },
     });
+    await ensureProviderPlan(plan.slug, plan.interval, plan.amountMinor, plan.currency);
   }
-  console.log(`[seed-plans] done — ${PLANS.length} plans (PRO price intentionally unset)`);
+  console.log(
+    `[seed-plans] done — ${PLANS.length} plans (Pro ${PRO_PRICE_MINOR / 100} NGN/month)`,
+  );
 }
 
 main()

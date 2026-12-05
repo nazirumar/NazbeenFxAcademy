@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { fail, ok, type ApiResult } from "@/types/api";
-import { intervalDetails, addPeriod } from "@/modules/billing/money";
+import { addPeriod } from "@/modules/billing/money";
 
 /**
  * Entitlement engine — the ONLY writer of Entitlement rows. Verified payments
@@ -109,7 +109,6 @@ export async function activateFromPayment(params: {
   }
 
   const now = new Date();
-  const { periodDays } = intervalDetails(plan.interval);
   const expiresAt = addPeriod(now, plan.interval);
   const features = Array.isArray(plan.features)
     ? (plan.features.filter((f) => typeof f === "string") as string[])
@@ -136,7 +135,8 @@ export async function activateFromPayment(params: {
               planId: plan.id,
               status: "ACTIVE" as const,
               interval: plan.interval,
-              amountMinor: 0,
+              amountMinor: plan.amountMinor,
+              currency: plan.currency,
               startedAt: now,
               currentPeriodStart: now,
               currentPeriodEnd: plan.interval === "ONE_TIME" ? null : expiresAt,

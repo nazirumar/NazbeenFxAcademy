@@ -1,27 +1,37 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { enrollAction } from "@/modules/courses/actions";
 import { idleFormState } from "@/types/actions";
 
-/** Enrollment button — free courses enroll directly; premium explains honestly. */
+/** Enrollment button — free courses enroll directly; premium checks Pro entitlement server-side. */
 export function EnrollButton({ slug, premium }: { slug: string; premium: boolean }) {
   const [state, formAction, pending] = useActionState(enrollAction, idleFormState);
 
   if (premium) {
     return (
-      <div className="space-y-2">
-        <Button disabled className="w-full sm:w-auto">
-          Enroll — paid tiers open later
+      <form action={formAction} className="space-y-2">
+        <input type="hidden" name="slug" value={slug} />
+        <Button type="submit" disabled={pending} className="w-full sm:w-auto">
+          {pending ? "Checking access…" : "Enroll in this course"}
         </Button>
+        {state.status === "error" && state.message ? (
+          <p role="alert" className="text-xs text-destructive">
+            {state.message}
+          </p>
+        ) : null}
         <p className="text-xs text-muted-foreground">
-          Subscriptions are not purchasable yet. Free preview lessons are available meanwhile — no
-          fake checkout, no waitlist theater.
+          Premium course — an active Pro membership is required.{" "}
+          <Link href="/pricing" className="font-medium text-primary underline-offset-4 hover:underline">
+            See Pro pricing
+          </Link>
+          . Free preview lessons stay open without a subscription.
         </p>
-      </div>
+      </form>
     );
   }
 

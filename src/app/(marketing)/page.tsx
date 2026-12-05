@@ -40,7 +40,7 @@ export default function HomePage() {
       {/* 11 — Final CTA */}
       <CTASection
         headline="Your trading journey starts with understanding the market."
-        description="Create a free account to track your learning progress, read the full resource library, and be first in line when courses and practice tools ship."
+        description="Create a free account to track your learning progress, use the journal and strategy lab, and read the full resource library."
         primaryLabel="Create Your Account"
         primaryHref="/register"
         secondaryLabel="Explore the Academy"

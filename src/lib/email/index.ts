@@ -5,9 +5,9 @@ import { logger } from "@/lib/logger";
 /**
  * Email delivery (transactional templates over the provider interface).
  *
- * The no-op provider logs intent instead of pretending a message was
- * delivered. When RESEND_API_KEY is configured a Resend-backed transport can
- * plug in behind `EmailProvider` without touching call sites.
+ * When RESEND_API_KEY is configured, mail is sent through Resend's HTTP API
+ * (server-side only — the key never reaches the browser). Without a key the
+ * no-op provider logs intent instead of pretending a message was delivered.
  *
  * Development-safe fallback: when delivery is NOT configured and the app is
  * NOT running in production, the caller may attach the action link
@@ -47,14 +47,66 @@ class NoOpEmailProvider implements EmailProvider {
     return {
       delivered: false,
       provider: "noop",
-      reason: env.RESEND_API_KEY
-        ? "Resend provider not implemented yet"
-        : "RESEND_API_KEY not configured",
+      reason: "RESEND_API_KEY not configured",
     };
   }
 }
 
-export const emailProvider: EmailProvider = new NoOpEmailProvider();
+/**
+ * Resend transport. Errors are reported honestly in the result and logged —
+ * they are never swallowed and never reported as delivered.
+ */
+class ResendEmailProvider implements EmailProvider {
+  private readonly log = logger.child("email");
+  private readonly apiKey: string;
+
+  constructor(apiKey: string) {
+    this.apiKey = apiKey;
+  }
+
+  async send(email: OutgoingEmail): Promise<EmailSendResult> {
+    const from = env.EMAIL_FROM ?? "Nazbeen Academy <no-reply@nazbeen.academy>";
+    try {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from,
+          to: [email.to],
+          subject: email.subject,
+          text: email.text,
+          ...(email.html ? { html: email.html } : {}),
+        }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | { id?: string; message?: string }
+        | null;
+      if (!response.ok || !payload?.id) {
+        const reason = payload?.message ?? `Resend responded ${response.status}`;
+        this.log.error("email delivery failed", {
+          to: email.to,
+          status: response.status,
+          reason,
+        });
+        return { delivered: false, provider: "resend", reason };
+      }
+      return { delivered: true, provider: "resend" };
+    } catch (error) {
+      this.log.error("email provider request failed", {
+        to: email.to,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return { delivered: false, provider: "resend", reason: "Email provider request failed" };
+    }
+  }
+}
+
+export const emailProvider: EmailProvider = env.RESEND_API_KEY
+  ? new ResendEmailProvider(env.RESEND_API_KEY)
+  : new NoOpEmailProvider();
 
 /**
  * Sends a transactional email through the provider. `devLink` (e.g. the

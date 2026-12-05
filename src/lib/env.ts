@@ -53,6 +53,9 @@ const serverEnvSchema = z.object({
   // when the primary fails (e.g. gateway credits exhausted).
   AI_PROVIDER: z.enum(["openai", "groq", "local", "neon"]).optional(),
   AI_API_KEY: z.string().min(1).optional(),
+  // Provider-specific aliases accepted when AI_API_KEY is not set.
+  GROQ_API_KEY: z.string().min(1).optional(),
+  OPENAI_API_KEY: z.string().min(1).optional(),
   AI_BASE_URL: z.string().min(1).optional(),
   AI_MODEL: z.string().min(1).optional(),
   AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).optional(),

@@ -61,16 +61,23 @@ function defaultModel(provider: KnownProvider): string {
   return provider === "neon" ? "gpt-5-mini" : DEFAULT_MODEL[provider];
 }
 
-function buildFallback(env: NodeJS.ProcessEnv, primary: KnownProvider) {
+function buildFallback(env: NodeJS.ProcessEnv) {
   const fallbackProvider = parseProviderName(env.AI_FALLBACK_PROVIDER);
-  if (!fallbackProvider || fallbackProvider === "neon" || fallbackProvider === primary) return null;
+  if (!fallbackProvider || fallbackProvider === "neon") return null;
   const base = env.AI_FALLBACK_BASE_URL?.length
     ? env.AI_FALLBACK_BASE_URL
     : baseUrlFor(fallbackProvider, env);
   if (!base) return null;
+  const fallbackApiKey = env.AI_FALLBACK_API_KEY?.length
+    ? env.AI_FALLBACK_API_KEY
+    : fallbackProvider === "groq"
+      ? (env.GROQ_API_KEY ?? null)
+      : fallbackProvider === "openai"
+        ? (env.OPENAI_API_KEY ?? null)
+        : null;
   return {
     provider: fallbackProvider,
-    apiKey: env.AI_FALLBACK_API_KEY?.length ? env.AI_FALLBACK_API_KEY : null,
+    apiKey: fallbackApiKey,
     baseUrl: base.replace(/\/$/, ""),
     model: env.AI_FALLBACK_MODEL?.length ? env.AI_FALLBACK_MODEL : defaultModel(fallbackProvider),
     timeoutMs: env.AI_TIMEOUT_MS ? Number(env.AI_TIMEOUT_MS) : 60_000,
@@ -95,7 +102,11 @@ export function getProviderConfig(env: NodeJS.ProcessEnv = process.env): AIProvi
         : (env.NEON_AI_GATEWAY_TOKEN ?? null)
       : env.AI_API_KEY?.length
         ? env.AI_API_KEY
-        : null;
+        : provider === "groq"
+          ? (env.GROQ_API_KEY ?? null)
+          : provider === "openai"
+            ? (env.OPENAI_API_KEY ?? null)
+            : null;
 
   return {
     provider,
@@ -107,7 +118,7 @@ export function getProviderConfig(env: NodeJS.ProcessEnv = process.env): AIProvi
     temperature: env.AI_TEMPERATURE !== undefined ? Number(env.AI_TEMPERATURE) : 0.2,
     dailyRequestLimit: env.AI_DAILY_REQUEST_LIMIT ? Number(env.AI_DAILY_REQUEST_LIMIT) : 30,
     monthlyTokenLimit: env.AI_MONTHLY_TOKEN_LIMIT ? Number(env.AI_MONTHLY_TOKEN_LIMIT) : null,
-    fallback: buildFallback(env, provider),
+    fallback: buildFallback(env),
   };
 }
 
@@ -118,18 +129,38 @@ export function getProviderStatus(env: NodeJS.ProcessEnv = process.env): {
   model: string | null;
   baseUrl: string | null;
   apiKey: "present" | "missing" | "not-required" | null;
+  fallback: "present" | "missing" | null;
 } {
   const config = getProviderConfig(env);
   if (!config) {
-    return { configured: false, provider: null, model: null, baseUrl: null, apiKey: null };
+    return {
+      configured: false,
+      provider: null,
+      model: null,
+      baseUrl: null,
+      apiKey: null,
+      fallback: null,
+    };
   }
   const requiresKey = config.provider !== "local";
+  const primaryUsable = !requiresKey || config.apiKey !== null;
+  const fallbackRequiresKey = config.fallback ? config.fallback.provider !== "local" : false;
+  const fallbackUsable = Boolean(
+    config.fallback && (!fallbackRequiresKey || config.fallback.apiKey !== null),
+  );
   return {
-    configured: !requiresKey || config.apiKey !== null,
+    configured: primaryUsable || fallbackUsable,
     provider: config.provider,
     model: config.model,
     baseUrl: config.baseUrl,
     apiKey: requiresKey ? (config.apiKey ? "present" : "missing") : "not-required",
+    fallback: config.fallback
+      ? fallbackRequiresKey
+        ? config.fallback.apiKey
+          ? "present"
+          : "missing"
+        : "present"
+      : null,
   };
 }
 
@@ -312,7 +343,18 @@ export async function completeChat(
         "No AI provider is configured on this deployment — set AI_PROVIDER and AI_API_KEY (server-side).",
     };
   }
-  if (config.provider !== "local" && !config.apiKey) {
+
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const started = Date.now();
+  const primaryUsable = config.provider === "local" || Boolean(config.apiKey);
+  const fallbackUsable =
+    config.fallback != null &&
+    (config.fallback.provider === "local" || Boolean(config.fallback.apiKey));
+
+  if (!primaryUsable) {
+    if (fallbackUsable && config.fallback) {
+      return attemptCompletion(config.fallback, messages, options, fetchImpl, started);
+    }
     return {
       ok: false,
       code: "NOT_CONFIGURED",
@@ -320,11 +362,8 @@ export async function completeChat(
     };
   }
 
-  const fetchImpl = options.fetchImpl ?? fetch;
-  const started = Date.now();
   const primary = await attemptCompletion(config, messages, options, fetchImpl, started);
-  if (primary.ok || !config.fallback) return primary;
-  if (config.fallback.provider !== "local" && !config.fallback.apiKey) return primary;
+  if (primary.ok || !fallbackUsable || !config.fallback) return primary;
 
   const secondary = await attemptCompletion(config.fallback, messages, options, fetchImpl, started);
   return secondary.ok ? secondary : primary;

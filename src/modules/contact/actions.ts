@@ -98,6 +98,6 @@ export async function submitContactAction(
     status: "success",
     message: result.delivered
       ? "Your message was sent. We reply to serious inquiries by email."
-      : "Your message has been received and recorded. Email delivery is not configured yet, so it is stored in the server log for the operator — nothing was discarded.",
+      : "Your message has been received and recorded. Email delivery is not configured on this deployment, so it is stored in the server log for the operator — nothing was discarded.",
   };
 }

@@ -69,7 +69,7 @@ export const LEGAL_DOCUMENTS: Record<"terms" | "privacy" | "risk-disclosure", Le
         id: "payments",
         heading: "5. Payments and subscriptions",
         paragraphs: [
-          "No payment is possible in the current phase. When subscriptions open, the applicable prices, billing periods, renewal and cancellation terms will be published on the pricing page before any charge occurs.",
+          "Paid memberships are billed through Paystack; the applicable price, billing period, renewal and cancellation terms are shown on the pricing page and confirmed on Paystack's secure page before any charge occurs. Cancelling stops future renewals, and access continues until the end of the period already paid for.",
         ],
       },
       {
@@ -133,7 +133,7 @@ export const LEGAL_DOCUMENTS: Record<"terms" | "privacy" | "risk-disclosure", Le
         id: "rights",
         heading: "5. Your rights",
         paragraphs: [
-          "You can request access to, correction of, or deletion of your personal data, and you can object to its processing. Use the contact page; self-service data management arrives with a later phase. You may also have rights under your local law (for example GDPR in the EU) — including the right to lodge a complaint with a supervisory authority.",
+          "You can request access to, correction of, or deletion of your personal data, and you can object to its processing. Most of this is self-service: delete your account from Dashboard → Settings, or use the contact page for other requests. You may also have rights under your local law (for example GDPR in the EU) — including the right to lodge a complaint with a supervisory authority.",
         ],
       },
       {

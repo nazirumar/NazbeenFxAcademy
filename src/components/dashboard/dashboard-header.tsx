@@ -1,7 +1,7 @@
 "use client";
 
+import Link from "next/link";
 import { Search } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -11,7 +11,7 @@ import { UserMenu } from "@/components/shared/user-menu";
 import type { SessionUser } from "@/types/auth";
 
 /**
- * Dashboard header: sidebar trigger, honest search placeholder, the live
+ * Dashboard header: sidebar trigger, real academy search, the live
  * notification dropdown, theme toggle and the profile menu.
  */
 export function DashboardHeader({ user }: { user: SessionUser }) {
@@ -21,16 +21,14 @@ export function DashboardHeader({ user }: { user: SessionUser }) {
       <Separator orientation="vertical" className="mr-1 h-5!" />
       <Button
         variant="outline"
-        aria-label="Search the academy (placeholder)"
+        aria-label="Search the academy"
         className="hidden h-8 w-56 justify-start gap-2 font-normal text-muted-foreground sm:flex md:w-72"
-        onClick={() =>
-          toast.info("Search is a placeholder for now", {
-            description: "Full-text search across courses and your journal ships in a later phase.",
-          })
-        }
+        asChild
       >
-        <Search className="size-4" aria-hidden="true" />
-        <span className="text-sm">Search the academy…</span>
+        <Link href="/dashboard/search">
+          <Search className="size-4" aria-hidden="true" />
+          <span className="text-sm">Search the academy…</span>
+        </Link>
       </Button>
       <div className="ml-auto flex items-center gap-1.5">
         <NotificationDropdown />

@@ -142,7 +142,7 @@ export function PreferencesForm({
             [
               ["notifyLearningReminders", "Learning reminders", "Nudges toward your daily target — education only, never trading calls."],
               ["notifyAnnouncements", "Platform announcements", "Curriculum and feature updates."],
-              ["notifyCourseUpdates", "Course notifications", "Enrollment and lesson updates (relevant once the course engine ships)."],
+              ["notifyCourseUpdates", "Course notifications", "Enrollment and lesson updates."],
               ["notifyEmail", "Email delivery", "Also send important notifications by email. Security alerts are always created in-app."],
             ] as const
           ).map(([name, label, hint]) => (

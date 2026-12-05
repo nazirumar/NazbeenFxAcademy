@@ -104,21 +104,21 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     featured: true,
   },
   {
-    question: "What will Pro cost?",
+    question: "What does Pro cost?",
     answer:
-      "The price is not finalized and we will not invent one. It will be announced before subscriptions open, with advance notice to existing members. There is no way to pay anything in this phase.",
+      "Pro is billed monthly in NGN. The current price is always shown on the pricing page and confirmed on Paystack's secure page before any charge. The price comes from the platform's own plan records — it is never invented or hidden until the last step.",
     category: "memberships",
   },
   {
-    question: "Can I cancel a subscription later?",
+    question: "Can I cancel a subscription?",
     answer:
-      "Cancellation terms will be published with the billing phase, before any payment is possible. The plan is simple: no lock-in mechanics, cancellation effective at period end, and the free plan always available as a downgrade path.",
+      "Yes. Cancelling stops future renewals, and access continues until the end of the period you already paid for — it is never cut mid-period. The free plan remains available as a downgrade path.",
     category: "memberships",
   },
   {
-    question: "Are the trading tools available now?",
+    question: "Which trading tools are available now?",
     answer:
-      "No. Market Lab, Market Replay, the full journal, Strategy Lab and the AI tutor are all marked Coming Soon on the tools page. The risk calculator will be the first tool released and will be free.",
+      "The position-size, pip and risk/reward calculators, the session clock and the economic calendar are live and free. The trading journal, Strategy Lab and AI tutor are available in the dashboard (advanced analytics and the AI tutor require Pro). Market Lab and Market Replay are still coming soon, and the tools page labels every item with its real state.",
     category: "trading-tools",
     featured: true,
   },
@@ -144,20 +144,20 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
   {
     question: "Do I have to pay anything now?",
     answer:
-      "No. Billing is not implemented, no checkout exists, and no card is requested. Payments arrive only together with the subscriptions phase.",
+      "The Free plan costs nothing and no card is requested to create an account. Pro is optional and billed monthly through Paystack; you only pay if you choose to subscribe, and the amount is confirmed before you pay.",
     category: "payments",
     featured: true,
   },
   {
     question: "I forgot my password — what do I do?",
     answer:
-      "The password-reset flow ships together with the email phase. Until then, keep your credentials safe; if you lose access, contact the platform operator through the contact page.",
+      "Use the “Forgot password” link on the login page. A single-use reset link is emailed to you and expires shortly; using it invalidates every existing session. If email delivery is not configured for this deployment, the page tells you so honestly instead of pretending a message was sent.",
     category: "account-support",
   },
   {
     question: "How do I delete my account?",
     answer:
-      "Account self-service management arrives with later phases. For now, use the contact page and the operator can remove your account and data.",
+      "Signed-in members can delete their account from Dashboard → Settings → Delete account. It requires a verified email and permanently removes your account and associated learning data.",
     category: "account-support",
   },
 ];
