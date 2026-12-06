@@ -8,12 +8,12 @@ import {
   Target,
   TrendingUp,
 } from "lucide-react";
-import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { ActivityTimeline } from "@/components/dashboard/activity-timeline";
 import { LearningGoalCard } from "@/components/dashboard/learning-goal-card";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { ToolStatusBadge } from "@/components/dashboard/tool-status-badge";
+import { UpcomingNewsCard } from "@/components/dashboard/upcoming-news-card";
 import { WeeklyActivityChart } from "@/components/dashboard/weekly-activity-chart";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,7 @@ import {
   getWeeklyStudySeries,
 } from "@/modules/dashboard/queries";
 import { getOrCreatePreferences } from "@/modules/users/service";
+import { getUpcomingNews } from "@/modules/news/store";
 
 export default async function DashboardOverviewPage() {
   const user = await requireAuthenticatedUser();
@@ -50,6 +51,7 @@ export default async function DashboardOverviewPage() {
   const todayMinutes = Math.round((await getTodayStudySeconds(user.id)) / 60);
   const studyMinutes7d = Math.round(overview.studySeconds7d / 60);
   const recommended = (await getPublishedCourses(2));
+  const upcomingNews = await getUpcomingNews(5).catch(() => []);
 
   return (
     <div className="space-y-6">
@@ -181,6 +183,13 @@ export default async function DashboardOverviewPage() {
         </Card>
       </div>
 
+      {/* High-impact news — stored from the browser scraper, UTC */}
+      <Card>
+        <CardContent className="p-6">
+          <UpcomingNewsCard events={upcomingNews} />
+        </CardContent>
+      </Card>
+
       {/* Tools overview — real availability states */}
       <Card>
         <CardContent className="p-6">
@@ -243,13 +252,6 @@ export default async function DashboardOverviewPage() {
           </CardContent>
         </Card>
       ) : null}
-
-      <EmptyState
-        icon={ChartLine}
-        title="Practice tools are on the roadmap"
-        description="Market Lab, Market Replay and the journal fill these widgets with real practice data as they ship. This page never shows invented statistics."
-        note="See the roadmap in docs/roadmap.md"
-      />
     </div>
   );
 }

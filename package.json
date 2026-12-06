@@ -25,6 +25,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
     "admin:create": "tsx scripts/create-admin.ts",
+    "news:scrape": "tsx scripts/scrape-economic-news.ts",
     "postinstall": "prisma generate",
     "prebuild": "prisma generate"
   },

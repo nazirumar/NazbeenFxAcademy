@@ -1,8 +1,14 @@
-import { ChartLine } from "lucide-react";
-import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
+import { MarketLabRunner } from "@/components/tools/market-lab-runner";
 import { requireAuthenticatedUser } from "@/lib/authorization";
 
+export const metadata = { title: "Market Lab — Nazbeen Academy" };
+
+/**
+ * Market Lab — real historical EUR/USD snapshots for bar-by-bar analysis
+ * drills. Aligned with the marketing promise: hide the future, record your read,
+ * compare it with what actually happened. No money involved.
+ */
 export default async function MarketLabPage() {
   await requireAuthenticatedUser("/dashboard/market-lab");
 
@@ -10,15 +16,10 @@ export default async function MarketLabPage() {
     <div className="space-y-6">
       <PageHeader
         title="Market Lab"
-        description="Historical market replay for bar-by-bar analysis drills."
+        description="Scrub real historical EUR/USD price action bar by bar with the future hidden. Record your read of the market, then check it against what actually happened."
         crumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Market Lab" }]}
       />
-      <EmptyState
-        icon={ChartLine}
-        title="Market Lab opens with the replay engine"
-        description="When it ships you will be able to scrub historical price action bar by bar, hide the future, record your read of the market, and then compare it with what happened — deliberate practice for analysis, with no live money involved."
-        note="Market data licensing is being evaluated; no market data is available in this phase."
-      />
+      <MarketLabRunner />
     </div>
   );
 }

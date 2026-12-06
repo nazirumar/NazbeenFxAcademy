@@ -167,6 +167,9 @@ model User {
   exportJobsRequested              ExportJob[]                       @relation("ExportJobRequests")
   approvalRequestsMade             AdminApprovalRequest[]            @relation("ApprovalRequesters")
   approvalRequestsDecided          AdminApprovalRequest[]            @relation("ApprovalApprovers")
+  // Phase 16 — market practice (historical replay)
+  marketLabDrills                  MarketLabDrill[]                  @relation("MarketLabDrills")
+  marketReplaySessions             MarketReplaySession[]             @relation("MarketReplaySessions")
 
   @@index([role])
   @@index([status])
@@ -3833,4 +3836,155 @@ enum ApprovalRequestStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+// ---------------------------------------------------------------------------
+// Phase 16 — high-impact EUR/USD news store + historical market practice
+// ---------------------------------------------------------------------------
+
+enum EconomicNewsSource {
+  MYFXBOOK
+  FOREXFACTORY
+}
+
+enum EconomicNewsImpact {
+  HIGH
+  MEDIUM
+  LOW
+  UNKNOWN
+}
+
+/// Economic-calendar events captured by the browser scraper. Only higher-impact
+/// EUR/USD events are stored; each row keeps its source and the instant it was
+/// last observed so the UI can show honest freshness instead of pretending the
+/// feed is live. `externalKey` deduplicates the same event across scrape runs.
+model EconomicNewsEvent {
+  id              String              @id @default(cuid())
+  source          EconomicNewsSource
+  externalKey     String              @unique
+  title           String
+  currency        String
+  impact          EconomicNewsImpact  @default(HIGH)
+  eventAt         DateTime
+  /// IANA zone the source page rendered in; wall times are converted to UTC.
+  sourceTimezone  String              @default("UTC")
+  previous        String?
+  forecast        String?
+  actual          String?
+  sourceUrl       String
+  firstSeenAt     DateTime            @default(now())
+  lastSeenAt      DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([eventAt])
+  @@index([currency, eventAt])
+  @@map("economic_news_events")
+}
+
+/// One row per scrape attempt, per source. Lets the UI distinguish "no events
+/// scheduled" from "the last scrape failed" without inventing data.
+model EconomicNewsSync {
+  id          String              @id @default(cuid())
+  source      EconomicNewsSource
+  status      String
+  startedAt   DateTime
+  finishedAt  DateTime
+  eventsFound Int                 @default(0)
+  eventsSaved Int                 @default(0)
+  error       String?
+
+  @@index([source, startedAt(sort: Desc)])
+  @@map("economic_news_syncs")
+}
+
+/// A Market Lab drill keeps its own immutable candle snapshot so revealing bars
+/// later cannot change under the learner. `cursor` is the last revealed index.
+model MarketLabDrill {
+  id          String    @id @default(cuid())
+  userId      String
+  symbol      String    @default("EURUSD")
+  timeframe   String    @default("1h")
+  source      String    @default("yahoo")
+  candles     Json
+  cursor      Int       @default(0)
+  status      String    @default("ACTIVE")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user        User                  @relation("MarketLabDrills", fields: [userId], references: [id], onDelete: Cascade)
+  predictions MarketLabPrediction[]
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("market_lab_drills")
+}
+
+/// A learner's directional read at a given bar, resolved against the very next
+/// revealed bar. Nothing is inferred: an unresolved prediction stays null.
+model MarketLabPrediction {
+  id             String    @id @default(cuid())
+  drillId        String
+  atIndex        Int
+  atTime         DateTime
+  atClose        Decimal   @db.Decimal(18, 8)
+  direction      String
+  note           String?   @db.Text
+  outcome        String?
+  resolvedClose  Decimal?  @db.Decimal(18, 8)
+  resolvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  drill          MarketLabDrill @relation(fields: [drillId], references: [id], onDelete: Cascade)
+
+  @@unique([drillId, atIndex])
+  @@index([drillId])
+  @@map("market_lab_predictions")
+}
+
+/// A practice replay session with a frozen candle snapshot and a starting
+/// balance in cents. P&L here is simulated practice only — never real results.
+model MarketReplaySession {
+  id           String    @id @default(cuid())
+  userId       String
+  symbol       String    @default("EURUSD")
+  timeframe    String    @default("1h")
+  source       String    @default("yahoo")
+  candles      Json
+  cursor       Int       @default(0)
+  balanceCents Int       @default(1000000)
+  status       String    @default("ACTIVE")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user         User                @relation("MarketReplaySessions", fields: [userId], references: [id], onDelete: Cascade)
+  trades       MarketReplayTrade[]
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("market_replay_sessions")
+}
+
+/// A simulated execution against a replay session. Fill logic is deliberately
+/// conservative (stop before target when a bar spans both) and every trade is
+/// labelled practice in the UI.
+model MarketReplayTrade {
+  id          String    @id @default(cuid())
+  sessionId   String
+  direction   String
+  lots        Decimal   @db.Decimal(10, 2)
+  entryIndex  Int
+  entryTime   DateTime
+  entryPrice  Decimal   @db.Decimal(18, 8)
+  stopPrice   Decimal?  @db.Decimal(18, 8)
+  targetPrice Decimal?  @db.Decimal(18, 8)
+  exitIndex   Int?
+  exitTime    DateTime?
+  exitPrice   Decimal?  @db.Decimal(18, 8)
+  exitReason  String?
+  pnlCents    Int?
+  status      String    @default("OPEN")
+  createdAt   DateTime  @default(now())
+
+  session     MarketReplaySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("market_replay_trades")
 }

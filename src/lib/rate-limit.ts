@@ -108,6 +108,7 @@ const apiLimitSpecs = {
   profileMutate: 20,
   toolsPresets: 60,
   toolsCalendar: 30,
+  toolsNews: 60,
   journalTradeWrite: 120,
   journalMutate: 60,
   journalImport: 5,
@@ -116,6 +117,7 @@ const apiLimitSpecs = {
   aiMutate: 40,
   journalUpload: 30,
   journalExport: 10,
+  marketPractice: 180,
   // Phase 10 — community (per-user, per-hour)
   communityThread: 10,
   communityPost: 40,

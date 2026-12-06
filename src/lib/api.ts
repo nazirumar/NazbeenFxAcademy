@@ -24,6 +24,20 @@ export function jsonResult<T>(result: ApiResult<T>, successStatus = 200): NextRe
   return jsonError(result.error);
 }
 
+/**
+ * Services use a lighter result shape (`{ ok:false, code, message }`) instead of
+ * the full `ApiErrorShape`. This adapts it to the uniform envelope without
+ * forcing every service to build an `error` object.
+ */
+export type ServiceResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; code: ApiErrorShape["code"]; message: string; fields?: Record<string, string[]> };
+
+export function jsonServiceResult<T>(result: ServiceResult<T>, successStatus = 200): NextResponse {
+  if (result.ok) return jsonOk(result.data, successStatus);
+  return jsonError({ code: result.code, message: result.message, fields: result.fields });
+}
+
 export type ApiUser = SessionUser;
 
 /** Returns the session user or a ready-to-send 401 response. */

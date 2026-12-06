@@ -1,8 +1,13 @@
-import { CandlestickChart } from "lucide-react";
-import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
+import { MarketReplayRunner } from "@/components/tools/market-replay-runner";
 import { requireAuthenticatedUser } from "@/lib/authorization";
 
+export const metadata = { title: "Market Replay — Nazbeen Academy" };
+
+/**
+ * Market Replay — practice execution against frozen historical EUR/USD bars.
+ * Simulated balance only; results are clearly practice and never real trading.
+ */
 export default async function MarketReplayPage() {
   await requireAuthenticatedUser("/dashboard/market-replay");
 
@@ -10,15 +15,10 @@ export default async function MarketReplayPage() {
     <div className="space-y-6">
       <PageHeader
         title="Market Replay"
-        description="Session-level practice replay — realistic mechanics, no real money."
+        description="Step through real historical EUR/USD bars, take simulated long or short trades with a stop and target, and review practice P&L. Practice balance only — never real money."
         crumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Market Replay" }]}
       />
-      <EmptyState
-        icon={CandlestickChart}
-        title="Market Replay is under construction"
-        description="It will let you replay practice sessions with defined position size, stop and target on historical markets, and log every execution to your journal. Practice results are clearly separated from any real trading you may do elsewhere."
-        note="Phase 04 of the roadmap. No simulated or real P&L is displayed until then."
-      />
+      <MarketReplayRunner />
     </div>
   );
 }

@@ -3,10 +3,9 @@
  *
  * AVAILABILITY HONESTY: a tool is only `available` when its functionality
  * exists and has been verified in the product. The trading journal, strategy
- * lab, AI tutor and the public calculators ship today; Market Lab and Market
- * Replay are still `coming-soon`. States: available | preview | coming-soon —
- * the marketing UI must never render a tool as available unless this data says
- * so truthfully.
+ * lab, Market Lab, Market Replay, AI tutor and the public calculators ship
+ * today. States: available | preview | coming-soon — the marketing UI must never
+ * render a tool as available unless this data says so truthfully.
  */
 
 export type ToolAvailability = "available" | "preview" | "coming-soon";
@@ -32,27 +31,30 @@ export const TOOL_FEATURES: readonly ToolFeature[] = [
     description:
       "Scrub historical price action bar by bar with the future hidden. Record your read of the market, then check it against what actually happened — deliberate practice for analysis, with no live money involved.",
     benefits: [
-      "Bar-by-bar replay with future hidden",
+      "Bar-by-bar replay of real historical EUR/USD with the future hidden",
       "Structured prediction and verification records",
-      "Drill history that feeds your review statistics",
+      "Drill history with scored-read accuracy",
     ],
-    availability: "coming-soon",
+    availability: "available",
+    href: "/dashboard/market-lab",
     accessRequirement:
-      "Included with every account when it ships; historical data licensing is being evaluated",
+      "Included with every account; bars are Yahoo Finance indicative rates, not broker execution prices",
   },
   {
     slug: "market-replay",
     name: "Market Replay",
     tagline: "Test executions on past sessions",
     description:
-      "Replay complete sessions with realistic mechanics: place entries, manage stops and targets, and see how your decisions would have played out — clearly labeled as practice, never as real trading results.",
+      "Replay real historical EUR/USD sessions with honest mechanics: place entries, manage stops and targets, and see how your decisions would have played out — clearly labeled as practice, never as real trading results.",
     benefits: [
-      "Session-level replay with realistic execution",
-      "Every execution logged to the journal automatically",
+      "Step-forward replay with a simulated practice balance",
+      "Long or short practice trades with stop and target handling",
       "Practice results permanently separated from any live trading",
     ],
-    availability: "coming-soon",
-    accessRequirement: "Planned for paid tiers once the practice engine ships",
+    availability: "available",
+    href: "/dashboard/market-replay",
+    accessRequirement:
+      "Included with every account; practice balance only, and bars are Yahoo Finance indicative rates",
   },
   {
     slug: "trading-journal",

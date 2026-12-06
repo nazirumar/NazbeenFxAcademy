@@ -32,6 +32,7 @@ export const DASHBOARD_NAV: readonly NavSection[] = [
       { label: "Learning Paths", href: "/dashboard/learning-paths" },
       { label: "Market Lab", href: "/dashboard/market-lab" },
       { label: "Market Replay", href: "/dashboard/market-replay" },
+      { label: "News", href: "/dashboard/news", title: "High-impact EUR/USD economic calendar" },
       { label: "Trading Journal", href: "/dashboard/journal" },
       { label: "Strategy Lab", href: "/dashboard/journal/strategies" },
       { label: "AI Tutor", href: "/dashboard/tutor", title: "Learn the market. Master your process." },
