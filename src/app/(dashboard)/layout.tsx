@@ -19,7 +19,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <SidebarProvider>
-      <DashboardSidebar />
+      <DashboardSidebar role={user.role} />
       <SidebarInset>
         <DashboardHeader user={user} />
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">

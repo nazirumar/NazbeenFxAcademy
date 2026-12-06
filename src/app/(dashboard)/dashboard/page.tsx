@@ -19,7 +19,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { TOOL_FEATURES } from "@/config/tools-data";
-import { requireAuthenticatedUser } from "@/lib/authorization";
+import { isAdmin, requireAuthenticatedUser } from "@/lib/authorization";
+import { hasMinimumRole } from "@/modules/auth/roles";
 import { getPublishedCourses } from "@/modules/courses/queries";
 import {
   getActiveGoalsWithProgress,
@@ -60,6 +61,42 @@ export default async function DashboardOverviewPage() {
         description="Your command center. Every number below comes from your own account activity — empty means empty."
         crumbs={[{ label: "Dashboard" }]}
       />
+
+      {hasMinimumRole(user, "INSTRUCTOR") ? (
+        <Card className="border-primary/25 bg-primary/5">
+          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-foreground">
+                {isAdmin(user) ? "You have admin access" : "You have instructor access"}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {isAdmin(user)
+                  ? "Create a course, add the curriculum, then publish it from the course page once a module and lesson are published."
+                  : "Create and edit the courses you are assigned to teach."}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {isAdmin(user) ? (
+                <>
+                  <Button asChild size="sm">
+                    <Link href="/admin/courses/new">New course</Link>
+                  </Button>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href="/admin/courses">All courses</Link>
+                  </Button>
+                  <Button asChild size="sm" variant="ghost">
+                    <Link href="/admin">Admin console</Link>
+                  </Button>
+                </>
+              ) : (
+                <Button asChild size="sm">
+                  <Link href="/instructor">Instructor studio</Link>
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {/* Learning overview — real counts only */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

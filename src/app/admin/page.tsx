@@ -45,7 +45,7 @@ export default async function AdminOverviewPage() {
             {[
               { name: "Accounts, auth & sessions", status: "live" as const },
               { name: "Roles & server-side authorization", status: "live" as const },
-              { name: "Course & lesson management", status: "in-development" as const },
+              { name: "Course & lesson management", status: "live" as const },
               { name: "Memberships & payments (Paystack)", status: "in-development" as const },
               { name: "Community & moderation tools", status: "in-development" as const },
               { name: "AI tutor configuration", status: "in-development" as const },

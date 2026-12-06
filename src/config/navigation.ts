@@ -2,6 +2,7 @@
  * Navigation maps (Phase 02). Pure data — consumed by layout components.
  * Every route listed here must exist in the app router.
  */
+import type { Role } from "@/modules/auth/roles";
 
 export interface NavItem {
   label: string;
@@ -19,7 +20,11 @@ export const MARKETING_NAV: readonly NavItem[] = [
 ] as const;
 
 export interface NavSection {
-  id: "main" | "secondary" | "learning" | "mentorship" | "instructors" | "live" | "journal" | "ai" | "tutor";
+  id: "main" | "secondary" | "learning" | "mentorship" | "instructors" | "live" | "journal" | "ai" | "tutor" | "workspace" | "teaching";
+  /** Sidebar group heading. Defaults to "Academy" for `main`, "Account" otherwise. */
+  label?: string;
+  /** Section is only rendered for accounts at or above this role. */
+  minRole?: Role;
   items: readonly NavItem[];
 }
 
@@ -122,6 +127,39 @@ export const DASHBOARD_NAV: readonly NavSection[] = [
       { label: "Profile", href: "/dashboard/profile" },
       { label: "Settings", href: "/dashboard/settings" },
       { label: "Help", href: "/dashboard/help" },
+    ],
+  },
+] as const;
+
+/**
+ * Role-gated shortcuts into the authoring surfaces.
+ *
+ * The student dashboard is where every signed-in account lands, so without
+ * these an ADMIN/SUPER_ADMIN (or INSTRUCTOR) has no visible route to /admin or
+ * /instructor — the admin shell is a separate layout with its own sidebar, and
+ * nothing in the student shell linked to it.
+ */
+export const WORKSPACE_NAV: readonly NavSection[] = [
+  {
+    id: "workspace",
+    label: "Administration",
+    minRole: "ADMIN",
+    items: [
+      { label: "Admin console", href: "/admin", title: "Platform administration" },
+      { label: "Courses", href: "/admin/courses", title: "Create, edit and publish courses" },
+      { label: "Categories", href: "/admin/categories" },
+      { label: "Students", href: "/admin/students" },
+    ],
+  },
+  {
+    id: "teaching",
+    label: "Teaching",
+    minRole: "INSTRUCTOR",
+    items: [
+      { label: "Instructor studio", href: "/instructor", title: "Manage the courses you teach" },
+      { label: "My courses", href: "/instructor/courses" },
+      { label: "Live sessions", href: "/instructor/live" },
+      { label: "Assessments", href: "/instructor/assessments" },
     ],
   },
 ] as const;
