@@ -1,6 +1,7 @@
 import { MarketingFooter } from "@/components/marketing/site-footer";
 import { MarketingNavbar } from "@/components/marketing/site-header";
 import { SITE } from "@/config/site";
+import { getCurrentUser } from "@/lib/authorization";
 
 /** Accurate organization + site structured data (static, reviewed content). */
 const organizationJsonLd = {
@@ -19,7 +20,13 @@ const websiteJsonLd = {
   url: SITE.url,
 };
 
-export default function MarketingLayout({ children }: LayoutProps<"/">) {
+/**
+ * Public marketing shell. The navbar is session-aware (Dashboard + account
+ * menu for signed-in visitors), so this layout reads the session and the
+ * route group renders per request instead of being fully static.
+ */
+export default async function MarketingLayout({ children }: LayoutProps<"/">) {
+  const user = await getCurrentUser();
   return (
     <div className="flex min-h-svh flex-col">
       <script
@@ -30,7 +37,7 @@ export default function MarketingLayout({ children }: LayoutProps<"/">) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
       />
-      <MarketingNavbar />
+      <MarketingNavbar user={user} />
       <main className="flex-1">{children}</main>
       <MarketingFooter />
     </div>

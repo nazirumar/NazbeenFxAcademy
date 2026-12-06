@@ -6,9 +6,12 @@ import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { Logo } from "@/components/shared/logo";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { UserMenu } from "@/components/shared/user-menu";
 import { Button } from "@/components/ui/button";
 import { MARKETING_NAV } from "@/config/navigation";
+import { signOutAction } from "@/modules/auth/actions";
 import { cn } from "@/lib/utils";
+import type { SessionUser } from "@/types/auth";
 
 function isActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
@@ -19,8 +22,11 @@ function isActive(pathname: string, href: string): boolean {
  * Marketing navbar: sticky with a subtle background transition on scroll,
  * correct active-link state, and an accessible slide-in mobile menu
  * (Escape closes, background scroll locked, links are marked aria-current).
+ *
+ * `user` comes from the server layout so a signed-in visitor sees Dashboard
+ * and their account menu instead of Log in / Get started.
  */
-export function MarketingNavbar() {
+export function MarketingNavbar({ user }: { user: SessionUser | null }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -96,12 +102,25 @@ export function MarketingNavbar() {
         </nav>
         <div className="flex items-center gap-2">
           <ThemeToggle className="hidden sm:inline-flex" />
-          <Button variant="ghost" asChild className="hidden sm:inline-flex">
-            <Link href="/login">Log in</Link>
-          </Button>
-          <Button asChild className="hidden sm:inline-flex">
-            <Link href="/register">Get started</Link>
-          </Button>
+          {user ? (
+            <>
+              <Button variant="ghost" asChild className="hidden sm:inline-flex">
+                <Link href="/dashboard">Dashboard</Link>
+              </Button>
+              <div className="hidden sm:block">
+                <UserMenu user={user} />
+              </div>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" asChild className="hidden sm:inline-flex">
+                <Link href="/login">Log in</Link>
+              </Button>
+              <Button asChild className="hidden sm:inline-flex">
+                <Link href="/register">Get started</Link>
+              </Button>
+            </>
+          )}
           <Button
             variant="ghost"
             size="icon"
@@ -177,16 +196,38 @@ export function MarketingNavbar() {
             ))}
           </nav>
           <div className="mt-auto flex items-center gap-2 border-t border-border p-4">
-            <Button variant="outline" className="flex-1" asChild>
-              <Link href="/login" tabIndex={open ? 0 : -1}>
-                Log in
-              </Link>
-            </Button>
-            <Button className="flex-1" asChild>
-              <Link href="/register" tabIndex={open ? 0 : -1}>
-                Get started
-              </Link>
-            </Button>
+            {user ? (
+              <>
+                <Button className="flex-1" asChild>
+                  <Link href="/dashboard" tabIndex={open ? 0 : -1}>
+                    Dashboard
+                  </Link>
+                </Button>
+                <form action={signOutAction} className="flex-1">
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    className="w-full"
+                    tabIndex={open ? 0 : -1}
+                  >
+                    Sign out
+                  </Button>
+                </form>
+              </>
+            ) : (
+              <>
+                <Button variant="outline" className="flex-1" asChild>
+                  <Link href="/login" tabIndex={open ? 0 : -1}>
+                    Log in
+                  </Link>
+                </Button>
+                <Button className="flex-1" asChild>
+                  <Link href="/register" tabIndex={open ? 0 : -1}>
+                    Get started
+                  </Link>
+                </Button>
+              </>
+            )}
             <ThemeToggle />
           </div>
         </div>
