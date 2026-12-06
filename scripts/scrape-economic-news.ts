@@ -23,7 +23,7 @@ import { config as loadEnv } from "dotenv";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { chromium, type Page } from "playwright";
-import { EconomicNewsSource, PrismaClient } from "@prisma/client";
+import { EconomicNewsSource, Prisma, PrismaClient } from "@prisma/client";
 import {
   parseForexFactoryRows,
   parseMyfxbookRows,
@@ -377,75 +377,104 @@ async function scrapeForexFactory(page: Page): Promise<ParsedNewsEvent[]> {
   return parseForexFactoryRows(collected, { timeZone, now });
 }
 
-async function persist(source: NewsSource, events: ParsedNewsEvent[], startedAt: Date): Promise<SourceOutcome> {
-  const finishedAt = new Date();
-  try {
-    let saved = 0;
-    const seenAt = new Date();
-    for (const event of events) {
-      await prisma.economicNewsEvent.upsert({
-        where: { externalKey: event.externalKey },
-        create: {
-          source: source as EconomicNewsSource,
-          externalKey: event.externalKey,
-          title: event.title,
-          currency: event.currency,
-          impact: "HIGH",
-          eventAt: new Date(event.eventAt),
-          sourceTimezone: event.sourceTimezone,
-          previous: event.previous,
-          forecast: event.forecast,
-          actual: event.actual,
-          sourceUrl: event.sourceUrl,
-          firstSeenAt: seenAt,
-          lastSeenAt: seenAt,
-        },
-        update: {
-          title: event.title,
-          currency: event.currency,
-          eventAt: new Date(event.eventAt),
-          sourceTimezone: event.sourceTimezone,
-          previous: event.previous,
-          forecast: event.forecast,
-          actual: event.actual,
-          sourceUrl: event.sourceUrl,
-          lastSeenAt: seenAt,
-        },
-      });
-      saved += 1;
-    }
+/**
+ * Upserts run in small transactions rather than one query per event. Against
+ * the remote Neon pooler, dozens of separate acquisitions intermittently time
+ * out ("Timed out fetching a new connection"), which would make an unattended
+ * daily run unreliable. One connection per chunk plus a retry handles that.
+ */
+const PERSIST_CHUNK = 15;
+const PERSIST_ATTEMPTS = 3;
+const RETRY_DELAY_MS = 1_500;
 
-    await prisma.economicNewsEvent.deleteMany({
-      where: { source: source as EconomicNewsSource, eventAt: { lt: new Date(Date.now() - 30 * 24 * 60 * 60_000) } },
-    });
-    await prisma.economicNewsSync.create({
-      data: {
-        source: source as EconomicNewsSource,
-        status: "OK",
-        startedAt,
-        finishedAt,
-        eventsFound: events.length,
-        eventsSaved: saved,
-      },
-    });
-    return { source, status: "OK", found: events.length, saved };
-  } catch (error) {
-    const message = error instanceof Error ? error.message.slice(0, 300) : "Unknown persistence error";
-    await prisma.economicNewsSync
-      .create({
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function eventUpsert(tx: Prisma.TransactionClient, event: ParsedNewsEvent, source: NewsSource, seenAt: Date) {
+  return tx.economicNewsEvent.upsert({
+    where: { externalKey: event.externalKey },
+    create: {
+      source: source as EconomicNewsSource,
+      externalKey: event.externalKey,
+      title: event.title,
+      currency: event.currency,
+      impact: "HIGH",
+      eventAt: new Date(event.eventAt),
+      sourceTimezone: event.sourceTimezone,
+      previous: event.previous,
+      forecast: event.forecast,
+      actual: event.actual,
+      sourceUrl: event.sourceUrl,
+      firstSeenAt: seenAt,
+      lastSeenAt: seenAt,
+    },
+    update: {
+      title: event.title,
+      currency: event.currency,
+      eventAt: new Date(event.eventAt),
+      sourceTimezone: event.sourceTimezone,
+      previous: event.previous,
+      forecast: event.forecast,
+      actual: event.actual,
+      sourceUrl: event.sourceUrl,
+      lastSeenAt: seenAt,
+    },
+  });
+}
+
+async function persist(source: NewsSource, events: ParsedNewsEvent[], startedAt: Date): Promise<SourceOutcome> {
+  for (let attempt = 1; attempt <= PERSIST_ATTEMPTS; attempt += 1) {
+    try {
+      const seenAt = new Date();
+      for (let index = 0; index < events.length; index += PERSIST_CHUNK) {
+        const chunk = events.slice(index, index + PERSIST_CHUNK);
+        await prisma.$transaction(
+          async (tx) => {
+            for (const event of chunk) await eventUpsert(tx, event, source, seenAt);
+          },
+          { maxWait: 20_000, timeout: 45_000 },
+        );
+      }
+
+      await prisma.economicNewsEvent.deleteMany({
+        where: { source: source as EconomicNewsSource, eventAt: { lt: new Date(Date.now() - 30 * 24 * 60 * 60_000) } },
+      });
+      await prisma.economicNewsSync.create({
         data: {
           source: source as EconomicNewsSource,
-          status: "FAILED",
+          status: "OK",
           startedAt,
-          finishedAt,
+          finishedAt: new Date(),
           eventsFound: events.length,
-          eventsSaved: 0,
-          error: message,
+          eventsSaved: events.length,
         },
-      })
-      .catch(() => undefined);
-    return { source, status: "FAILED", found: events.length, saved: 0, error: message };
+      });
+      return { source, status: "OK", found: events.length, saved: events.length };
+    } catch (error) {
+      if (attempt < PERSIST_ATTEMPTS) {
+        await sleep(RETRY_DELAY_MS * attempt);
+        continue;
+      }
+      const message = error instanceof Error ? error.message.slice(0, 800) : "Unknown persistence error";
+      await prisma.economicNewsSync
+        .create({
+          data: {
+            source: source as EconomicNewsSource,
+            status: "FAILED",
+            startedAt,
+            finishedAt: new Date(),
+            eventsFound: events.length,
+            eventsSaved: 0,
+            error: message,
+          },
+        })
+        .catch(() => undefined);
+      return { source, status: "FAILED", found: events.length, saved: 0, error: message };
+    }
   }
+  // Unreachable: the loop either returns OK or the final FAILED outcome.
+  return { source, status: "FAILED", found: events.length, saved: 0, error: "No persistence attempt ran." };
 }
 
 async function main(): Promise<void> {
