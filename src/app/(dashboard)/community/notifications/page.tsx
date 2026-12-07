@@ -40,7 +40,7 @@ export default async function CommunityNotificationsPage({ searchParams }: Commu
   });
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-3xl space-y-6">
       <PageHeader
         title="Community notifications"
         description="Replies, mentions, accepted answers, followed activity and moderation notices. Delivery respects your notify-community preference."

@@ -44,7 +44,7 @@ export default async function CommunityGuidelinesPage() {
   await requireAuthenticatedUser("/community/guidelines");
   const settings = await ensureCommunitySettings();
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-3xl space-y-6">
       <PageHeader
         title="Community guidelines"
         description="How we learn together: education over hype, process over outcome, respect over ego."

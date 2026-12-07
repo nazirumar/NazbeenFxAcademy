@@ -52,7 +52,7 @@ export default async function NewDiscussionPage({ searchParams }: NewDiscussionP
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-3xl space-y-6">
       <PageHeader
         title="New discussion"
         description="Ask a question, open an educational analysis or start a process discussion. Education only — no signals, no profit claims."

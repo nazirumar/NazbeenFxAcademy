@@ -124,6 +124,7 @@ export const DASHBOARD_NAV: readonly NavSection[] = [
     items: [
       { label: "Notifications", href: "/dashboard/notifications" },
       { label: "Certificates", href: "/dashboard/certificates" },
+      { label: "Billing", href: "/dashboard/billing", title: "Membership, payments and invoices" },
       { label: "Profile", href: "/dashboard/profile" },
       { label: "Settings", href: "/dashboard/settings" },
       { label: "Help", href: "/dashboard/help" },

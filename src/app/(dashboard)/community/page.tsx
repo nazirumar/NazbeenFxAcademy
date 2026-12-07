@@ -36,7 +36,7 @@ export default async function CommunityFeedPage({ searchParams }: CommunityFeedP
   });
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-5xl space-y-6">
       <PageHeader
         title="Community"
         description="Learn out loud with other students — questions, process reviews and course discussion. Education only: no signals, no profit claims, no price predictions."

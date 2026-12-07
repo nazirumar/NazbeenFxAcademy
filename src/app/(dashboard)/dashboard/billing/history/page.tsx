@@ -1,7 +1,6 @@
 import { Receipt } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { requireAuthenticatedUser } from "@/lib/authorization";
 import { getBillingOverview } from "@/modules/billing/queries";
 import { formatMinor } from "@/modules/billing/money";

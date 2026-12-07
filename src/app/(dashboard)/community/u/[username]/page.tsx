@@ -42,7 +42,7 @@ export default async function CommunityProfilePage({ params }: ProfilePageProps)
     : null;
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-3xl space-y-6">
       <PageHeader
         title={profile.displayName ?? `@${profile.username ?? "member"}`}
         description={profile.bio ?? undefined}

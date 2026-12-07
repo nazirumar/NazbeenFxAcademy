@@ -38,7 +38,7 @@ export default async function CommunitySearchPage({ searchParams }: SearchPagePr
   });
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-4xl space-y-6">
       <PageHeader
         title="Search the community"
         description="Full-text search across discussions you are allowed to read — private course discussions never surface for non-enrolled members."

@@ -50,7 +50,7 @@ export default async function CommunitySpacePage({ params, searchParams }: Space
   });
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-5xl space-y-6">
       <PageHeader
         title={space.name}
         description={space.description}

@@ -18,7 +18,7 @@ export default async function BookmarksPage({ searchParams }: BookmarksPageProps
   const bookmarks = await listBookmarks(user, page);
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-4xl space-y-6">
       <PageHeader
         title="Bookmarks"
         description="Discussions you saved. Removing a bookmark does not affect anyone else — bookmarks are private to you."

@@ -29,7 +29,7 @@ export default async function CommunitySpacesPage({ searchParams }: SpacesPagePr
   const visible = spaces.filter((space) => (courseSpaces ? space.kind === "COURSE" : true));
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-5xl space-y-6">
       <PageHeader
         title="Spaces"
         description="Topic-based boards moderated against signal-sharing and profit-bragging. Course spaces are only visible to enrolled students."

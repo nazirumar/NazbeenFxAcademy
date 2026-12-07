@@ -13,7 +13,7 @@ export default async function BlockedMembersPage() {
   const blocks = await listBlocks(user);
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-2xl space-y-6">
       <PageHeader
         title="Blocked members"
         description="You never see blocked members' discussions, replies, mentions or notifications — and they never see yours. Blocking is mutual for visibility and always blocks interaction."
