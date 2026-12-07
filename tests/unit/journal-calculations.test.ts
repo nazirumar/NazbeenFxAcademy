@@ -26,6 +26,9 @@ describe("minor-unit money helpers", () => {
     expect(toMinorUnits(10.1, "USD")).toBe(1010n);
     expect(toMinorUnits("1000", "JPY")).toBe(1000n); // JPY has 0 decimals
     expect(currencyDecimals("JPY")).toBe(0);
+    expect(currencyDecimals("KRW")).toBe(0);
+    expect(currencyDecimals("KWD")).toBe(3);
+    expect(currencyDecimals("ZZZ")).toBe(2); // documented fallback for unknown codes
     expect(fromMinorUnits(12345n, "USD").toString()).toBe("123.45");
   });
 

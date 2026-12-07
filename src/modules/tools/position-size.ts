@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { currencyCodeSchema } from "@/config/currencies";
 import { resolveSpec, type ConversionRates, type InstrumentSpec } from "@/modules/tools/instruments";
 
 /**
@@ -14,13 +15,10 @@ export const accountBalanceSchema = z.coerce.number().positive().max(100_000_000
 export const riskPercentSchema = z.coerce.number().positive().max(100);
 export const riskAmountSchema = z.coerce.number().positive().max(100_000_000_000);
 
-export const ACCOUNT_CURRENCY_VALUES = ["USD", "NGN", "EUR", "GBP", "JPY", "CAD", "AUD", "CHF", "ZAR", "KES", "GHS"] as const;
-export type AccountCurrency = (typeof ACCOUNT_CURRENCY_VALUES)[number];
-
 export const positionSizeInputSchema = z
   .object({
     symbol: z.string().trim().min(3).max(16),
-    accountCurrency: z.enum(ACCOUNT_CURRENCY_VALUES),
+    accountCurrency: currencyCodeSchema,
     /** The balance the risk percentage applies to (also shown for FIXED mode). */
     accountBalance: accountBalanceSchema,
     riskMode: z.enum(["PERCENT", "FIXED"]),

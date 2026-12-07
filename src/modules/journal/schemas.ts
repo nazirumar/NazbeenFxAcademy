@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { currencyCodeSchema } from "@/config/currencies";
 
 /**
  * Zod schemas for every Phase 07 write path. Ownership is NEVER part of the
@@ -9,9 +10,9 @@ export const journalAccountsSchema = z.object({
   name: z.string().trim().min(2).max(60),
   brokerName: z.string().trim().max(60).optional().or(z.literal("")),
   accountType: z.enum(["DEMO", "LIVE"]),
-  baseCurrency: z.enum(["USD", "NGN", "EUR", "GBP", "JPY", "CAD", "AUD", "CHF", "ZAR", "KES", "GHS"]),
+  baseCurrency: currencyCodeSchema,
   /** Major units as a decimal string; stored as BigInt minor units. */
-  initialBalance: z.string().trim().regex(/^\d+(\.\d{1,2})?$/, "Enter a valid amount like 1000 or 1000.50"),
+  initialBalance: z.string().trim().regex(/^\d+(\.\d{1,3})?$/, "Enter a valid amount like 1000 or 1000.50"),
   startingDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
   notes: z.string().trim().max(2000).optional().or(z.literal("")),
 });
@@ -56,7 +57,7 @@ export const tradeFormSchema = z
     contractSize: z.string().trim().optional().or(z.literal("")),
     pipSize: z.string().trim().optional().or(z.literal("")),
 
-    accountCurrency: z.enum(["USD", "NGN", "EUR", "GBP", "JPY", "CAD", "AUD", "CHF", "ZAR", "KES", "GHS"]),
+    accountCurrency: currencyCodeSchema,
     /** Quote→account conversion rate for calculated results (user-supplied). */
     conversionRate: z.string().trim().optional().or(z.literal("")),
 

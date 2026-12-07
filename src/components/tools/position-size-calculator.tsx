@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { CurrencyField } from "@/components/shared/currency-field";
+import { InstrumentField } from "@/components/tools/instrument-field";
 import {
   compactForm,
   FormulaNote,
@@ -19,10 +21,7 @@ import {
   type PositionSizeInput,
   type PositionSizeOutcome,
 } from "@/modules/tools/position-size";
-import { INSTRUMENT_SPECS, CUSTOM_SYMBOL } from "@/modules/tools/instruments";
-
-const SYMBOL_OPTIONS = [...INSTRUMENT_SPECS.map((spec) => spec.symbol), CUSTOM_SYMBOL];
-const CURRENCIES = ["USD", "NGN", "EUR", "GBP", "JPY", "CAD", "AUD", "CHF", "ZAR", "KES", "GHS"] as const;
+import { quoteCurrencyFromSymbol } from "@/modules/tools/instruments";
 
 interface FormState {
   symbol: string;
@@ -55,14 +54,14 @@ const EMPTY: FormState = {
 };
 
 function quoteCurrencyOf(symbol: string): string {
-  const spec = INSTRUMENT_SPECS.find((item) => item.symbol === symbol.toUpperCase());
-  return spec?.quoteCurrency ?? "USD";
+  return quoteCurrencyFromSymbol(symbol) || "QUOTE";
 }
 
 function toEngineInput(form: FormState): PositionSizeInput {
+  const quote = quoteCurrencyFromSymbol(form.symbol);
   return {
     symbol: form.symbol,
-    accountCurrency: form.accountCurrency as PositionSizeInput["accountCurrency"],
+    accountCurrency: form.accountCurrency,
     accountBalance: Number(form.accountBalance || "0"),
     riskMode: form.riskMode,
     riskPercent: form.riskPercent !== "" ? Number(form.riskPercent) : undefined,
@@ -72,7 +71,8 @@ function toEngineInput(form: FormState): PositionSizeInput {
     stopLossPrice: Number(form.stopLossPrice || "0"),
     contractSize: form.contractSize !== "" ? Number(form.contractSize) : undefined,
     pipSize: form.pipSize !== "" ? Number(form.pipSize) : undefined,
-    conversionRates: form.rate !== "" ? { [quoteCurrencyOf(form.symbol)]: Number(form.rate) } : undefined,
+    conversionRates:
+      form.rate !== "" && quote ? { [quote]: Number(form.rate) } : undefined,
   };
 }
 
@@ -111,36 +111,18 @@ export function PositionSizeCalculator({ authenticated }: { authenticated: boole
             }}
           >
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor="ps-symbol">Instrument</FieldLabel>
-                <select
-                  id="ps-symbol"
-                  className={selectClass}
-                  value={form.symbol}
-                  onChange={(event) => set("symbol")(event.target.value)}
-                >
-                  {SYMBOL_OPTIONS.map((symbol) => (
-                    <option key={symbol} value={symbol}>
-                      {symbol === CUSTOM_SYMBOL ? "Custom (supply specs)" : symbol}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="ps-currency">Account currency</FieldLabel>
-                <select
-                  id="ps-currency"
-                  className={selectClass}
-                  value={form.accountCurrency}
-                  onChange={(event) => set("accountCurrency")(event.target.value)}
-                >
-                  {CURRENCIES.map((currency) => (
-                    <option key={currency} value={currency}>
-                      {currency}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <InstrumentField
+                id="ps-symbol"
+                name="symbol"
+                value={form.symbol}
+                onChange={set("symbol")}
+              />
+              <CurrencyField
+                id="ps-currency"
+                name="accountCurrency"
+                value={form.accountCurrency}
+                onChange={set("accountCurrency")}
+              />
             </div>
 
             <Field>
@@ -260,7 +242,7 @@ export function PositionSizeCalculator({ authenticated }: { authenticated: boole
                     inputMode="decimal"
                     value={form.pipSize}
                     onChange={(event) => set("pipSize")(event.target.value)}
-                    placeholder={form.symbol === "USDJPY" ? "0.01" : "0.0001"}
+                    placeholder={quoteCurrencyOf(form.symbol) === "JPY" ? "0.01" : "0.0001"}
                   />
                 </Field>
                 <Field>

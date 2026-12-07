@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { currencyCodeSchema } from "@/config/currencies";
 import { resolveSpec } from "@/modules/tools/instruments";
 import {
   resolveQuoteToAccountRate,
@@ -6,7 +7,6 @@ import {
   lotsSchema,
   accountBalanceSchema,
   riskAmountSchema,
-  ACCOUNT_CURRENCY_VALUES,
   roundTo,
 } from "@/modules/tools/position-size";
 
@@ -20,7 +20,7 @@ import {
 export const riskRewardInputSchema = z
   .object({
     symbol: z.string().trim().min(3).max(16),
-    accountCurrency: z.enum(ACCOUNT_CURRENCY_VALUES),
+    accountCurrency: currencyCodeSchema,
     accountBalance: accountBalanceSchema,
     tradeDirection: z.enum(["BUY", "SELL"]),
     entryPrice: priceSchema,

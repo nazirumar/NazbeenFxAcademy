@@ -18,6 +18,7 @@ import {
   saveRuleAction,
 } from "@/modules/journal/actions";
 import { idleFormState } from "@/types/actions";
+import { COMMON_CURRENCY_CODES } from "@/config/currencies";
 import { describeRiskRule, RISK_RULE_META, type RiskRuleType } from "@/modules/journal/risk-guardrails";
 
 const selectClass =
@@ -89,11 +90,24 @@ export function SettingsForms({
               </Field>
               <Field>
                 <FieldLabel htmlFor="a-currency">Base currency</FieldLabel>
-                <select id="a-currency" name="baseCurrency" className={selectClass} defaultValue="USD">
-                  {["USD", "NGN", "EUR", "GBP", "JPY", "CAD", "AUD", "CHF", "ZAR", "KES", "GHS"].map((code) => (
-                    <option key={code} value={code}>{code}</option>
+                <Input
+                  id="a-currency"
+                  name="baseCurrency"
+                  list="a-currency-options"
+                  defaultValue="USD"
+                  maxLength={3}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="uppercase"
+                />
+                <datalist id="a-currency-options">
+                  {COMMON_CURRENCY_CODES.map((code) => (
+                    <option key={code} value={code} />
                   ))}
-                </select>
+                </datalist>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Pick a common code or type any 3-letter currency your broker uses.
+                </p>
               </Field>
               <Field>
                 <FieldLabel htmlFor="a-balance">Initial balance</FieldLabel>

@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { CurrencyField } from "@/components/shared/currency-field";
+import { InstrumentField } from "@/components/tools/instrument-field";
 import {
   compactForm,
   FormulaNote,
@@ -15,10 +17,7 @@ import {
   usePresets,
 } from "@/components/tools/calculator-shared";
 import { calculatePipValue, pipCalculatorInputSchema, type PipCalculatorInput, type PipCalculatorOutcome } from "@/modules/tools/pip-calculator";
-import { INSTRUMENT_SPECS, CUSTOM_SYMBOL } from "@/modules/tools/instruments";
-
-const SYMBOL_OPTIONS = [...INSTRUMENT_SPECS.map((spec) => spec.symbol), CUSTOM_SYMBOL];
-const CURRENCIES = ["USD", "NGN", "EUR", "GBP", "JPY", "CAD", "AUD", "CHF", "ZAR", "KES", "GHS"] as const;
+import { quoteCurrencyFromSymbol } from "@/modules/tools/instruments";
 
 interface FormState {
   symbol: string;
@@ -49,14 +48,14 @@ const EMPTY: FormState = {
 };
 
 function quoteCurrencyOf(symbol: string): string {
-  const spec = INSTRUMENT_SPECS.find((item) => item.symbol === symbol.toUpperCase());
-  return spec?.quoteCurrency ?? "USD";
+  return quoteCurrencyFromSymbol(symbol) || "QUOTE";
 }
 
 function toEngineInput(form: FormState): PipCalculatorInput {
+  const quote = quoteCurrencyFromSymbol(form.symbol);
   return {
     symbol: form.symbol,
-    accountCurrency: form.accountCurrency as PipCalculatorInput["accountCurrency"],
+    accountCurrency: form.accountCurrency,
     lots: Number(form.lots || "0"),
     tradeDirection: form.tradeDirection,
     entryPrice: Number(form.entryPrice || "0"),
@@ -65,7 +64,8 @@ function toEngineInput(form: FormState): PipCalculatorInput {
     pipSize: form.pipSize !== "" ? Number(form.pipSize) : undefined,
     tickSize: form.tickSize !== "" ? Number(form.tickSize) : undefined,
     pipValueOverride: form.pipValueOverride !== "" ? Number(form.pipValueOverride) : undefined,
-    conversionRates: form.rate !== "" ? { [quoteCurrencyOf(form.symbol)]: Number(form.rate) } : undefined,
+    conversionRates:
+      form.rate !== "" && quote ? { [quote]: Number(form.rate) } : undefined,
   };
 }
 
@@ -108,24 +108,18 @@ export function PipCalculator({ authenticated }: { authenticated: boolean }) {
             }}
           >
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor="pc-symbol">Instrument</FieldLabel>
-                <select id="pc-symbol" className={selectClass} value={form.symbol} onChange={(event) => set("symbol")(event.target.value)}>
-                  {SYMBOL_OPTIONS.map((symbol) => (
-                    <option key={symbol} value={symbol}>
-                      {symbol === CUSTOM_SYMBOL ? "Custom (supply specs)" : symbol}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="pc-currency">Account currency</FieldLabel>
-                <select id="pc-currency" className={selectClass} value={form.accountCurrency} onChange={(event) => set("accountCurrency")(event.target.value)}>
-                  {CURRENCIES.map((currency) => (
-                    <option key={currency} value={currency}>{currency}</option>
-                  ))}
-                </select>
-              </Field>
+              <InstrumentField
+                id="pc-symbol"
+                name="symbol"
+                value={form.symbol}
+                onChange={set("symbol")}
+              />
+              <CurrencyField
+                id="pc-currency"
+                name="accountCurrency"
+                value={form.accountCurrency}
+                onChange={set("accountCurrency")}
+              />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">

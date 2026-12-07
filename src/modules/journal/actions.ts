@@ -42,7 +42,7 @@ import {
 import {
   computeTradeResult,
   canTransition,
-  fromMinorUnits,
+  formatMinor,
   toMinorUnits,
   validateCloseConsistency,
 } from "@/modules/journal/trade-calculations";
@@ -342,9 +342,14 @@ export async function saveStrategyAction(_prev: FormState, formData: FormData): 
 
   const raw = Object.fromEntries(formData.entries());
   const strategyId = typeof raw.strategyId === "string" && raw.strategyId ? raw.strategyId : undefined;
+  const instruments = String(formData.get("instruments") ?? "")
+    .split(",")
+    .map((instrument) => instrument.trim().toUpperCase())
+    .filter((instrument) => instrument.length >= 3)
+    .slice(0, 20);
   const parsed = strategySchema.safeParse({
     ...raw,
-    instruments: formData.getAll("instruments").map(String).filter(Boolean),
+    instruments,
     sessions: formData.getAll("sessions").map(String).filter(Boolean),
     timeframes: formData.getAll("timeframes").map(String).filter(Boolean),
   });
@@ -531,7 +536,7 @@ export async function listAccountsWithBalances(userId: string) {
     brokerName: account.brokerName,
     accountType: account.accountType,
     baseCurrency: account.baseCurrency,
-    initialBalance: fromMinorUnits(account.initialBalance, account.baseCurrency).toFixed(2),
+    initialBalance: formatMinor(account.initialBalance, account.baseCurrency),
     startingDate: account.startingDate?.toISOString().slice(0, 10) ?? "",
     notes: account.notes ?? "",
     archived: account.archived,

@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { CurrencyField } from "@/components/shared/currency-field";
+import { InstrumentField } from "@/components/tools/instrument-field";
 import {
   compactForm,
   FormulaNote,
@@ -20,9 +22,7 @@ import {
   type RiskRewardInput,
   type RiskRewardOutcome,
 } from "@/modules/tools/risk-reward";
-import { INSTRUMENT_SPECS, CUSTOM_SYMBOL } from "@/modules/tools/instruments";
-
-const SYMBOL_OPTIONS = [...INSTRUMENT_SPECS.map((spec) => spec.symbol), CUSTOM_SYMBOL];
+import { quoteCurrencyFromSymbol } from "@/modules/tools/instruments";
 
 interface FormState {
   symbol: string;
@@ -35,6 +35,8 @@ interface FormState {
   lots: string;
   riskAmount: string;
   riskCapPercent: string;
+  contractSize: string;
+  pipSize: string;
   pipValueOverride: string;
   rate: string;
 }
@@ -50,19 +52,21 @@ const EMPTY: FormState = {
   lots: "",
   riskAmount: "",
   riskCapPercent: "",
+  contractSize: "",
+  pipSize: "",
   pipValueOverride: "",
   rate: "",
 };
 
 function quoteCurrencyOf(symbol: string): string {
-  const spec = INSTRUMENT_SPECS.find((item) => item.symbol === symbol.toUpperCase());
-  return spec?.quoteCurrency ?? "USD";
+  return quoteCurrencyFromSymbol(symbol) || "QUOTE";
 }
 
 function toEngineInput(form: FormState): RiskRewardInput {
+  const quote = quoteCurrencyFromSymbol(form.symbol);
   return {
     symbol: form.symbol,
-    accountCurrency: form.accountCurrency as RiskRewardInput["accountCurrency"],
+    accountCurrency: form.accountCurrency,
     accountBalance: Number(form.accountBalance || "0"),
     tradeDirection: form.tradeDirection,
     entryPrice: Number(form.entryPrice || "0"),
@@ -70,8 +74,11 @@ function toEngineInput(form: FormState): RiskRewardInput {
     takeProfitPrice: Number(form.takeProfitPrice || "0"),
     lots: form.lots !== "" ? Number(form.lots) : undefined,
     riskAmount: form.riskAmount !== "" ? Number(form.riskAmount) : undefined,
+    contractSize: form.contractSize !== "" ? Number(form.contractSize) : undefined,
+    pipSize: form.pipSize !== "" ? Number(form.pipSize) : undefined,
     pipValueOverride: form.pipValueOverride !== "" ? Number(form.pipValueOverride) : undefined,
-    conversionRates: form.rate !== "" ? { [quoteCurrencyOf(form.symbol)]: Number(form.rate) } : undefined,
+    conversionRates:
+      form.rate !== "" && quote ? { [quote]: Number(form.rate) } : undefined,
   };
 }
 
@@ -121,17 +128,19 @@ export function RiskRewardCalculator({ authenticated }: { authenticated: boolean
               setSubmitted(true);
             }}
           >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor="rr-symbol">Instrument</FieldLabel>
-                <select id="rr-symbol" className={selectClass} value={form.symbol} onChange={(event) => set("symbol")(event.target.value)}>
-                  {SYMBOL_OPTIONS.map((symbol) => (
-                    <option key={symbol} value={symbol}>
-                      {symbol === CUSTOM_SYMBOL ? "Custom (supply specs)" : symbol}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <InstrumentField
+                id="rr-symbol"
+                name="symbol"
+                value={form.symbol}
+                onChange={set("symbol")}
+              />
+              <CurrencyField
+                id="rr-currency"
+                name="accountCurrency"
+                value={form.accountCurrency}
+                onChange={set("accountCurrency")}
+              />
               <Field>
                 <FieldLabel htmlFor="rr-direction">Direction</FieldLabel>
                 <select
@@ -194,6 +203,26 @@ export function RiskRewardCalculator({ authenticated }: { authenticated: boolean
             <details className="rounded-lg border border-border px-4 py-3">
               <summary className="cursor-pointer text-sm font-medium text-foreground">Specification overrides &amp; conversion</summary>
               <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="rr-contract">Contract size (override)</FieldLabel>
+                  <Input
+                    id="rr-contract"
+                    inputMode="decimal"
+                    value={form.contractSize}
+                    onChange={(event) => set("contractSize")(event.target.value)}
+                    placeholder="100000"
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="rr-pip">Pip size (override)</FieldLabel>
+                  <Input
+                    id="rr-pip"
+                    inputMode="decimal"
+                    value={form.pipSize}
+                    onChange={(event) => set("pipSize")(event.target.value)}
+                    placeholder={quoteCurrencyOf(form.symbol) === "JPY" ? "0.01" : "0.0001"}
+                  />
+                </Field>
                 <Field>
                   <FieldLabel htmlFor="rr-pip-override">Pip value override ({form.accountCurrency}/lot)</FieldLabel>
                   <Input id="rr-pip-override" inputMode="decimal" value={form.pipValueOverride} onChange={(event) => set("pipValueOverride")(event.target.value)} />

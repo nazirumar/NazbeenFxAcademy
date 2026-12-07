@@ -15,7 +15,10 @@ import { resolveSpec } from "@/modules/tools/instruments";
 
 export const CURRENCY_DECIMALS: Record<string, number> = {
   USD: 2, EUR: 2, GBP: 2, NGN: 2, ZAR: 2, KES: 2, GHS: 2, CAD: 2, AUD: 2, CHF: 2,
-  JPY: 0,
+  // Zero-decimal currencies (ISO 4217 minor unit 0).
+  JPY: 0, KRW: 0, VND: 0, CLP: 0, ISK: 0, PYG: 0, RWF: 0, UGX: 0, XAF: 0, XOF: 0, XPF: 0,
+  // Three-decimal currencies (ISO 4217 minor unit 3).
+  BHD: 3, IQD: 3, JOD: 3, KWD: 3, LYD: 3, OMR: 3, TND: 3,
 };
 
 export function currencyDecimals(currency: string): number {

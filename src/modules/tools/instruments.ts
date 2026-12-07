@@ -75,11 +75,32 @@ export const INSTRUMENT_SPECS: readonly InstrumentSpec[] = [
 /** Custom instruments are not registered — they are supplied per calculation. */
 export const CUSTOM_SYMBOL = "CUSTOM";
 
-export const ACCOUNT_CURRENCIES = ["USD", "NGN", "EUR", "GBP", "JPY", "CAD", "AUD", "CHF", "ZAR", "KES", "GHS"] as const;
+/** Uppercases a symbol and keeps its meaningful characters (A–Z, 0–9). */
+export function normalizeInstrumentSymbol(raw: string): string {
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+}
+
+/**
+ * Derives base/quote currencies from a six-letter pair code (e.g. EURTRY →
+ * EUR/TRY). Returns null for instruments that do not follow that convention.
+ */
+export function derivePairCurrencies(symbol: string): { base: string; quote: string } | null {
+  const code = normalizeInstrumentSymbol(symbol);
+  if (code === CUSTOM_SYMBOL || !/^[A-Z]{6}$/.test(code)) return null;
+  return { base: code.slice(0, 3), quote: code.slice(3) };
+}
+
+/** Quote currency for conversion copy: registry value, then pair convention. */
+export function quoteCurrencyFromSymbol(symbol: string): string {
+  const spec = getInstrumentSpec(symbol);
+  if (spec) return spec.quoteCurrency;
+  return derivePairCurrencies(symbol)?.quote ?? "";
+}
 
 export function getInstrumentSpec(symbol: string): InstrumentSpec | null {
   return INSTRUMENT_SPECS.find((spec) => spec.symbol === symbol.toUpperCase()) ?? null;
 }
+
 
 /**
  * Resolves the effective spec for a calculation: registered instruments use
@@ -117,9 +138,28 @@ export function resolveSpec(input: {
   }
   const spec = getInstrumentSpec(symbol);
   if (!spec) {
+    // Any other pair can be journaled as long as the student supplies the
+    // contract specification — the platform never invents broker specs.
+    const pair = derivePairCurrencies(symbol);
+    if (input.contractSize && input.contractSize > 0 && input.pipSize && input.pipSize > 0) {
+      return {
+        ok: true,
+        spec: {
+          symbol,
+          category: "CUSTOM",
+          baseCurrency: pair?.base ?? "",
+          quoteCurrency: pair?.quote ?? "",
+          contractSize: input.contractSize,
+          pipSize: input.pipSize,
+          tickSize: input.tickSize && input.tickSize > 0 ? input.tickSize : input.pipSize / 10,
+          displayPrecision: pair?.quote === "JPY" ? 3 : 5,
+          note: "Custom pair — contract size and pip size supplied by you. Validate them against your broker's specification.",
+        },
+      };
+    }
     return {
       ok: false,
-      error: `Unknown instrument “${symbol}”. Choose a supported pair, XAUUSD, or CUSTOM with a contract size and pip size.`,
+      error: `Unknown instrument “${symbol}”. Type a supported pair, or enter its contract size and pip size to treat it as a custom pair.`,
     };
   }
   return {

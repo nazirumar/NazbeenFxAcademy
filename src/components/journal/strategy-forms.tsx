@@ -84,14 +84,13 @@ export function StrategyManager({
               <textarea id="s-risk" name="riskRules" className={textareaClass} />
             </Field>
             <div className="grid gap-4 sm:grid-cols-3">
-              <label className="space-y-1 text-xs text-muted-foreground">
-                Allowed instruments (Ctrl/Cmd-click)
-                <select id="s-instruments" name="instruments" multiple className={`${selectClass} h-24`}>
-                  {["EURUSD", "GBPUSD", "AUDUSD", "NZDUSD", "USDJPY", "USDCHF", "USDCAD", "XAUUSD"].map((symbol) => (
-                    <option key={symbol} value={symbol}>{symbol}</option>
-                  ))}
-                </select>
-              </label>
+              <Field>
+                <FieldLabel htmlFor="s-instruments">Allowed instruments (optional)</FieldLabel>
+                <Input id="s-instruments" name="instruments" placeholder="EURUSD, GBPUSD, XAUUSD" />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Comma-separated. Type any pair your broker offers — leave blank if the strategy is not pair-specific.
+                </p>
+              </Field>
               <label className="space-y-1 text-xs text-muted-foreground">
                 Preferred sessions
                 <select id="s-sessions" name="sessions" multiple className={`${selectClass} h-24`}>

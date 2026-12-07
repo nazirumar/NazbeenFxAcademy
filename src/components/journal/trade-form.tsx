@@ -8,10 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { CurrencyField } from "@/components/shared/currency-field";
+import { InstrumentField } from "@/components/tools/instrument-field";
 import { saveTradeAction } from "@/modules/journal/actions";
 import { idleFormState } from "@/types/actions";
-import { INSTRUMENT_SPECS } from "@/modules/tools/instruments";
-import { computeTradeResult, fromMinorUnits, toMinorUnits } from "@/modules/journal/trade-calculations";
+import { quoteCurrencyFromSymbol } from "@/modules/tools/instruments";
+import { computeTradeResult, formatMinor, toMinorUnits } from "@/modules/journal/trade-calculations";
 import { assessTradeProposal, rewardRiskFromPrices, riskPercentOfBalance, type TradeRiskContext } from "@/modules/journal/risk-guardrails";
 import { anHourAgoLocalInputValue } from "@/modules/journal/time";
 
@@ -232,14 +234,14 @@ export function TradeForm({
           <fieldset className="space-y-4">
             <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Identification</legend>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Field>
-                <FieldLabel htmlFor="t-symbol">Instrument symbol</FieldLabel>
-                <select id="t-symbol" name="symbol" className={selectClass} value={values.symbol} onChange={(event) => set("symbol")(event.target.value)}>
-                  {[...INSTRUMENT_SPECS.map((spec) => spec.symbol), "CUSTOM"].map((symbol) => (
-                    <option key={symbol} value={symbol}>{symbol}</option>
-                  ))}
-                </select>
-              </Field>
+              <InstrumentField
+                id="t-symbol"
+                name="symbol"
+                label="Instrument symbol"
+                value={values.symbol}
+                onChange={set("symbol")}
+                note="Type any pair your broker offers. Unlisted pairs need a contract size and pip size in the prices section."
+              />
               <Field>
                 <FieldLabel htmlFor="t-category">Instrument category</FieldLabel>
                 <select id="t-category" name="instrumentCategory" className={selectClass} value={values.instrumentCategory} onChange={(event) => set("instrumentCategory")(event.target.value)}>
@@ -330,16 +332,15 @@ export function TradeForm({
               </Field>
               <Field>
                 <FieldLabel htmlFor="t-pip">Pip size (optional override)</FieldLabel>
-                <Input id="t-pip" name="pipSize" inputMode="decimal" value={values.pipSize} onChange={(event) => set("pipSize")(event.target.value)} placeholder={values.symbol === "USDJPY" ? "0.01" : "0.0001"} />
+                <Input id="t-pip" name="pipSize" inputMode="decimal" value={values.pipSize} onChange={(event) => set("pipSize")(event.target.value)} placeholder={quoteCurrencyFromSymbol(values.symbol) === "JPY" ? "0.01" : "0.0001"} />
               </Field>
-              <Field>
-                <FieldLabel htmlFor="t-currency">Account currency</FieldLabel>
-                <select id="t-currency" name="accountCurrency" className={selectClass} value={values.accountCurrency} onChange={(event) => set("accountCurrency")(event.target.value)}>
-                  {["USD", "NGN", "EUR", "GBP", "JPY", "CAD", "AUD", "CHF", "ZAR", "KES", "GHS"].map((code) => (
-                    <option key={code} value={code}>{code}</option>
-                  ))}
-                </select>
-              </Field>
+              <CurrencyField
+                id="t-currency"
+                name="accountCurrency"
+                label="Account currency"
+                value={values.accountCurrency}
+                onChange={set("accountCurrency")}
+              />
             </div>
             {selectedAccount && selectedAccount.baseCurrency !== values.accountCurrency ? (
               <p className="text-xs text-warning">The selected account uses {selectedAccount.baseCurrency} — keep the account currency consistent with the account you record.</p>
@@ -351,7 +352,7 @@ export function TradeForm({
             <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Financials ({effectiveCurrency})</legend>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Field>
-                <FieldLabel htmlFor="t-conv">{values.symbol === "USDJPY" ? "JPY" : "USD"}→{effectiveCurrency} rate (calculated results)</FieldLabel>
+                <FieldLabel htmlFor="t-conv">{quoteCurrencyFromSymbol(values.symbol) || "Quote"}→{effectiveCurrency} rate (calculated results)</FieldLabel>
                 <Input id="t-conv" name="conversionRate" inputMode="decimal" value={values.conversionRate} onChange={(event) => set("conversionRate")(event.target.value)} placeholder="1" />
                 <FieldError />
               </Field>
@@ -599,5 +600,5 @@ export function TradeForm({
 }
 
 function fromPreview(minor: bigint, currency: string): string {
-  return `${minor < 0n ? "−" : "+"}${currency} ${fromMinorUnits(minor < 0n ? -minor : minor, currency).toFixed(2)}`;
+  return `${minor < 0n ? "−" : "+"}${currency} ${formatMinor(minor < 0n ? -minor : minor, currency)}`;
 }

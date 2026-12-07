@@ -7,6 +7,7 @@ import { ExportPanel } from "@/components/journal/export-panel";
 import { requireAuthenticatedUser } from "@/lib/authorization";
 import { canAccessAnalytics } from "@/modules/journal/access";
 import { ensureJournalStarters, listAccounts, listMistakeLabels, listRules } from "@/modules/journal/data";
+import { formatMinor } from "@/modules/journal/trade-calculations";
 import { getPreferences } from "@/modules/journal/actions";
 import { CSV_TEMPLATE_COLUMNS } from "@/modules/journal/csv";
 
@@ -33,7 +34,7 @@ export default async function JournalSettingsPage() {
       brokerName: account.brokerName,
       accountType: account.accountType,
       baseCurrency: account.baseCurrency,
-      initialBalance: (Number(account.initialBalance) / 100).toFixed(2),
+      initialBalance: formatMinor(account.initialBalance, account.baseCurrency),
       startingDate: account.startingDate?.toISOString().slice(0, 10) ?? "",
       notes: account.notes ?? "",
       archived: account.archived,

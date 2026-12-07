@@ -1,10 +1,10 @@
 import { z } from "zod";
+import { currencyCodeSchema } from "@/config/currencies";
 import { resolveSpec } from "@/modules/tools/instruments";
 import {
   resolveQuoteToAccountRate,
   priceSchema,
   lotsSchema,
-  ACCOUNT_CURRENCY_VALUES,
   roundTo,
 } from "@/modules/tools/position-size";
 
@@ -17,7 +17,7 @@ import {
 export const pipCalculatorInputSchema = z
   .object({
     symbol: z.string().trim().min(3).max(16),
-    accountCurrency: z.enum(ACCOUNT_CURRENCY_VALUES),
+    accountCurrency: currencyCodeSchema,
     lots: lotsSchema,
     tradeDirection: z.enum(["BUY", "SELL"]),
     entryPrice: priceSchema,

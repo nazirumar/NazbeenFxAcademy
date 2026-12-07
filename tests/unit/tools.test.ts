@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { getInstrumentSpec, resolveSpec, INSTRUMENT_SPECS } from "@/modules/tools/instruments";
+import {
+  derivePairCurrencies,
+  getInstrumentSpec,
+  quoteCurrencyFromSymbol,
+  resolveSpec,
+  INSTRUMENT_SPECS,
+} from "@/modules/tools/instruments";
 import {
   calculatePositionSize,
   resolveQuoteToAccountRate,
@@ -54,6 +60,22 @@ describe("instrument specifications", () => {
     const outcome = resolveSpec({ symbol: "DOGEUSD" });
     expect(outcome.ok).toBe(false);
     if (!outcome.ok) expect(outcome.error).toContain("Unknown instrument");
+  });
+
+  it("accepts an unlisted pair when the user supplies its specification", () => {
+    const outcome = resolveSpec({ symbol: "EURTRY", contractSize: 100_000, pipSize: 0.0001 });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.spec.baseCurrency).toBe("EUR");
+    expect(outcome.spec.quoteCurrency).toBe("TRY");
+    expect(outcome.spec.note).toContain("supplied by you");
+  });
+
+  it("derives pair currencies and quote codes for unlisted six-letter pairs", () => {
+    expect(derivePairCurrencies("eurtrY")).toEqual({ base: "EUR", quote: "TRY" });
+    expect(derivePairCurrencies("CUSTOM")).toBeNull();
+    expect(quoteCurrencyFromSymbol("EURTRY")).toBe("TRY");
+    expect(quoteCurrencyFromSymbol("USDJPY")).toBe("JPY");
   });
 });
 
@@ -133,6 +155,33 @@ describe("position size engine", () => {
     const equal = positionSize({ entryPrice: 1.1, stopLossPrice: 1.1 });
     expect(equal.ok).toBe(false);
     if (!equal.ok) expect(equal.error).toContain("cannot equal");
+  });
+
+  it("sizes an unlisted pair when the contract specification is supplied", () => {
+    const outcome = positionSize({
+      symbol: "EURTRY",
+      entryPrice: 40,
+      stopLossPrice: 39.9,
+      contractSize: 100_000,
+      pipSize: 0.01,
+      conversionRates: { TRY: 0.03 },
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    // Pip value = 1000 TRY × 0.03 = 30 USD; stop 10 pips → 100/(10×30)=0.33 lots.
+    expect(outcome.result.pipValuePerLotAccount).toBe(30);
+    expect(outcome.result.lots).toBe(0.33);
+    expect(outcome.result.usedConversionRate).toBe(0.03);
+  });
+
+  it("accepts any three-letter account currency, not a fixed list", () => {
+    const kwd = positionSizeInputSchema.safeParse({ ...base, accountCurrency: "KWD" });
+    expect(kwd.success).toBe(true);
+    if (kwd.success) expect(kwd.data.accountCurrency).toBe("KWD");
+    const spaced = positionSizeInputSchema.safeParse({ ...base, accountCurrency: " eur " });
+    expect(spaced.success).toBe(true);
+    if (spaced.success) expect(spaced.data.accountCurrency).toBe("EUR");
+    expect(positionSizeInputSchema.safeParse({ ...base, accountCurrency: "US" }).success).toBe(false);
   });
 
   it("rejects invalid balances and risk values via validation", () => {
