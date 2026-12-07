@@ -67,20 +67,20 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
   {
     question: "Do I need trading experience to start?",
     answer:
-      "No. Forex Foundations and Risk Management Essentials assume zero prior knowledge and are planned as free courses. If you already trade, the analysis and strategy tracks help you formalize what you currently do by feel.",
+      "No. Forex Foundations and Risk Management Essentials assume zero prior knowledge and are part of the free tier. If you already trade, the analysis and strategy tracks help you formalize what you currently do by feel.",
     category: "getting-started",
     featured: true,
   },
   {
     question: "How do I create an account?",
     answer:
-      "Use the Get Started button or the register page. A free account needs only your name, email and a password — no card is requested at any point in this phase.",
+      "Use the Get Started button or the register page. A free account needs only your name, email and a password — no card is ever requested to create one.",
     category: "getting-started",
   },
   {
     question: "When do courses actually start?",
     answer:
-      "The course engine (lessons, video, quizzes, progress) ships in an upcoming build phase. The academy catalog you see today is the committed planned curriculum; nothing is sold or enrolled before lessons exist.",
+      "Now. Courses run on the live engine — lessons, quizzes and progress tracking are available, and published courses can be enrolled in immediately. Tracks whose lessons are not published yet are visibly marked in review, and nothing is enrolled before that.",
     category: "courses",
     featured: true,
   },
@@ -93,13 +93,13 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
   {
     question: "Will courses include quizzes and assessments?",
     answer:
-      "Yes — checkpoint quizzes are part of the planned curriculum, alongside chart-markup drills and journal assignments rather than multiple-choice-only testing.",
+      "Yes — checkpoint quizzes are part of the curriculum, alongside chart-markup drills and journal assignments rather than multiple-choice-only testing.",
     category: "courses",
   },
   {
     question: "Is there a free plan?",
     answer:
-      "Yes. The Free plan includes an account, the learning dashboard, foundation lessons as they are released, selected free tools (the risk calculator ships free) and the resource library. It stays free — no card required.",
+      "Yes. The Free plan includes an account, the learning dashboard, foundation lessons, the free tools (including the risk and position-size calculators) and the resource library. It stays free — no card required.",
     category: "memberships",
     featured: true,
   },
@@ -118,7 +118,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
   {
     question: "Which trading tools are available now?",
     answer:
-      "The position-size, pip and risk/reward calculators, the session clock and the economic calendar are live and free. The trading journal, Strategy Lab and AI tutor are available in the dashboard (advanced analytics and the AI tutor require Pro). Market Lab and Market Replay are still coming soon, and the tools page labels every item with its real state.",
+      "The position-size, pip and risk/reward calculators, the session clock and the economic calendar are live and free. Market Lab and Market Replay are live in the dashboard, built on real historical EUR/USD candles with a practice balance only. The trading journal, Strategy Lab and AI tutor are available in the dashboard (AI answers additionally need Pro and a configured provider), and the tools page labels every item with its real state.",
     category: "trading-tools",
     featured: true,
   },

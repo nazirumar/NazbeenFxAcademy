@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -54,8 +55,18 @@ export default function AdminPlatformSettingsPage() {
         </CardContent>
       </Card>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Editable settings (feature flags, registration open/closed, community rules) arrive with
-        their respective features so that every toggle has a real effect — no inert settings UI.
+        This page shows deployment configuration only. Editable behaviour — display name, support
+        address, default timezone/currency, registration open/closed and the maintenance notice —
+        lives in{" "}
+        <Link href="/admin/settings" className="font-medium text-primary underline-offset-4 hover:underline">
+          Platform settings
+        </Link>
+        . Server-side{" "}
+        <Link href="/admin/feature-flags" className="font-medium text-primary underline-offset-4 hover:underline">
+          feature flags
+        </Link>{" "}
+        are managed separately and evaluated on the server; enabling a disabled flag requires
+        typing CONFIRM. Every change is audited.
       </p>
     </div>
   );

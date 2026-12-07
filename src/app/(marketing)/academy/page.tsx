@@ -10,13 +10,13 @@ import { getCategories, getLearningPaths, getPlannedCourses, getPublishedCourses
 export const metadata: Metadata = {
   title: "Academy — courses & learning paths",
   description:
-    "Nazbeen Academy's forex education catalog: published courses with real lessons and quizzes, learning paths, and planned curricula — all labelled honestly.",
+    "Nazbeen Academy's forex education catalog: published courses with real lessons and quizzes, learning paths, and courses in review — all labelled honestly.",
   alternates: { canonical: "/academy" },
 };
 
 /**
- * Public catalog — DB-backed. Published courses are enrollable; planned
- * courses show metadata only with an honest "in development" state.
+ * Public catalog — DB-backed. Published courses are enrollable; courses in
+ * review show metadata only with an honest "in review" state.
  */
 export default async function AcademyPage(props: PageProps<"/academy">) {
   const searchParams = await props.searchParams;
@@ -48,7 +48,7 @@ export default async function AcademyPage(props: PageProps<"/academy">) {
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
       <PageHeader
         title="The Academy"
-        description="Structured forex education — published courses with real lessons and assessments, learning paths, and planned curricula. Every availability state is honest."
+        description="Structured forex education — published courses with real lessons and assessments, learning paths, and courses currently in review. Every availability state is honest."
         crumbs={[{ label: "Academy" }]}
       />
 
@@ -140,11 +140,11 @@ export default async function AcademyPage(props: PageProps<"/academy">) {
         </div>
       </section>
 
-      {/* Planned courses — honest metadata only */}
+      {/* Courses in review — honest metadata only */}
       {plannedFiltered.length > 0 ? (
         <section className="mt-12" aria-labelledby="planned-heading">
           <h2 id="planned-heading" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Planned courses — in development
+            In review — not yet published
           </h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {plannedFiltered.map((course) => (
@@ -153,7 +153,7 @@ export default async function AcademyPage(props: PageProps<"/academy">) {
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="secondary">{course.difficulty.toLowerCase()}</Badge>
                     <Badge variant="outline">{course.category.name}</Badge>
-                    <Badge variant="secondary" className="text-[10px]">in development</Badge>
+                    <Badge variant="secondary" className="text-[10px]">in review</Badge>
                   </div>
                   <h3 className="text-sm font-semibold text-foreground">{course.title}</h3>
                   <p className="line-clamp-3 text-xs text-muted-foreground">{course.shortDescription}</p>
@@ -165,7 +165,7 @@ export default async function AcademyPage(props: PageProps<"/academy">) {
       ) : null}
 
       <p className="mt-10 text-xs text-muted-foreground">
-        Looking for the practice tools? See the <Link href="/tools" className="text-primary underline-offset-4 hover:underline">tools roadmap</Link> — availability states there are equally honest.
+        Looking for the practice tools? See the <Link href="/tools" className="text-primary underline-offset-4 hover:underline">full tool list</Link> — availability states there are equally honest.
       </p>
     </div>
   );

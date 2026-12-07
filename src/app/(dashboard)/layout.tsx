@@ -3,6 +3,7 @@ import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar";
 import { StudyTimeTracker } from "@/components/dashboard/study-time-tracker";
 import { UnverifiedEmailBanner } from "@/components/dashboard/unverified-email-banner";
+import { MaintenanceBanner } from "@/components/shared/maintenance-banner";
 import { requireAuthenticatedUser } from "@/lib/authorization";
 
 /**
@@ -22,6 +23,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <DashboardSidebar role={user.role} />
       <SidebarInset>
         <DashboardHeader user={user} />
+        <MaintenanceBanner />
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
           {!user.emailVerified ? (
             <div className="mb-6">

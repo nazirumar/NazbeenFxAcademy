@@ -106,7 +106,7 @@ export default async function LiveSessionsPage({ searchParams }: SessionsPagePro
         <EmptyState
           icon={Video}
           title={showPast ? "No past sessions yet" : "No sessions match these filters"}
-          description={showPast ? "Completed sessions appear here once the academy runs its first live events." : "Try clearing the filters — new sessions appear as soon as instructors publish them."}
+          description={showPast ? "Completed sessions appear here after they finish. Nothing has run in this window yet." : "Try clearing the filters — new sessions appear as soon as instructors publish them."}
         />
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">

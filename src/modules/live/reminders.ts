@@ -257,7 +257,7 @@ export async function runDueReminders(now: Date = new Date(), limit = 25): Promi
   const due = await db.liveSessionReminder.findMany({
     where: { status: "PENDING", scheduledFor: { lte: now } },
     include: {
-      session: { select: { id: true, title: true, status: true, timezone: true, startsAt: true, endsAt: true, joinWindowMinutes: true } },
+      session: { select: { id: true, slug: true, title: true, status: true, timezone: true, startsAt: true, endsAt: true, joinWindowMinutes: true } },
     },
     orderBy: { scheduledFor: "asc" },
     take: limit,
@@ -288,7 +288,7 @@ export async function runDueReminders(now: Date = new Date(), limit = 25): Promi
         type: NOTIFICATION_TYPES[job.kind === "REMINDER_24H" || job.kind === "REMINDER_1H" || job.kind === "REMINDER_15M" ? "STARTING" : (job.kind as keyof typeof NOTIFICATION_TYPES)],
         title,
         message,
-        actionUrl: `/dashboard/live/session/${job.sessionId}`,
+        actionUrl: `/dashboard/live/${job.session.slug}`,
       });
       await db.liveSessionReminder.update({ where: { id: job.id }, data: { status: "SENT", sentAt: new Date() } });
       outcome.sent += 1;

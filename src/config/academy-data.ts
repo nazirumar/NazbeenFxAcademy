@@ -1,13 +1,11 @@
 /**
- * Academy content — typed sample data (Phase 02).
+ * Academy content — typed reference data.
  *
- * HONESTY CONTRACT: the course engine does not exist yet (a later build
- * phase), so every course here is planned curriculum, marked
- * `status: "in-development"`. Lesson counts and durations are the planned
- * curriculum scope — never presented as published lessons, and no
- * enrollment counts, ratings, reviews or instructor credentials are
- * invented. When the course engine ships, this file becomes seed/reference
- * data for database-backed content.
+ * The live catalog is database-backed (see modules/courses): published courses
+ * come from real records, and lessons/quizzes are authored in the admin area.
+ * This file remains as static reference for sitemap entries and planned scope;
+ * its lesson counts and durations are estimates, never published-lesson counts.
+ * No enrollment counts, ratings, reviews or instructor credentials are invented.
  */
 
 export const COURSE_CATEGORIES = [
@@ -43,14 +41,14 @@ export interface Course {
   description: string;
   difficulty: CourseDifficulty;
   category: CourseCategory;
-  /** Which plan will include this course once enrollment exists. */
+  /** Which plan includes this course. */
   access: CourseAccess;
-  /** Planned curriculum scope in hours (self-paced estimate). */
+  /** Reference curriculum scope in hours (self-paced estimate). */
   plannedDurationHours: number;
   plannedLessonCount: number;
   outcomes: readonly string[];
   prerequisites: readonly string[];
-  /** Preview of the planned curriculum — not published lessons yet. */
+  /** Reference outline — the live curriculum is authored in the admin area. */
   modules: readonly CourseModule[];
   relatedSlugs: readonly string[];
   faqs: readonly CourseFaq[];
@@ -110,7 +108,7 @@ export const COURSES: readonly Course[] = [
       {
         question: "Is this course really free?",
         answer:
-          "Forex Foundations is planned as part of the free tier. Enrollment opens when the course engine ships — nothing is charged before then.",
+          "Yes. Forex Foundations is part of the free tier: the published course and its lessons can be enrolled in and studied at no cost — nothing is charged before you choose a paid plan.",
       },
       {
         question: "Do I need a live trading account?",
@@ -414,7 +412,7 @@ export const COURSES: readonly Course[] = [
       {
         question: "Does the lab include automated backtesting software?",
         answer:
-          "The course teaches manual historical replay workflows first; the Market Lab tool automates them when it ships. Automation comes with the tool, not before the skill.",
+          "The course teaches manual historical replay workflows first; Market Lab then automates them on real historical candles. Automation comes with the tool, not before the skill.",
       },
     ],
   },

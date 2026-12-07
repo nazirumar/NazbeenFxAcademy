@@ -98,7 +98,7 @@ export default async function AdminPaymentsPage(props: PageProps<"/admin/payment
           </table>
         </div>
       )}
-      <p className="text-xs text-muted-foreground">Page {page} · {perPage} per page. CSV export is limited to authorized admins in a later hardening pass.</p>
+      <p className="text-xs text-muted-foreground">Page {page} · {perPage} per page. Payment exports are generated with redaction and audit logging from Reports → Exports.</p>
     </div>
   );
 }

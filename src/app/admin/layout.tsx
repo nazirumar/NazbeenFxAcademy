@@ -1,6 +1,7 @@
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AdminHeader } from "@/components/admin/admin-header";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
+import { MaintenanceBanner } from "@/components/shared/maintenance-banner";
 import { requireMinimumRole } from "@/lib/authorization";
 
 /**
@@ -17,6 +18,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
       <AdminSidebar />
       <SidebarInset>
         <AdminHeader user={user} />
+        <MaintenanceBanner />
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">{children}</main>
       </SidebarInset>
     </SidebarProvider>

@@ -89,7 +89,7 @@ export function ToolFeatureCard({
             </Button>
           ) : (
             <Button variant="outline" className="w-full" disabled>
-              {state.label} — ships in a later phase
+              {state.label} — not available yet
             </Button>
           )}
         </div>

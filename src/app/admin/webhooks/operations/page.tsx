@@ -24,7 +24,7 @@ export default async function AdminWebhookOperationsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Webhook operations"
-        description="Provider event monitor over the Phase 05 webhook pipeline (signature-verified, idempotent via payload hash). Raw payloads are never rendered — only safe metadata."
+        description="Provider event monitor (signature-verified, idempotent via payload hash). Raw payloads are never rendered — only safe metadata."
         crumbs={[{ label: "Admin", href: "/admin" }, { label: "Webhooks", href: "/admin/webhooks" }, { label: "Operations" }]}
       />
       <div className="grid gap-3 sm:grid-cols-4">

@@ -15,11 +15,11 @@ export const ENTITLEMENT_CATALOG = {
   COURSE_PREMIUM_ACCESS: { label: "Premium courses & advanced learning paths", implemented: true },
   LEARNING_PATH_ADVANCED: { label: "Advanced learning paths", implemented: true },
   JOURNAL_ANALYTICS: { label: "Advanced journal analytics", implemented: true },
-  MARKET_LAB_ACCESS: { label: "Market Lab", implemented: false },
-  MARKET_REPLAY_ACCESS: { label: "Market Replay", implemented: false },
+  MARKET_LAB_ACCESS: { label: "Market Lab", implemented: true },
+  MARKET_REPLAY_ACCESS: { label: "Market Replay", implemented: true },
   AI_TUTOR_ACCESS: { label: "AI tutor & journal assistant", implemented: true },
   LIVE_CLASSES_ACCESS: { label: "Live classes & webinars (paid membership)", implemented: true },
-  STRATEGY_LAB_ACCESS: { label: "Strategy Lab", implemented: false },
+  STRATEGY_LAB_ACCESS: { label: "Strategy Lab", implemented: true },
 } as const satisfies Record<string, { label: string; implemented: boolean }>;
 
 export type EntitlementFeatureKey = keyof typeof ENTITLEMENT_CATALOG;

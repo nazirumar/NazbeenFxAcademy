@@ -76,10 +76,10 @@ export const getPublishedCourses = cache(async (limit = 60): Promise<CourseCardD
   return rows.map(toCard);
 });
 
-/** Planned courses — non-published metadata only (title/description shown honestly as "in development"). */
+/** Courses in review — IN_REVIEW metadata only, shown honestly as "in review". Drafts stay private to authors. */
 export const getPlannedCourses = cache(async (limit = 20) => {
   return db.course.findMany({
-    where: { status: { in: ["DRAFT", "IN_REVIEW"] } },
+    where: { status: "IN_REVIEW" },
     orderBy: { updatedAt: "desc" },
     take: limit,
     select: { id: true, slug: true, title: true, shortDescription: true, difficulty: true, access: true, category: { select: { name: true, slug: true } } },

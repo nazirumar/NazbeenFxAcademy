@@ -1,7 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import type { SessionUser } from "@/types/auth";
 import type { LearningRecommendationKind, LearningRecommendationStatus, Prisma } from "@prisma/client";
 
 /**
@@ -51,7 +50,6 @@ export async function refreshRecommendations(userId: string, now: Date = new Dat
       select: { id: true },
     });
     if (laterPass) continue;
-    const lessonHref = attempt.quiz.lessonId ? `/learn/lesson/${attempt.quiz.lessonId}` : `/academy/course/${attempt.quiz.courseId}`;
     created += await upsertRecommendation({
       userId,
       kind: "RETRY_FAILED_QUIZ",
@@ -60,7 +58,6 @@ export async function refreshRecommendations(userId: string, now: Date = new Dat
       refId: attempt.quizId,
       refTitle: attempt.quiz.title,
       priority: 90,
-      href: lessonHref,
       now,
     });
   }
@@ -91,7 +88,6 @@ export async function refreshRecommendations(userId: string, now: Date = new Dat
           refId,
           refTitle: item.title ?? item.kind,
           priority: 70,
-          href: refType === "course" ? `/academy/course/${refId}` : refType === "lesson" ? `/learn/lesson/${refId}` : refType === "quiz" ? `/quiz/${refId}` : "/dashboard/learning/roadmap",
           now,
         });
         break; // one recommendation per stage
@@ -115,7 +111,6 @@ export async function refreshRecommendations(userId: string, now: Date = new Dat
       refId: state.skillId,
       refTitle: state.skill.name,
       priority: 50,
-      href: "/dashboard/learning/skills",
       now,
     });
   }
@@ -169,7 +164,6 @@ async function upsertRecommendation(input: {
   refId: string;
   refTitle: string;
   priority: number;
-  href?: string;
   now: Date;
 }): Promise<number> {
   try {
@@ -217,6 +211,51 @@ export async function listRecommendations(userId: string, now: Date = new Date()
     take: 20,
   });
   void now;
+
+  // Resolve real destination slugs for course/lesson/quiz references. Stored
+  // rows carry ids only, so the links are built from the current records —
+  // never from a hard-coded route shape that could drift from the app router.
+  const courseIds = [...new Set(rows.filter((row) => row.refType === "course").map((row) => row.refId))];
+  const lessonIds = [...new Set(rows.filter((row) => row.refType === "lesson").map((row) => row.refId))];
+  const quizIds = [...new Set(rows.filter((row) => row.refType === "quiz").map((row) => row.refId))];
+
+  const [courses, lessons, quizzes] = await Promise.all([
+    db.course.findMany({ where: { id: { in: courseIds } }, select: { id: true, slug: true } }),
+    db.lesson.findMany({
+      where: { id: { in: lessonIds } },
+      select: { id: true, slug: true, course: { select: { slug: true } } },
+    }),
+    db.quiz.findMany({
+      where: { id: { in: quizIds } },
+      select: {
+        id: true,
+        course: { select: { slug: true } },
+        lesson: { select: { slug: true, course: { select: { slug: true } } } },
+      },
+    }),
+  ]);
+
+  const courseHrefById = new Map(courses.map((course) => [course.id, `/learn/${course.slug}`]));
+  const lessonHrefById = new Map(
+    lessons.map((lesson) => [lesson.id, `/learn/${lesson.course.slug}/${lesson.slug}`]),
+  );
+  const quizHrefById = new Map(
+    quizzes.map((quiz) => [
+      quiz.id,
+      quiz.lesson
+        ? `/learn/${quiz.lesson.course.slug}/${quiz.lesson.slug}`
+        : `/learn/${quiz.course.slug}`,
+    ]),
+  );
+
+  const hrefFor = (refType: string, refId: string): string => {
+    if (refType === "course") return courseHrefById.get(refId) ?? "/dashboard/learning";
+    if (refType === "lesson") return lessonHrefById.get(refId) ?? "/dashboard/learning";
+    if (refType === "quiz") return quizHrefById.get(refId) ?? "/dashboard/tutor/quiz";
+    if (refType === "skill") return "/dashboard/learning/skills";
+    return "/dashboard/learning/roadmap";
+  };
+
   const resolvedCount = await db.learningRecommendation.count({ where: { userId, status: { in: ["DISMISSED", "COMPLETED"] } } });
   return {
     open: rows.map((row) => ({
@@ -226,7 +265,7 @@ export async function listRecommendations(userId: string, now: Date = new Date()
       refTitle: row.refTitle,
       refType: row.refType,
       refId: row.refId,
-      href: row.refType === "course" ? `/academy/course/${row.refId}` : row.refType === "lesson" ? `/learn/lesson/${row.refId}` : row.refType === "quiz" ? `/quiz/${row.refId}` : row.refType === "skill" ? "/dashboard/learning/skills" : "/dashboard/learning/roadmap",
+      href: hrefFor(row.refType, row.refId),
       priority: row.priority,
       createdAt: row.createdAt,
     })),

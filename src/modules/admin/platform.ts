@@ -30,10 +30,10 @@ export interface SettingDefinition {
 }
 
 export const SETTING_DEFINITIONS: SettingDefinition[] = [
-  { key: "platform.display_name", label: "Platform display name", description: "Shown in admin-facing copy and emails.", valueType: "text", defaultValue: "Nazbeen Academy" },
-  { key: "platform.support_email", label: "Support contact", description: "Support address displayed to users.", valueType: "text", defaultValue: "support@nazbeen.example" },
+  { key: "platform.display_name", label: "Platform display name", description: "Shown in the public site footer and its copyright line.", valueType: "text", defaultValue: "Nazbeen Academy" },
+  { key: "platform.support_email", label: "Support contact", description: "Support address shown to visitors in the public site footer.", valueType: "text", defaultValue: "support@nazbeen.example" },
   { key: "platform.default_timezone", label: "Default timezone", description: "IANA timezone used when none is specified.", valueType: "text", defaultValue: "UTC" },
-  { key: "platform.default_currency", label: "Default currency", description: "ISO code for new money-bearing records.", valueType: "text", defaultValue: "USD" },
+  { key: "platform.default_currency", label: "Default currency", description: "ISO code applied to new mentorship programs when none is chosen.", valueType: "text", defaultValue: "USD" },
   { key: "platform.registration_open", label: "Registration open", description: "When false, new sign-ups are disabled.", valueType: "bool", defaultValue: "true" },
   { key: "platform.maintenance_notice", label: "Maintenance notice", description: "Shown on the platform when non-empty.", valueType: "text", defaultValue: "" },
 ];

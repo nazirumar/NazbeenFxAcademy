@@ -118,7 +118,7 @@ export function ProfileEditForm({ values }: { values: ProfileFormValues }) {
         >
           <option value="en">English</option>
         </select>
-        <p className="text-xs text-muted-foreground">More languages are planned; content is currently English-only.</p>
+        <p className="text-xs text-muted-foreground">Content is currently English-only.</p>
         <FieldError>{error("preferredLanguage")}</FieldError>
       </Field>
 

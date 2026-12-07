@@ -82,7 +82,7 @@ export function TechnologyPreviewSection() {
             href="/tools"
             className="font-medium text-primary underline-offset-4 hover:underline"
           >
-            see the full roadmap on the tools page
+            see every tool and what it includes
           </Link>
           .
         </p>

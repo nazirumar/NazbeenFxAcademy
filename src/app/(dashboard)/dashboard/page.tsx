@@ -196,7 +196,7 @@ export default async function DashboardOverviewPage() {
           <CardContent className="flex h-full flex-col p-6">
             <h2 className="text-sm font-semibold text-foreground">Recommended next</h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              From the planned curriculum — free courses you can start with.
+              From the published catalog — courses you can start right now.
             </p>
             <div className="mt-3 flex-1 space-y-3">
               {recommended.map((course) => (
@@ -270,7 +270,7 @@ export default async function DashboardOverviewPage() {
                 <span>
                   Review the{" "}
                   <Link href="/academy" className="font-medium text-primary underline-offset-4 hover:underline">
-                    planned curriculum
+                    course catalog
                   </Link>{" "}
                   so you know what you will learn and in which order.
                 </span>

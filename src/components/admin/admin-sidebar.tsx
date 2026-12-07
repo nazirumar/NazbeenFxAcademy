@@ -29,7 +29,6 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
@@ -51,16 +50,6 @@ const itemIcons: Record<string, ComponentType<{ className?: string }>> = {
   "/admin/platform-settings": SlidersHorizontal,
   "/admin/audit-logs": ScrollText,
 };
-
-/** Admin sections that have no data yet (honest badge, not a fake count). */
-const plannedSections = new Set([
-  "/admin/courses",
-  "/admin/lessons",
-  "/admin/learning/paths",
-  "/admin/memberships",
-  "/admin/payments",
-  "/admin/community",
-]);
 
 export function AdminSidebar() {
   const pathname = usePathname();
@@ -97,11 +86,6 @@ export function AdminSidebar() {
                         <span>{item.label}</span>
                       </Link>
                     </SidebarMenuButton>
-                    {plannedSections.has(item.href) ? (
-                      <SidebarMenuBadge className="text-[10px] text-muted-foreground">
-                        planned
-                      </SidebarMenuBadge>
-                    ) : null}
                   </SidebarMenuItem>
                 );
               })}

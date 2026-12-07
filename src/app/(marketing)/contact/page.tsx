@@ -16,7 +16,7 @@ const expectations = [
   {
     icon: Clock,
     title: "Response time",
-    body: "Support infrastructure is still being built. Messages are recorded immediately and reviewed as the platform grows.",
+    body: "Every message is recorded immediately. Replies depend on operator availability — there is no guaranteed response window, and no message is silently discarded.",
   },
   {
     icon: Mail,

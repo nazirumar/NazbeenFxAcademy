@@ -1,5 +1,6 @@
 import { MarketingFooter } from "@/components/marketing/site-footer";
 import { MarketingNavbar } from "@/components/marketing/site-header";
+import { MaintenanceBanner } from "@/components/shared/maintenance-banner";
 import { SITE } from "@/config/site";
 import { getCurrentUser } from "@/lib/authorization";
 
@@ -37,6 +38,7 @@ export default async function MarketingLayout({ children }: LayoutProps<"/">) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
       />
+      <MaintenanceBanner />
       <MarketingNavbar user={user} />
       <main className="flex-1">{children}</main>
       <MarketingFooter />

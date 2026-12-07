@@ -25,7 +25,7 @@ export default async function AdminSubscriptionOperationsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Subscription operations"
-        description="Phase 05 subscription records. Entitlements derive from verified payments only — this view never modifies subscription state."
+        description="Subscription records from verified payments. Entitlements derive from verified payments only — this view never modifies subscription state."
         crumbs={[{ label: "Admin", href: "/admin" }, { label: "Subscriptions", href: "/admin/subscriptions" }, { label: "Operations" }]}
       />
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">

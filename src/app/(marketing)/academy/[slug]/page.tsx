@@ -10,8 +10,8 @@ import { LessonTypeIcon } from "@/components/courses/lesson-media";
 import { getPublishedCourseBySlug } from "@/modules/courses/queries";
 
 /**
- * Public course detail — DB-backed. Draft/IN_REVIEW courses 404 here (they
- * are shown as planned metadata on the catalog, never as public pages).
+ * Public course detail — DB-backed. Draft/IN_REVIEW courses 404 here (in-review
+ * courses are shown as honest metadata on the catalog, never as public pages).
  */
 export async function generateMetadata(props: PageProps<"/academy/[slug]">): Promise<Metadata> {
   const { slug } = await props.params;
@@ -29,18 +29,18 @@ export default async function CourseDetailPage(props: PageProps<"/academy/[slug]
   const course = await getPublishedCourseBySlug(slug);
   if (!course) notFound();
   if (course.status !== "PUBLISHED") {
-    // Planned course (IN_REVIEW): honest metadata teaser — no curriculum, no
+    // In-review course: honest metadata teaser — no curriculum, no
     // enrollment. Drafts and archived courses stay 404.
     if (course.status !== "IN_REVIEW") notFound();
     return (
       <div className="mx-auto w-full max-w-3xl px-4 py-14 sm:px-6">
         <div className="rounded-2xl border border-dashed p-10 text-center">
-          <Badge variant="secondary" className="text-[10px]">in development</Badge>
+          <Badge variant="secondary" className="text-[10px]">in review</Badge>
           <h1 className="mt-3 text-2xl font-semibold text-foreground">{course.title}</h1>
           <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground">{course.shortDescription}</p>
           <p className="mx-auto mt-4 max-w-xl text-xs text-muted-foreground">
-            This course is planned and in review — its curriculum publishes with the ongoing
-            course-engine rollout. There is nothing to enroll in yet, and no preview is simulated.
+            This course is still in review — its curriculum is being prepared and is not published
+            yet. There is nothing to enroll in yet, and no preview is simulated.
           </p>
           <Link href="/academy" className="mt-6 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline">
             Back to the catalog
@@ -67,7 +67,7 @@ export default async function CourseDetailPage(props: PageProps<"/academy/[slug]
                 variant="secondary"
                 className={course.access === "FREE" ? "bg-success/15 text-success ring-1 ring-success/30" : "text-muted-foreground"}
               >
-                {course.access === "FREE" ? "Free" : "Premium — paid tiers open later"}
+                {course.access === "FREE" ? "Free" : "Premium — included with Pro"}
               </Badge>
               {course.isSample ? (
                 <Badge variant="outline" className="text-warning">demo content</Badge>

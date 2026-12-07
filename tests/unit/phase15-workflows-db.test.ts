@@ -11,9 +11,10 @@ import { config } from "dotenv";
  */
 
 config();
-if (!process.env.DATABASE_URL?.includes("@localhost:5432/test")) {
-  process.env.DATABASE_URL = readFileSync(".env", "utf8").match(/^DATABASE_URL="([^"]+)"/m)?.[1];
-}
+const realDatabaseUrl = process.env.DATABASE_URL?.includes("@localhost:5432/test")
+  ? readFileSync(".env", "utf8").match(/^DATABASE_URL="([^"]+)"/m)?.[1]
+  : process.env.DATABASE_URL;
+process.env.DATABASE_URL = realDatabaseUrl;
 
 vi.mock("@/lib/authorization", async () => {
   const actual = await import("@/modules/auth/roles");

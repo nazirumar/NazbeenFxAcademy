@@ -147,7 +147,7 @@ export const RESOURCES: readonly ResourceArticle[] = [
       },
       {
         type: "callout",
-        text: "The academy's tools will include a position-size calculator, but learn the manual math first: a trader who needs a calculator to be safe does not yet understand risk.",
+        text: "The academy ships a free position-size calculator, but learn the manual math first: a trader who needs a calculator to be safe does not yet understand risk.",
       },
     ],
   },
@@ -186,7 +186,7 @@ export const RESOURCES: readonly ResourceArticle[] = [
       },
       {
         type: "callout",
-        text: "Structure reading is a skill drilled in the academy's Market Lab once it ships — replay hides the future so your markup can be checked against what actually happened.",
+        text: "Structure reading is a skill drilled in the academy's Market Lab: replay hides the future so your markup can be checked against what actually happened.",
       },
     ],
   },

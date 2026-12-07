@@ -37,7 +37,7 @@ export default async function InstructorOverviewPage() {
       />
 
       {phase13 && (phase13.upcomingAppointments.length > 0 || phase13.mentorshipPrograms.length > 0 || phase13.pendingQuestions > 0) ? (
-        <section aria-label="Phase 13 panels" className="grid gap-3 sm:grid-cols-3">
+        <section aria-label="Mentorship, appointments and questions" className="grid gap-3 sm:grid-cols-3">
           <Card><CardContent className="p-4">
             <p className="text-sm font-semibold">Mentorship</p>
             {phase13.mentorshipPrograms.length === 0 ? <p className="text-xs text-muted-foreground">No program assignments.</p> : (

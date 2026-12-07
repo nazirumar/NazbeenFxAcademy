@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { hasPermission, hasMinimumRole } from "@/modules/auth/roles";
+import { getProviderStatus } from "@/lib/ai/provider";
 import { logger } from "@/lib/logger";
 import type { SessionUser } from "@/types/auth";
 import type { Prisma } from "@prisma/client";
@@ -22,7 +23,7 @@ export type ObsResult<T> =
 
 export const SECURITY_KINDS = [
   "LOGIN_FAILURE", "LOGIN_LOCKOUT", "PASSWORD_RESET_REQUESTED", "PASSWORD_RESET_COMPLETED",
-  "EMAIL_VERIFIED", "ROLE_CHANGE_ALERT", "RATE_LIMIT_HIT", "SESSION_SIGNOUT",
+  "EMAIL_VERIFIED", "USER_REGISTERED", "ROLE_CHANGE_ALERT", "RATE_LIMIT_HIT", "SESSION_SIGNOUT",
   "SUSPICIOUS_ADMIN_ACTIVITY", "SECURITY_ERROR",
 ] as const;
 
@@ -122,7 +123,7 @@ export async function getSystemHealth(actor: SessionUser): Promise<ObsResult<{ c
   // Database — real round-trip with latency.
   const dbStart = Date.now();
   try {
-    await db.$queryRaw`SELECT 1`;
+    await withTimeout(db.$queryRaw`SELECT 1`, 5000, null);
     components.push({ name: "Database", status: "HEALTHY", detail: "Connection verified (SELECT 1)", latencyMs: Date.now() - dbStart });
   } catch {
     components.push({ name: "Database", status: "UNAVAILABLE", detail: "Connection failed (details withheld)" });
@@ -142,12 +143,15 @@ export async function getSystemHealth(actor: SessionUser): Promise<ObsResult<{ c
     detail: process.env.PAYSTACK_SECRET_KEY ? "Secret key present; verification happens through signed webhooks" : "Keys not configured",
   });
 
-  // AI provider — presence of the configured key surface only.
-  const aiConfigured = Boolean(process.env.ZAI_API_KEY ?? process.env.OPENAI_API_KEY);
+  // AI provider — uses the same provider resolution as the runtime, so the
+  // health view reflects AI_PROVIDER / AI_API_KEY instead of a stale key list.
+  const ai = getProviderStatus();
   components.push({
     name: "AI provider",
-    status: aiConfigured ? "HEALTHY" : "NOT_CONFIGURED",
-    detail: aiConfigured ? "Provider key present" : "No AI provider key configured",
+    status: ai.configured ? "HEALTHY" : "NOT_CONFIGURED",
+    detail: ai.configured
+      ? `${ai.provider ?? "unknown"} · model ${ai.model ?? "unknown"} · API key ${ai.apiKey ?? "unknown"}`
+      : "No AI provider is configured — AI features stay disabled",
   });
 
   // File storage — driver presence via the existing storage module.

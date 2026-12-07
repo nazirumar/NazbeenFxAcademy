@@ -155,10 +155,25 @@ export default async function PricingPage() {
                   <td className="py-2.5 pr-4 text-muted-foreground">—</td>
                   <td className="py-2.5"><CircleCheck className="size-4 text-success" aria-hidden="true" /></td>
                 </tr>
+                <tr className="border-b border-border/60">
+                  <td className="py-2.5 pr-4 text-foreground">Market Lab &amp; Market Replay (real candles)</td>
+                  <td className="py-2.5 pr-4"><CircleCheck className="size-4 text-success" aria-hidden="true" /></td>
+                  <td className="py-2.5"><CircleCheck className="size-4 text-success" aria-hidden="true" /></td>
+                </tr>
+                <tr className="border-b border-border/60">
+                  <td className="py-2.5 pr-4 text-foreground">Trading journal &amp; Strategy Lab</td>
+                  <td className="py-2.5 pr-4"><CircleCheck className="size-4 text-success" aria-hidden="true" /></td>
+                  <td className="py-2.5"><CircleCheck className="size-4 text-success" aria-hidden="true" /></td>
+                </tr>
+                <tr className="border-b border-border/60">
+                  <td className="py-2.5 pr-4 text-foreground">Journal analytics &amp; CSV export</td>
+                  <td className="py-2.5 pr-4 text-muted-foreground">—</td>
+                  <td className="py-2.5"><CircleCheck className="size-4 text-success" aria-hidden="true" /></td>
+                </tr>
                 <tr>
-                  <td className="py-2.5 pr-4 text-foreground">Tools beyond the current free set</td>
-                  <td className="py-2.5 pr-4 text-muted-foreground">as shipped, free</td>
-                  <td className="py-2.5 text-muted-foreground">gated as they ship</td>
+                  <td className="py-2.5 pr-4 text-foreground">AI tutor</td>
+                  <td className="py-2.5 pr-4 text-muted-foreground">—</td>
+                  <td className="py-2.5"><CircleCheck className="size-4 text-success" aria-hidden="true" /></td>
                 </tr>
               </tbody>
             </table>

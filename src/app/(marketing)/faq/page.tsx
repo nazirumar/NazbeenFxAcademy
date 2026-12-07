@@ -33,7 +33,7 @@ export default function FaqPage() {
       <PageHeader
         crumbs={[{ label: "Home", href: "/" }, { label: "FAQ" }]}
         title="Frequently asked questions."
-        description="Grouped by topic. Every answer states what is true today — features that ship later are described as exactly that."
+        description="Grouped by topic. Every answer states what is true today."
       />
 
       <nav aria-label="FAQ topics" className="mt-8 flex flex-wrap gap-2">

@@ -1,6 +1,10 @@
 import "server-only";
 import { cache } from "react";
 import { db } from "@/lib/db";
+import { env } from "@/lib/env";
+import { getProviderStatus } from "@/lib/ai/provider";
+import { getProvider } from "@/modules/billing/service";
+import type { FeatureStatus } from "@/config/feature-status";
 
 /**
  * Admin data access (modules/admin). Read-only statistics for Phase 01A —
@@ -28,6 +32,63 @@ export const getPlatformStats = cache(async (): Promise<PlatformStats> => {
 
   return { totalUsers, activeUsers, students, admins, verifiedEmails, profiles };
 });
+
+export interface FeatureStatusRow {
+  name: string;
+  status: FeatureStatus;
+  detail: string;
+}
+
+/**
+ * Readiness of the platform's major capabilities, computed from the live
+ * configuration instead of hard-coded prose. A capability that ships but whose
+ * credentials are missing reports "needs configuration" — it is never labelled
+ * as unbuilt, and never labelled live when it cannot run.
+ */
+export function getFeatureStatuses(): FeatureStatusRow[] {
+  const paymentsConfigured = getProvider().isConfigured();
+  const ai = getProviderStatus();
+  const emailConfigured = Boolean(env.RESEND_API_KEY);
+
+  return [
+    {
+      name: "Accounts, auth & sessions",
+      status: "live",
+      detail: emailConfigured
+        ? "Credentials sign-in, email verification, password reset and session revocation are wired, and transactional email is delivered."
+        : "Credentials sign-in, verification, reset and session revocation are wired; verification and reset emails need RESEND_API_KEY before they are actually delivered.",
+    },
+    {
+      name: "Roles & server-side authorization",
+      status: "live",
+      detail: "Seven-rank hierarchy with explicit permission allow-lists; every page and API re-checks the database.",
+    },
+    {
+      name: "Course & lesson management",
+      status: "live",
+      detail: "Courses, modules, lessons, quizzes, attachments and publishing are database-backed.",
+    },
+    {
+      name: "Memberships & payments (Paystack)",
+      status: paymentsConfigured ? "live" : "needs-configuration",
+      detail: paymentsConfigured
+        ? "Paystack keys are present; checkout, webhook signature verification and refunds call the live API."
+        : "PAYSTACK_SECRET_KEY is not set — checkout is closed and no payment flow is simulated.",
+    },
+    {
+      name: "Community & moderation tools",
+      status: "live",
+      detail: "Spaces, threads, reports and the moderation queue are database-backed.",
+    },
+    {
+      name: "AI tutor configuration",
+      status: ai.configured ? "live" : "needs-configuration",
+      detail: ai.configured
+        ? `Provider ${ai.provider ?? "unknown"} · model ${ai.model ?? "unknown"} · API key ${ai.apiKey ?? "unknown"}.`
+        : "No AI provider is configured — AI answers stay disabled and are never simulated.",
+    },
+  ];
+}
 
 export const getRecentUsers = cache(async (limit = 50) => {
   return db.user.findMany({

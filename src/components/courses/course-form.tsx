@@ -114,7 +114,7 @@ export function CourseForm({
           <FieldLabel htmlFor="course-access">Access</FieldLabel>
           <select id="course-access" name="access" defaultValue={values.access} className="h-9 w-full rounded-md border border-border bg-background px-2 text-sm">
             <option value="FREE">Free</option>
-            <option value="PREMIUM">Premium (paid tiers later)</option>
+            <option value="PREMIUM">Premium (included with Pro)</option>
           </select>
           <FieldError>{error("access")}</FieldError>
         </Field>

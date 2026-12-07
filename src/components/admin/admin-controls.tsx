@@ -180,6 +180,46 @@ export function SettingEditor({ settingKey, value, valueType, critical }: { sett
   );
 }
 
+export function CreateFlagForm() {
+  const [pending, startTransition] = useTransition();
+  const [key, setKey] = useState("");
+  const [description, setDescription] = useState("");
+  const router = useRouter();
+  const validKey = /^[a-z0-9_.-]{3,60}$/.test(key);
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-surface p-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!validKey) return;
+        startTransition(async () => {
+          const result = await upsertFlagAction({ key, description: description.trim() || undefined, enabled: false, roles: [] });
+          const error = err(result);
+          if (error) toast.error(error);
+          else {
+            toast.success("Flag created disabled — enable it when the code path is ready.");
+            setKey("");
+            setDescription("");
+            router.refresh();
+          }
+        });
+      }}
+    >
+      <div className="space-y-1">
+        <Label htmlFor="new-flag-key" className="text-xs">Key</Label>
+        <Input id="new-flag-key" value={key} onChange={(event) => setKey(event.target.value.trim().toLowerCase())} placeholder="community.new-feed" className="w-56 font-mono" />
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="new-flag-description" className="text-xs">Description</Label>
+        <Input id="new-flag-description" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What this flag controls" className="w-64" />
+      </div>
+      <Button type="submit" size="sm" variant="outline" className="h-8 px-3 text-xs" disabled={pending || !validKey}>
+        Create flag
+      </Button>
+    </form>
+  );
+}
+
 export function FlagEditor({ flagKey, enabled, roles }: { flagKey: string; enabled: boolean; roles: string[] }) {
   const [pending, startTransition] = useTransition();
   const [state, setState] = useState(enabled);

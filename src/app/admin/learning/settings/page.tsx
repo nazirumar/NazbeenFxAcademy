@@ -14,7 +14,7 @@ export default async function AdminLearningSettingsPage() {
       <div className="grid gap-3 sm:grid-cols-2">
         <section className="rounded-xl border border-border bg-surface p-4 text-sm">
           <h2 className="font-semibold">Progress calculation</h2>
-          <p className="mt-1 text-muted-foreground">Course progress = completed required lessons / total required lessons (Phase 04 engine). Path progress = completed required items / all required items across stages, computed from CourseEnrollment, LessonProgress, passed QuizAttempt and qualifying StudySession time. No cached per-item rows exist to drift.</p>
+          <p className="mt-1 text-muted-foreground">Course progress = completed required lessons / total required lessons. Path progress = completed required items / all required items across stages, computed from CourseEnrollment, LessonProgress, passed QuizAttempt and qualifying StudySession time. No cached per-item rows exist to drift.</p>
         </section>
         <section className="rounded-xl border border-border bg-surface p-4 text-sm">
           <h2 className="font-semibold">Skill mastery</h2>
@@ -26,7 +26,7 @@ export default async function AdminLearningSettingsPage() {
         </section>
         <section className="rounded-xl border border-border bg-surface p-4 text-sm">
           <h2 className="font-semibold">Streaks</h2>
-          <p className="mt-1 text-muted-foreground">Qualifying day = completed lesson, passed quiz, or ≥15 min server-verified study time, bucketed by the the student&apos;s profile timezone via Intl (DST-safe). Cached in StudentStreak and recalculated deterministically from source events.</p>
+          <p className="mt-1 text-muted-foreground">Qualifying day = completed lesson, passed quiz, or ≥15 min server-verified study time, bucketed by the student&apos;s profile timezone via Intl (DST-safe). Cached in StudentStreak and recalculated deterministically from source events.</p>
         </section>
         <section className="rounded-xl border border-border bg-surface p-4 text-sm">
           <h2 className="font-semibold">Seeding</h2>
@@ -34,7 +34,7 @@ export default async function AdminLearningSettingsPage() {
         </section>
         <section className="rounded-xl border border-border bg-surface p-4 text-sm">
           <h2 className="font-semibold">Entitlements</h2>
-          <p className="mt-1 text-muted-foreground">Path items resolve access through the Phase 05 entitlement engine and Phase 04 course access resolvers at render and completion time. The roadmap never unlocks premium content; progress records persist when memberships lapse.</p>
+          <p className="mt-1 text-muted-foreground">Path items resolve access through the entitlement engine and course access resolvers at render and completion time. The roadmap never unlocks premium content; progress records persist when memberships lapse.</p>
         </section>
       </div>
     </div>

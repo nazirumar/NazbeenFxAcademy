@@ -72,7 +72,8 @@ export default function AdminAiSettingsPage() {
 
       <p className="flex items-center gap-2 text-xs text-muted-foreground">
         <Cpu className="size-3.5" aria-hidden="true" />
-        An in-app editor for these values is not implemented; use the deployment environment.
+        An in-app editor for these values is intentionally absent; provider, model and limits are
+        deployment environment values read on the server.
       </p>
     </div>
   );

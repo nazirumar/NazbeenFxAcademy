@@ -14,7 +14,7 @@ export interface NavItem {
 export const MARKETING_NAV: readonly NavItem[] = [
   { label: "Academy", href: "/academy", title: "Course catalog and learning paths" },
   { label: "Resources", href: "/resources", title: "Free educational articles" },
-  { label: "Trading Tools", href: "/tools", title: "The practice technology roadmap" },
+  { label: "Trading Tools", href: "/tools", title: "Practice technology: Market Lab, journal, calculators" },
   { label: "Pricing", href: "/pricing" },
   { label: "About", href: "/about" },
 ] as const;
@@ -176,6 +176,7 @@ export const ADMIN_NAV: readonly NavItem[] = [
   { label: "Revenue", href: "/admin/revenue" },
   { label: "Lessons", href: "/admin/lessons" },
   { label: "Learning Paths", href: "/admin/learning/paths" },
+  { label: "Skills", href: "/admin/learning/skills" },
   { label: "Community", href: "/admin/community" },
   { label: "Learning", href: "/admin/learning" },
   { label: "Instructors", href: "/admin/instructors" },

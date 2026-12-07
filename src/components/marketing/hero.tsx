@@ -5,7 +5,8 @@ import { AvailabilityBadge } from "@/components/shared/availability-badge";
 
 /**
  * Static, clearly-labeled illustration — not live market data, not simulated
- * profits. Represents the Market Lab replay experience that ships later.
+ * profits. Represents the Market Lab replay experience, which is live in the
+ * dashboard on real historical candles.
  */
 function HeroChartPanel() {
   return (
@@ -20,7 +21,7 @@ function HeroChartPanel() {
               Market Lab — replay drill
             </figcaption>
           </div>
-          <AvailabilityBadge status="in-development" />
+          <AvailabilityBadge status="live" />
         </div>
         <svg
           viewBox="0 0 320 160"
@@ -84,8 +85,8 @@ function HeroChartPanel() {
           />
         </svg>
         <p className="mt-3 border-t border-border pt-3 text-[11px] leading-relaxed text-muted-foreground">
-          Static design illustration. The replay engine is part of a later build phase — this panel
-          shows no market data and implies no outcome.
+          Static design illustration. Market Lab and Market Replay use real historical EUR/USD
+          candles behind the login; this panel shows no live market data and implies no outcome.
         </p>
       </div>
     </figure>

@@ -17,7 +17,7 @@ export interface ToolFeature {
   description: string;
   benefits: readonly string[];
   availability: ToolAvailability;
-  /** Who can use it today (or when it ships). */
+  /** What it takes to use it today. */
   accessRequirement: string;
   /** Where an available tool actually lives. */
   href?: string;

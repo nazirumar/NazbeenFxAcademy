@@ -10,8 +10,9 @@ export const metadata = { title: "Learning Paths — Nazbeen Academy" };
 
 /**
  * Learning paths from the database: ordered, real courses. Progress is
- * computed from the student's own enrollments; planned courses inside a path
- * are shown honestly as "in development" (and are not clickable).
+ * computed from the student's own enrollments; unpublished courses inside a
+ * path are labelled honestly ("in review" or "not published") and are not
+ * clickable.
  */
 export default async function LearningPathsPage() {
   const user = await requireAuthenticatedUser("/dashboard/learning-paths");
@@ -25,7 +26,7 @@ export default async function LearningPathsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Learning Paths"
-        description="Committed curricula in planned order. Path progress counts your enrolled courses; unpublished courses are shown as in development."
+        description="Committed curricula in planned order. Path progress counts your enrolled courses; unpublished courses are labelled with their real state."
         crumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Learning Paths" }]}
       />
 
@@ -70,12 +71,12 @@ export default async function LearningPathsPage() {
                             className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 outline-none hover:border-primary/50 focus-visible:border-primary"
                           >
                             <PathEntryTitle title={entry.course.title} description={entry.course.shortDescription} />
-                            <PathEntryState enrollment={enrollment?.status ?? null} published={published} />
+                            <PathEntryState enrollment={enrollment?.status ?? null} status={entry.course.status} />
                           </Link>
                         ) : (
                           <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 opacity-70">
                             <PathEntryTitle title={entry.course.title} description={entry.course.shortDescription} />
-                            <PathEntryState enrollment={null} published={published} />
+                            <PathEntryState enrollment={null} status={entry.course.status} />
                           </div>
                         )}
                       </li>
@@ -102,14 +103,18 @@ function PathEntryTitle({ title, description }: { title: string; description: st
 
 function PathEntryState({
   enrollment,
-  published,
+  status,
 }: {
   enrollment: "ACTIVE" | "PAUSED" | "COMPLETED" | "CANCELLED" | null;
-  published: boolean;
+  status: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
 }) {
   return (
     <span className="flex shrink-0 items-center gap-1.5">
-      {published ? null : <Badge variant="secondary" className="text-[10px]">in development</Badge>}
+      {status === "PUBLISHED" ? null : (
+        <Badge variant="secondary" className="text-[10px]">
+          {status === "IN_REVIEW" ? "in review" : "not published"}
+        </Badge>
+      )}
       {enrollment === "COMPLETED" ? (
         <CircleCheck className="size-4 text-success" aria-hidden="true" />
       ) : enrollment ? (

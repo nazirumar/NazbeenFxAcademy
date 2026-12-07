@@ -49,7 +49,7 @@ export default async function SessionResourcesPage({ params }: { params: Promise
       <MaterialManager sessionId={id} canUploadFiles={resourceStorageConfigured()} recording={session.recording} />
 
       <section aria-label="Discussion" className="rounded-xl border border-border bg-surface p-4">
-        <h3 className="mb-2 text-sm font-semibold">Community discussion (Phase 10 integration)</h3>
+        <h3 className="mb-2 text-sm font-semibold">Community discussion</h3>
         <DiscussionCreator sessionId={id} spaces={spaces} linkedThreadId={session.communityThreadId} />
       </section>
     </div>

@@ -6,11 +6,11 @@ import { requireAuthenticatedUser } from "@/lib/authorization";
 const topics = [
   {
     title: "Getting started",
-    body: "Create a free account, confirm your email (banner in the dashboard lets you resend the link), set a learning goal, and review the planned curriculum. Course enrollment opens when the course engine ships.",
+    body: "Create a free account, confirm your email (the dashboard banner lets you resend the link), set a learning goal, then enroll in a published course from the academy catalog. Course lessons, quizzes and progress tracking are live.",
   },
   {
     title: "Is anything paid right now?",
-    body: "No. Paid tiers open together with the subscription system. There is no way to pay — and nothing to pay for — in this phase.",
+    body: "Your account is free and always will be. Pro is a paid monthly plan (billed in NGN through Paystack) that unlocks the full curriculum, journal analytics and AI tools; the current price is shown on the pricing page and confirmed by Paystack before any charge. Checkout closes honestly whenever Paystack is not configured on a deployment.",
   },
   {
     title: "Where does dashboard data come from?",
@@ -63,7 +63,7 @@ export default async function HelpPage() {
               >
                 pricing page
               </Link>{" "}
-              explains what each plan will include.
+              shows the current plan prices and what each plan includes.
             </p>
           </CardContent>
         </Card>

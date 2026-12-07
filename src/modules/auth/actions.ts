@@ -28,6 +28,7 @@ import {
   verifyEmailTokenSchema,
 } from "@/modules/auth/schemas";
 import { clientKey, safeCallbackUrl, zodFieldErrors } from "@/modules/auth/helpers";
+import { getSettingValue } from "@/modules/admin/platform";
 import type { FormState } from "@/types/actions";
 
 const log = logger.child("auth");
@@ -45,6 +46,16 @@ export async function registerAction(
     return {
       status: "error",
       message: `Too many attempts. Please try again in ${limit.retryAfterSeconds} seconds.`,
+    };
+  }
+
+  // Operator switch (Admin → Settings → Registration open). Fail open only when
+  // the lookup itself fails so a database hiccup cannot silently close sign-ups.
+  const registrationOpen = await getSettingValue("platform.registration_open").catch(() => "true");
+  if (registrationOpen === "false") {
+    return {
+      status: "error",
+      message: "New registrations are currently closed. Existing accounts can still sign in.",
     };
   }
 
@@ -73,8 +84,8 @@ export async function registerAction(
     const existing = await db.user.findUnique({ where: { email }, select: { id: true } });
     if (!existing) {
       const passwordHash = await hashPasswordSafe(password);
-  { const { recordSecurityEvent } = await import("@/modules/admin/observability");
-    await recordSecurityEvent({ kind: "PASSWORD_RESET_COMPLETED", severity: "INFO", userEmail: parsed.data.email, subject: parsed.data.email.slice(0, 64) }); }
+      const defaultTimezone =
+        (await getSettingValue("platform.default_timezone").catch(() => null)) ?? "UTC";
       const user = await db.user.create({
         data: {
           email,
@@ -82,10 +93,12 @@ export async function registerAction(
           passwordHash,
           role: "STUDENT",
           status: "ACTIVE",
-          profile: { create: { displayName: name, timezone: "UTC" } },
+          profile: { create: { displayName: name, timezone: defaultTimezone } },
         },
         select: { id: true },
       });
+      { const { recordSecurityEvent } = await import("@/modules/admin/observability");
+        await recordSecurityEvent({ kind: "USER_REGISTERED", severity: "INFO", userId: user.id, userEmail: parsed.data.email, subject: parsed.data.email.slice(0, 64) }); }
 
       // Single-use, hashed verification token (24 h).
       const { token, tokenHash } = generateToken();

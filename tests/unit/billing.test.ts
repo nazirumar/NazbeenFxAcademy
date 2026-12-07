@@ -164,10 +164,11 @@ describe("entitlement engine", () => {
     // Implemented in Phase 07 (journal analytics) and Phase 08 (AI journal).
     expect(ENTITLEMENT_CATALOG.JOURNAL_ANALYTICS.implemented).toBe(true);
     expect(ENTITLEMENT_CATALOG.AI_TUTOR_ACCESS.implemented).toBe(true);
-    // Still future features — must stay honestly unimplemented.
-    expect(ENTITLEMENT_CATALOG.MARKET_LAB_ACCESS.implemented).toBe(false);
-    expect(ENTITLEMENT_CATALOG.MARKET_REPLAY_ACCESS.implemented).toBe(false);
-    expect(ENTITLEMENT_CATALOG.STRATEGY_LAB_ACCESS.implemented).toBe(false);
+    // Shipped on real historical candles / real strategy records — no longer
+    // "future" features, so entitlements may be granted for them.
+    expect(ENTITLEMENT_CATALOG.MARKET_LAB_ACCESS.implemented).toBe(true);
+    expect(ENTITLEMENT_CATALOG.MARKET_REPLAY_ACCESS.implemented).toBe(true);
+    expect(ENTITLEMENT_CATALOG.STRATEGY_LAB_ACCESS.implemented).toBe(true);
   });
 });
 

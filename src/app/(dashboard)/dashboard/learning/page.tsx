@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Flame, GraduationCap, Route, Sparkles, Target, Zap } from "lucide-react";
+import { Flame, GraduationCap, Route, Sparkles, Target, Zap, Award } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -86,7 +86,7 @@ export default async function LearningHubPage() {
         )}
       </section>
 
-      <section aria-label="Roadmaps and goals" className="grid gap-3 sm:grid-cols-2">
+      <section aria-label="Roadmaps, goals and skills" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Card>
           <CardContent className="p-4">
             <Route className="size-4 text-primary" aria-hidden />
@@ -105,6 +105,18 @@ export default async function LearningHubPage() {
               {analytics.goals.active > 0 ? `${analytics.goals.active} active goal(s), ${analytics.goals.completed} completed.` : "Set a study goal to build consistency."}
             </p>
             <Button asChild size="sm" variant="outline" className="mt-2"><Link href="/dashboard/learning/goals">Manage goals</Link></Button>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <Award className="size-4 text-primary" aria-hidden />
+            <p className="mt-2 font-semibold">Skills</p>
+            <p className="text-sm text-muted-foreground">
+              {analytics.skills.length > 0
+                ? `${analytics.skills.reduce((sum, bucket) => sum + bucket.demonstrated, 0)} demonstrated across ${analytics.skills.length} categories — based on recorded evidence.`
+                : "Your skill map appears here once related lessons and quizzes are recorded."}
+            </p>
+            <Button asChild size="sm" variant="outline" className="mt-2"><Link href="/dashboard/learning/skills">Open skill map</Link></Button>
           </CardContent>
         </Card>
       </section>

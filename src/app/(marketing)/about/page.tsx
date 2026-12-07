@@ -157,17 +157,18 @@ export default function AboutPage() {
       </section>
 
       <section className="pt-12">
-        <h2 className="text-lg font-semibold tracking-tight text-foreground">Our future vision</h2>
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">Where the platform is today</h2>
         <div className="mt-5 space-y-3 text-sm leading-relaxed text-muted-foreground">
           <p>
-            The platform foundation is live: accounts, the student dashboard shell, the admin area
-            and now the full public site. The course engine, market replay, simulator, journal
-            analytics and AI review are being built phase by phase — and every page on this site
-            only claims features that actually exist.
+            The core learning loop is live: accounts and sessions, the student dashboard and admin
+            area, database-backed courses and lessons, Market Lab and Market Replay on real
+            historical candles, the trading journal with analytics, the AI tutor and moderated
+            community spaces. Live sessions, certificates and mentorship run on the same records.
           </p>
           <p>
-            Community and mentorship arrive after the core learning loop. When they ship, they will
-            be moderated and focused on process review — not on sharing signals.
+            What remains is depth, not scaffolding: more published curricula, more live sessions and
+            more mentorship capacity. We add those openly instead of announcing them in advance —
+            every page states only what is available today.
           </p>
         </div>
         <div className="mt-6 flex flex-wrap gap-3">

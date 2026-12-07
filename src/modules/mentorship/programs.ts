@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { createNotification } from "@/lib/notifications";
 import { hasPermission } from "@/modules/auth/roles";
+import { getSettingValue } from "@/modules/admin/platform";
 import { slugify } from "@/lib/slug";
 import { logger } from "@/lib/logger";
 import type { SessionUser } from "@/types/auth";
@@ -74,6 +75,8 @@ export async function createProgram(actor: SessionUser, input: ProgramInput): Pr
   let slug = input.slug ? slugify(input.slug) : slugify(input.title);
   const clash = await db.mentorshipProgram.findUnique({ where: { slug }, select: { id: true } });
   if (clash) slug = `${slug}-${Date.now().toString(36)}`;
+  const defaultCurrency =
+    (await getSettingValue("platform.default_currency").catch(() => null)) ?? "USD";
   const program = await db.mentorshipProgram.create({
     data: {
       slug,
@@ -90,7 +93,7 @@ export async function createProgram(actor: SessionUser, input: ProgramInput): Pr
       eligibilityNote: input.eligibilityNote?.trim() || null,
       membershipPlanSlug: input.membershipPlanSlug?.trim() || null,
       priceReferenceMinor: input.priceReferenceMinor ?? null,
-      currency: input.currency ?? "USD",
+      currency: input.currency ?? defaultCurrency,
     },
     select: { id: true, slug: true },
   });

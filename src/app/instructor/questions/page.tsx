@@ -18,7 +18,7 @@ export default async function InstructorQuestionsPage({ searchParams }: Question
     <div className="space-y-6">
       <PageHeader
         title="Course questions"
-        description="Questions from the community spaces of your assigned courses (Phase 10 integration — no separate system)."
+        description="Questions from the community spaces of your assigned courses — one shared discussion system, not a separate queue."
         crumbs={[{ label: "Instructor", href: "/instructor" }, { label: "Questions" }]}
       />
       <nav className="flex gap-2 text-sm">
