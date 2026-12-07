@@ -18,6 +18,8 @@ export interface AnalyticsTradeRow {
   grossPnlMinor: bigint | null;
   plannedRiskMinor: bigint | null;
   realizedRiskMinor: bigint | null;
+  /** Student-entered planned risk as a percent of account balance, when recorded. */
+  plannedRiskPercent?: string | null;
   /** Decimal string (4dp); null when planned risk is unknown. */
   rMultiple: string | null;
   accountCurrency: string;
@@ -244,7 +246,7 @@ function currencyMetrics(
   };
 
   if (startingBalanceMinor !== null && startingBalanceMinor > 0n) {
-    const drawdown = computeMaxDrawdown(eligible, startingBalanceMinor, currency);
+    const drawdown = computeMaxDrawdown(eligible, startingBalanceMinor);
     result.maxDrawdownMinor = value(drawdown.drawdownMinor.toString());
     result.maxDrawdownPercent = value(drawdown.drawdownPercent);
   }
@@ -261,7 +263,6 @@ function currencyMetrics(
 export function computeMaxDrawdown(
   eligible: AnalyticsTradeRow[],
   startingBalanceMinor: bigint,
-  _currency: string,
 ): { drawdownMinor: bigint; drawdownPercent: string } {
   const ordered = [...eligible]
     .filter((row) => row.closeAt !== null)

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import {
   saveRuleAction,
 } from "@/modules/journal/actions";
 import { idleFormState } from "@/types/actions";
+import { describeRiskRule, RISK_RULE_META, type RiskRuleType } from "@/modules/journal/risk-guardrails";
 
 const selectClass =
   "h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-primary";
@@ -48,6 +49,7 @@ export function SettingsForms({
   const [accountState, accountAction, accountPending] = useActionState(saveAccountAction, idleFormState);
   const [prefsState, prefsAction, prefsPending] = useActionState(savePreferencesAction, idleFormState);
   const [ruleState, ruleAction, rulePending] = useActionState(saveRuleAction, idleFormState);
+  const [ruleType, setRuleType] = useState<RiskRuleType>("MAX_RISK_PER_TRADE");
   const [labelState, labelAction, labelPending] = useActionState(saveMistakeLabelAction, idleFormState);
 
   const timezones = [
@@ -191,7 +193,7 @@ export function SettingsForms({
         <CardContent className="p-6">
           <h2 className="text-sm font-semibold text-foreground">Personal trading rules</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Tracking preferences for your discipline reports — these are NOT broker-enforced restrictions.
+            Tracking preferences for your discipline reports and journal warnings — these are NOT broker-enforced restrictions.
           </p>
           <form action={ruleAction} className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             {ruleState.status !== "idle" ? (
@@ -199,18 +201,23 @@ export function SettingsForms({
             ) : null}
             <Field>
               <FieldLabel htmlFor="ru-type">Rule</FieldLabel>
-              <select id="ru-type" name="ruleType" className={selectClass} defaultValue="MAX_TRADES_PER_DAY">
-                <option value="MAX_RISK_PER_TRADE">Max risk per trade (%)</option>
-                <option value="MAX_TRADES_PER_DAY">Max trades per day</option>
-                <option value="MIN_RISK_REWARD">Minimum risk/reward</option>
-                <option value="DAILY_LOSS_LIMIT">Daily loss limit (account currency amount)</option>
-                <option value="PREFERRED_SESSIONS">Preferred sessions (text)</option>
-                <option value="REQUIRED_ENTRY_CONFIRMATION">Required entry confirmation (text)</option>
+              <select
+                id="ru-type"
+                name="ruleType"
+                className={selectClass}
+                value={ruleType}
+                onChange={(event) => setRuleType(event.target.value as RiskRuleType)}
+              >
+                {(Object.keys(RISK_RULE_META) as RiskRuleType[]).map((type) => (
+                  <option key={type} value={type}>{RISK_RULE_META[type].label}</option>
+                ))}
               </select>
+              <p className="mt-1 text-xs text-muted-foreground">{RISK_RULE_META[ruleType].help}</p>
             </Field>
             <Field>
               <FieldLabel htmlFor="ru-value">Value</FieldLabel>
-              <Input id="ru-value" name="value" required maxLength={200} placeholder="e.g. 3" />
+              <Input id="ru-value" name="value" required maxLength={200} placeholder={RISK_RULE_META[ruleType].placeholder} />
+              <FieldError>{ruleState.fieldErrors?.value?.[0]}</FieldError>
             </Field>
             <Button type="submit" disabled={rulePending}>{rulePending ? "Saving…" : "Save rule"}</Button>
           </form>
@@ -218,7 +225,7 @@ export function SettingsForms({
             <ul className="mt-4 space-y-2">
               {rules.map((rule) => (
                 <li key={rule.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-                  <span className="text-foreground">{rule.ruleType.replaceAll("_", " ").toLowerCase()} <span className="text-muted-foreground">· {rule.value}</span></span>
+                  <span className="text-foreground">{describeRiskRule(rule.ruleType, rule.value)}</span>
                   <button
                     type="button"
                     className="text-muted-foreground hover:text-destructive"

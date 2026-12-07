@@ -127,17 +127,50 @@ export const mistakeSchema = z.object({
   label: z.string().trim().min(2).max(60),
 });
 
-export const tradingRuleSchema = z.object({
-  ruleType: z.enum([
-    "MAX_RISK_PER_TRADE",
-    "MAX_TRADES_PER_DAY",
-    "PREFERRED_SESSIONS",
-    "REQUIRED_ENTRY_CONFIRMATION",
-    "MIN_RISK_REWARD",
-    "DAILY_LOSS_LIMIT",
-  ]),
-  value: z.string().trim().min(1).max(200),
-});
+export const tradingRuleSchema = z
+  .object({
+    ruleType: z.enum([
+      "MAX_RISK_PER_TRADE",
+      "MAX_TRADES_PER_DAY",
+      "PREFERRED_SESSIONS",
+      "REQUIRED_ENTRY_CONFIRMATION",
+      "MIN_RISK_REWARD",
+      "DAILY_LOSS_LIMIT",
+    ]),
+    value: z.string().trim().min(1).max(200),
+  })
+  .superRefine((rule, ctx) => {
+    const issue = (message: string) =>
+      ctx.addIssue({ code: "custom", path: ["value"], message });
+
+    if (rule.ruleType === "MAX_RISK_PER_TRADE" || rule.ruleType === "MIN_RISK_REWARD" || rule.ruleType === "DAILY_LOSS_LIMIT") {
+      const value = Number(rule.value);
+      if (!Number.isFinite(value) || value <= 0) {
+        issue("Enter a positive number.");
+        return;
+      }
+      if (rule.ruleType === "MAX_RISK_PER_TRADE" && value > 100) {
+        issue("Risk per trade cannot exceed 100% of the account balance.");
+      }
+      return;
+    }
+
+    if (rule.ruleType === "MAX_TRADES_PER_DAY") {
+      const value = Number(rule.value);
+      if (!Number.isInteger(value) || value <= 0) {
+        issue("Enter a whole number of trades greater than zero.");
+      }
+      return;
+    }
+
+    if (rule.ruleType === "PREFERRED_SESSIONS") {
+      const valid = new Set(["SYDNEY", "TOKYO", "LONDON", "NEW_YORK", "OVERLAP_LDNY", "OVERLAP_TKY_SYD"]);
+      const sessions = rule.value.split(",").map((session) => session.trim().toUpperCase()).filter(Boolean);
+      if (sessions.length === 0 || sessions.some((session) => !valid.has(session))) {
+        issue("Use comma-separated sessions: SYDNEY, TOKYO, LONDON, NEW_YORK or an overlap.");
+      }
+    }
+  });
 
 export const reviewSchema = z
   .object({

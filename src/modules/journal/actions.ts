@@ -162,12 +162,8 @@ async function writeTrade(userId: string, form: TradeFormInput, tradeId?: string
     }
   }
 
-  // Realized risk (mirrors the engine rule: |net| for losers, planned otherwise).
-  let realizedRiskMinor: bigint | null = null;
+  // Planned risk is stored; realized risk is derived at read time.
   const plannedRiskMinor = optionalMinor(form.plannedRisk, currency);
-  if (netPnlMinor !== null) {
-    realizedRiskMinor = netPnlMinor < 0n ? -netPnlMinor : (plannedRiskMinor ?? null);
-  }
 
   const disciplineRating = form.disciplineRating ? Number(form.disciplineRating) : null;
   if (disciplineRating !== null && (!Number.isInteger(disciplineRating) || disciplineRating < 1 || disciplineRating > 10)) {
@@ -424,17 +420,29 @@ export async function saveRuleAction(_prev: FormState, formData: FormData): Prom
   const raw = Object.fromEntries(formData.entries());
   const parsed = tradingRuleSchema.safeParse(raw);
   if (!parsed.success) {
-    return { status: "error", message: parsed.error.issues[0]?.message };
+    return {
+      status: "error",
+      message: parsed.error.issues[0]?.message ?? "Please check the rule value.",
+      fieldErrors: zodFieldErrors(parsed.error),
+    };
   }
   const result = await upsertRule(user.id, parsed.data.ruleType, parsed.data.value);
   if (!result.ok) return { status: "error", message: result.error.message };
+  revalidatePath("/dashboard/journal");
   revalidatePath("/dashboard/journal/settings");
+  revalidatePath("/dashboard/journal/trades/new");
   return { status: "success", message: "Rule saved. These are personal tracking preferences, not enforced restrictions." };
 }
 
 export async function deleteRuleAction(ruleId: string): Promise<ApiResult<{ id: string }>> {
   const user = await requireAuthenticatedUser("/dashboard/journal/settings");
-  return deleteRule(user.id, ruleId);
+  const result = await deleteRule(user.id, ruleId);
+  if (result.ok) {
+    revalidatePath("/dashboard/journal");
+    revalidatePath("/dashboard/journal/settings");
+    revalidatePath("/dashboard/journal/trades/new");
+  }
+  return result;
 }
 
 export async function saveReviewAction(_prev: FormState, formData: FormData): Promise<FormState> {

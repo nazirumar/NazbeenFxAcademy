@@ -13,9 +13,10 @@ import { canAccessAiJournal } from "@/modules/journal/access";
 import { getProviderStatus } from "@/lib/ai/provider";
 import { completeChat } from "@/lib/ai/provider";
 import { buildAnalysisMessages } from "@/modules/ai-journal/prompt";
-import { loadAnalyticsRows, loadMistakeRows, listRules, getOwnedAccount } from "@/modules/journal/data";
+import { loadAnalyticsRows, loadMistakeRows, listRules } from "@/modules/journal/data";
 import { computePerformanceMetrics } from "@/modules/journal/analytics";
 import { mistakeFrequencies, mistakesByMonth, mistakesByStrategy, disciplineTrend, ruleAdherence } from "@/modules/journal/reports";
+import { parseRiskGuardrails, toPersonalRules } from "@/modules/journal/risk-guardrails";
 import { getPreferences } from "@/modules/journal/actions";
 
 /**
@@ -40,17 +41,10 @@ export default async function AiDisciplinePage() {
   const frequencies = mistakeFrequencies(mistakes);
   const byMonth = mistakesByMonth(mistakes);
   const byStrategy = mistakesByStrategy(mistakes, new Map());
-  const trend = disciplineTrend(rows, new Map());
+  const trend = disciplineTrend(rows);
 
-  const numericRules = rules
-    .map((rule) => {
-      if (rule.ruleType === "MAX_TRADES_PER_DAY") {
-        const limit = Number(rule.value);
-        if (Number.isFinite(limit) && limit > 0) return { ruleType: "MAX_TRADES_PER_DAY" as const, limit };
-      }
-      return null;
-    })
-    .filter((rule): rule is { ruleType: "MAX_TRADES_PER_DAY"; limit: number } => rule !== null);
+  const guardrailConfig = parseRiskGuardrails(rules);
+  const numericRules = toPersonalRules(guardrailConfig, metrics.currency);
   const adherence = ruleAdherence(numericRules, rows, timezone);
 
   // Optional AI wording over the deterministic findings only.

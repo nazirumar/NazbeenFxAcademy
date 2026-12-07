@@ -173,7 +173,6 @@ export interface DisciplineTrendPoint {
 /** Discipline score trend by month: average rating + mistake density. */
 export function disciplineTrend(
   rows: AnalyticsTradeRow[],
-  mistakesByTrade: Map<string, number>,
 ): DisciplineTrendPoint[] {
   const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", year: "numeric", month: "2-digit" });
   const groups = new Map<string, { ratingSum: Decimal; ratingCount: number; trades: number }>();
@@ -256,6 +255,21 @@ export function ruleAdherence(
         label: `Daily loss limit (${rule.currency})`,
         breaches,
         detail: `${breaches} day(s) exceeded the limit`,
+      });
+    }
+    if (rule.ruleType === "MAX_RISK_PER_TRADE" && typeof rule.limitPercent === "number") {
+      const recorded = rows.filter(
+        (row) => row.plannedRiskPercent !== null && row.plannedRiskPercent !== undefined,
+      );
+      const breaches = recorded.filter((row) => Number(row.plannedRiskPercent) > rule.limitPercent).length;
+      checks.push({
+        ruleType: rule.ruleType,
+        label: `Max ${rule.limitPercent}% risk per trade`,
+        breaches,
+        detail:
+          recorded.length === 0
+            ? "No planned risk percentages recorded yet"
+            : `${breaches} of ${recorded.length} trade(s) exceeded the cap`,
       });
     }
   }

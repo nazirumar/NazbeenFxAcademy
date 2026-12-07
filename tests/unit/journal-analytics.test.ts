@@ -91,7 +91,7 @@ describe("performance metrics", () => {
       trade({ netPnlMinor: 200000n, closeAt: new Date("2026-01-04T00:00:00Z") }), // 1100k
       trade({ netPnlMinor: -300000n, closeAt: new Date("2026-01-05T00:00:00Z") }), // 800k
     ];
-    const drawdown = computeMaxDrawdown(rows, 1000000n, "USD");
+    const drawdown = computeMaxDrawdown(rows, 1000000n);
     expect(drawdown.drawdownMinor).toBe(400000n);
     expect(drawdown.drawdownPercent).toBe("33.33");
     const metrics = computePerformanceMetrics(rows, 1000000n);

@@ -2,7 +2,8 @@
 
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, RotateCcw } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, CheckCircle2, RotateCcw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -10,7 +11,8 @@ import { Input } from "@/components/ui/input";
 import { saveTradeAction } from "@/modules/journal/actions";
 import { idleFormState } from "@/types/actions";
 import { INSTRUMENT_SPECS } from "@/modules/tools/instruments";
-import { computeTradeResult, fromMinorUnits } from "@/modules/journal/trade-calculations";
+import { computeTradeResult, fromMinorUnits, toMinorUnits } from "@/modules/journal/trade-calculations";
+import { assessTradeProposal, rewardRiskFromPrices, riskPercentOfBalance, type TradeRiskContext } from "@/modules/journal/risk-guardrails";
 import { anHourAgoLocalInputValue } from "@/modules/journal/time";
 
 /**
@@ -72,15 +74,18 @@ export function TradeForm({
   mistakeLabels,
   initialValues,
   tradeId,
+  riskContext,
 }: {
-  accounts: { id: string; name: string; baseCurrency: string }[];
+  accounts: { id: string; name: string; baseCurrency: string; initialBalanceMinor: string }[];
   strategies: { id: string; name: string }[];
   setups: { id: string; name: string; strategyId: string | null }[];
   mistakeLabels: { id: string; label: string }[];
   initialValues?: Partial<TradeFormValues>;
   tradeId?: string;
+  riskContext?: TradeRiskContext;
 }) {
   const [state, action, pending] = useActionState(saveTradeAction, idleFormState);
+  const router = useRouter();
   const [values, setValues] = useState<TradeFormValues>({
     accountId: initialValues?.accountId ?? "",
     symbol: initialValues?.symbol ?? "EURUSD",
@@ -97,7 +102,7 @@ export function TradeForm({
     lotSize: initialValues?.lotSize ?? "",
     contractSize: initialValues?.contractSize ?? "",
     pipSize: initialValues?.pipSize ?? "",
-    accountCurrency: initialValues?.accountCurrency ?? accounts.find((account) => !account.baseCurrency) ? (initialValues?.accountCurrency ?? "USD") : "USD",
+    accountCurrency: initialValues?.accountCurrency ?? "USD",
     conversionRate: initialValues?.conversionRate ?? "",
     plannedRisk: initialValues?.plannedRisk ?? "",
     plannedRiskPercent: initialValues?.plannedRiskPercent ?? "",
@@ -152,6 +157,60 @@ export function TradeForm({
   const selectedAccount = accounts.find((account) => account.id === values.accountId);
   const effectiveCurrency = values.accountCurrency || selectedAccount?.baseCurrency || "USD";
   const visibleSetups = values.strategyId ? setups.filter((setup) => setup.strategyId === values.strategyId || !setup.strategyId) : setups;
+
+  // Planned risk as a percent of the account's starting balance. The explicit
+  // % field wins; otherwise it is derived from the planned amount.
+  const plannedRiskPercent = useMemo(() => {
+    if (values.plannedRiskPercent.trim() !== "") {
+      const explicit = Number(values.plannedRiskPercent);
+      return Number.isFinite(explicit) && explicit >= 0 ? explicit : null;
+    }
+    if (!selectedAccount?.initialBalanceMinor || values.plannedRisk.trim() === "") return null;
+    // Only derive a % when the risk amount and the balance share a currency.
+    if (effectiveCurrency !== selectedAccount.baseCurrency) return null;
+    try {
+      const plannedMinor = toMinorUnits(values.plannedRisk, effectiveCurrency);
+      return riskPercentOfBalance({
+        plannedRiskMinor: plannedMinor,
+        balanceMinor: BigInt(selectedAccount.initialBalanceMinor),
+      });
+    } catch {
+      return null;
+    }
+  }, [values.plannedRisk, values.plannedRiskPercent, selectedAccount, effectiveCurrency]);
+
+  const rewardRiskRatio = useMemo(
+    () =>
+      rewardRiskFromPrices({
+        entry: values.entryPrice,
+        stop: values.stopLossPrice,
+        target: values.takeProfitPrice,
+      }),
+    [values.entryPrice, values.stopLossPrice, values.takeProfitPrice],
+  );
+
+  const guardrailFlags = useMemo(
+    () =>
+      riskContext
+        ? assessTradeProposal({
+            context: riskContext,
+            proposal: {
+              isNew: !tradeId,
+              plannedRiskPercent,
+              rewardRiskRatio,
+            },
+          })
+        : [],
+    [riskContext, tradeId, plannedRiskPercent, rewardRiskRatio],
+  );
+
+  // Rules that cannot be checked yet because the form lacks the data.
+  const untestedGuardrails = riskContext
+    ? [
+        riskContext.maxRiskPerTradePercent !== null && plannedRiskPercent === null ? "max risk per trade" : null,
+        riskContext.minRiskReward !== null && rewardRiskRatio === null ? "minimum reward:risk" : null,
+      ].filter((item): item is string => item !== null)
+    : [];
 
   const selectClass =
     "h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-primary";
@@ -333,6 +392,80 @@ export function TradeForm({
             </p>
           </fieldset>
 
+          {/* Personal risk guardrails — warnings only, never a broker rule. */}
+          {riskContext ? (
+            <div
+              className={`rounded-lg border px-4 py-3 text-sm ${
+                guardrailFlags.some((flag) => flag.level === "breached")
+                  ? "border-destructive/40 bg-destructive/10"
+                  : guardrailFlags.length > 0
+                    ? "border-warning/40 bg-warning/10"
+                    : "border-border bg-muted/40"
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="flex items-center gap-2 font-medium text-foreground">
+                  <ShieldCheck className="size-4 text-primary" aria-hidden="true" /> Risk guardrails
+                </p>
+                <Link href="/dashboard/journal/settings" className="text-xs font-medium text-primary underline-offset-4 hover:underline">
+                  Edit rules
+                </Link>
+              </div>
+
+              {!riskContext.hasRules ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  No personal risk rules configured yet. Set a max risk %, a daily loss limit and a max trades per day in{" "}
+                  <Link href="/dashboard/journal/settings" className="underline underline-offset-4">journal settings</Link> to see warnings here.
+                </p>
+              ) : (
+                <>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {riskContext.tradesToday} trade(s) opened today
+                    {riskContext.maxTradesPerDay !== null ? ` of your ${riskContext.maxTradesPerDay} allowed` : ""}
+                    {plannedRiskPercent !== null
+                      ? ` · planned risk ${plannedRiskPercent.toFixed(2)}% of the account starting balance${
+                          riskContext.maxRiskPerTradePercent !== null ? ` (cap ${riskContext.maxRiskPerTradePercent}%)` : ""
+                        }`
+                      : ""}
+                    {rewardRiskRatio !== null
+                      ? ` · planned reward:risk 1:${rewardRiskRatio.toFixed(2)}${
+                          riskContext.minRiskReward !== null ? ` (minimum 1:${riskContext.minRiskReward})` : ""
+                        }`
+                      : ""}
+                    .
+                  </p>
+                  {guardrailFlags.length > 0 ? (
+                    <ul className="mt-2 space-y-1.5">
+                      {guardrailFlags.map((flag) => (
+                        <li
+                          key={flag.id}
+                          className={`flex items-start gap-2 text-xs ${
+                            flag.level === "breached" ? "text-destructive" : "text-warning"
+                          }`}
+                        >
+                          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                          {flag.message}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-2 flex items-start gap-2 text-xs">
+                      <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden="true" />
+                      <span className={untestedGuardrails.length > 0 ? "text-muted-foreground" : "text-success"}>
+                        {untestedGuardrails.length === 0
+                          ? "Within your recorded guardrails for this trade."
+                          : `No breach in the rules that could be checked. Not yet testable: ${untestedGuardrails.join(" and ")} — add the planned data to test them.`}
+                      </span>
+                    </p>
+                  )}
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    These are your own education-only rules — not broker-enforced restrictions, and they never block a save.
+                  </p>
+                </>
+              )}
+            </div>
+          ) : null}
+
           {/* Timing */}
           <fieldset className="space-y-4">
             <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Timing</legend>
@@ -450,8 +583,8 @@ export function TradeForm({
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={pending}>{pending ? "Saving…" : tradeId ? "Save changes" : "Record trade"}</Button>
             <Button type="button" variant="outline" onClick={() => {
-              if (tradeId) window.location.href = `/dashboard/journal/trades/${tradeId}`;
-              else window.location.href = "/dashboard/journal/trades";
+              if (tradeId) router.push(`/dashboard/journal/trades/${tradeId}`);
+              else router.push("/dashboard/journal/trades");
             }}>
               <RotateCcw className="size-3.5" aria-hidden="true" /> Cancel
             </Button>

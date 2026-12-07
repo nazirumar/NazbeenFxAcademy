@@ -3,8 +3,9 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { fail, ok, type ApiResult } from "@/types/api";
 import { toMinorUnits } from "@/modules/journal/trade-calculations";
-import type { JournalAccountInput, StrategyInput, TradeFormInput } from "@/modules/journal/schemas";
+import type { JournalAccountInput, StrategyInput } from "@/modules/journal/schemas";
 import type { AnalyticsTradeRow, AnalyticsFilterInfo } from "@/modules/journal/analytics";
+import type { GuardrailTradeRow } from "@/modules/journal/risk-guardrails";
 import type { MistakeRow } from "@/modules/journal/reports";
 
 /**
@@ -317,6 +318,7 @@ function toAnalyticsRow(trade: {
   netPnlMinor: bigint | null;
   grossPnlMinor: bigint | null;
   plannedRiskMinor: bigint | null;
+  plannedRiskPercent: Prisma.Decimal | null;
   rMultiple: Prisma.Decimal | null;
   accountCurrency: string;
   symbol: string;
@@ -332,6 +334,7 @@ function toAnalyticsRow(trade: {
     netPnlMinor: trade.netPnlMinor,
     grossPnlMinor: trade.grossPnlMinor,
     plannedRiskMinor: trade.plannedRiskMinor,
+    plannedRiskPercent: trade.plannedRiskPercent ? trade.plannedRiskPercent.toString() : null,
     // Engine rule mirrored here: realized risk = |net| for losses, planned otherwise.
     realizedRiskMinor:
       trade.netPnlMinor === null
@@ -362,6 +365,7 @@ export async function loadAnalyticsRows(userId: string, filters: TradeFilters): 
       netPnlMinor: true,
       grossPnlMinor: true,
       plannedRiskMinor: true,
+      plannedRiskPercent: true,
       rMultiple: true,
       accountCurrency: true,
       symbol: true,
@@ -374,6 +378,36 @@ export async function loadAnalyticsRows(userId: string, filters: TradeFilters): 
     },
   });
   return trades.map(toAnalyticsRow);
+}
+
+/**
+ * Loads only the trades needed to evaluate today's guardrails. The window
+ * covers the widest timezone offset so a local day is never truncated.
+ */
+export async function loadRiskTradeRows(userId: string, since: Date): Promise<GuardrailTradeRow[]> {
+  const trades = await db.journalTrade.findMany({
+    where: {
+      userId,
+      OR: [{ openAt: { gte: since } }, { closeAt: { gte: since } }],
+    },
+    orderBy: { openAt: "desc" },
+    select: {
+      status: true,
+      openAt: true,
+      closeAt: true,
+      netPnlMinor: true,
+      plannedRiskPercent: true,
+      accountCurrency: true,
+    },
+  });
+  return trades.map((trade) => ({
+    status: trade.status,
+    openAt: trade.openAt,
+    closeAt: trade.closeAt,
+    netPnlMinor: trade.netPnlMinor,
+    plannedRiskPercent: trade.plannedRiskPercent ? trade.plannedRiskPercent.toString() : null,
+    accountCurrency: trade.accountCurrency,
+  }));
 }
 
 export async function loadMistakeRows(userId: string, filters: TradeFilters = {}): Promise<MistakeRow[]> {

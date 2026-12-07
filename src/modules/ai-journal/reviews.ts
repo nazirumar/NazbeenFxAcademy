@@ -2,7 +2,8 @@ import "server-only";
 import { db } from "@/lib/db";
 import { loadAnalyticsRows, loadMistakeRows, listReviews, listRules, type TradeFilters } from "@/modules/journal/data";
 import { computePerformanceMetrics, breakdownBy, dailyPnlSeries, type AnalyticsTradeRow } from "@/modules/journal/analytics";
-import { mistakeFrequencies, reviewPeriodSummary, ruleAdherence, type MistakeRow } from "@/modules/journal/reports";
+import { reviewPeriodSummary, ruleAdherence, type MistakeRow } from "@/modules/journal/reports";
+import { parseRiskGuardrails, toPersonalRules } from "@/modules/journal/risk-guardrails";
 import { buildAnalysisMessages, SYSTEM_PROMPT_VERSION } from "@/modules/ai-journal/prompt";
 import { completeChat, getProviderConfig, type ChatCompletionResult, type AIProviderError } from "@/lib/ai/provider";
 import { fromMinorUnits, CURRENCY_DECIMALS } from "@/modules/journal/trade-calculations";
@@ -79,9 +80,6 @@ export async function buildReviewData(userId: string, periodType: "WEEKLY" | "MO
   const fmt = (minor: bigint | null) => (minor === null ? null : `${displayCurrency} ${fromMinorUnits(minor, displayCurrency).toFixed(decimals)}`);
 
   const summary = reviewPeriodSummary(rows, mistakes, bounds.start, bounds.end);
-  const strategyNames = new Map(
-    (await db.tradingStrategy.findMany({ where: { userId }, select: { id: true, name: true } })).map((strategy) => [strategy.id, strategy.name]),
-  );
   const setupNames = new Map(
     (await db.tradingSetup.findMany({ where: { userId }, select: { id: true, name: true } })).map((setup) => [setup.id, setup.name]),
   );
@@ -91,19 +89,8 @@ export async function buildReviewData(userId: string, periodType: "WEEKLY" | "MO
     db.journalPreferences.findUnique({ where: { userId }, select: { timezone: true } }),
   ]);
 
-  const numericRules = rules
-    .map((rule) => {
-      if (rule.ruleType === "MAX_TRADES_PER_DAY") {
-        const limit = Number(rule.value);
-        if (Number.isFinite(limit) && limit > 0) return { ruleType: rule.ruleType as "MAX_TRADES_PER_DAY", limit };
-      }
-      if (rule.ruleType === "DAILY_LOSS_LIMIT" && currency) {
-        const limit = Number(rule.value);
-        if (Number.isFinite(limit) && limit > 0) return { ruleType: rule.ruleType as "DAILY_LOSS_LIMIT", limitMinor: BigInt(Math.round(limit * 100)), currency };
-      }
-      return null;
-    })
-    .filter((rule): rule is { ruleType: "MAX_TRADES_PER_DAY"; limit: number } | { ruleType: "DAILY_LOSS_LIMIT"; limitMinor: bigint; currency: string } => rule !== null);
+  const guardrailConfig = parseRiskGuardrails(rules);
+  const numericRules = toPersonalRules(guardrailConfig, currency);
 
   const timezone = prefsRow?.timezone || "UTC";
   const daily = dailyPnlSeries(rows, timezone);

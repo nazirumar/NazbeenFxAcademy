@@ -235,7 +235,7 @@ export async function buildJournalContext(userId: string, rawFilters: JournalCon
     byStrategy: breakdownToPlain(breakdownBy(rows, (row) => (row.strategyId ? { key: row.strategyId, label: strategyNames.get(row.strategyId) ?? "Unknown" } : null))),
     bySetup: breakdownToPlain(breakdownBy(rows, (row) => (row.setupId ? { key: row.setupId, label: setupNames.get(row.setupId) ?? "Unknown" } : null))),
     mistakes: mistakeFrequencies(mistakes).slice(0, 8),
-    disciplineTrend: disciplineTrend(rows, new Map()).slice(0, 6).map((point) => ({ month: point.month, averageRating: point.averageRating, trades: point.trades })),
+    disciplineTrend: disciplineTrend(rows).slice(0, 6).map((point) => ({ month: point.month, averageRating: point.averageRating, trades: point.trades })),
     rules: rules.map((rule) => ({ ruleType: rule.ruleType, value: rule.value })),
     pastReviews: reviews.slice(0, 6).map((review) => ({
       periodType: review.periodType,

@@ -23,7 +23,6 @@ import {
 import { INSTRUMENT_SPECS, CUSTOM_SYMBOL } from "@/modules/tools/instruments";
 
 const SYMBOL_OPTIONS = [...INSTRUMENT_SPECS.map((spec) => spec.symbol), CUSTOM_SYMBOL];
-const CURRENCIES = ["USD", "NGN", "EUR", "GBP", "JPY", "CAD", "AUD", "CHF", "ZAR", "KES", "GHS"] as const;
 
 interface FormState {
   symbol: string;
@@ -35,6 +34,7 @@ interface FormState {
   takeProfitPrice: string;
   lots: string;
   riskAmount: string;
+  riskCapPercent: string;
   pipValueOverride: string;
   rate: string;
 }
@@ -49,6 +49,7 @@ const EMPTY: FormState = {
   takeProfitPrice: "",
   lots: "",
   riskAmount: "",
+  riskCapPercent: "",
   pipValueOverride: "",
   rate: "",
 };
@@ -102,6 +103,13 @@ export function RiskRewardCalculator({ authenticated }: { authenticated: boolean
   const hasRequiredInputs =
     form.accountBalance !== "" && form.entryPrice !== "" && form.stopLossPrice !== "" && form.takeProfitPrice !== "";
 
+  const riskCap = Number(form.riskCapPercent);
+  const capIsSet = form.riskCapPercent.trim() !== "" && Number.isFinite(riskCap) && riskCap > 0;
+  const capExceeded =
+    capIsSet &&
+    outcome?.ok === true &&
+    Number(outcome.result.riskPercentOfBalance) > riskCap;
+
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <Card>
@@ -154,11 +162,18 @@ export function RiskRewardCalculator({ authenticated }: { authenticated: boolean
             </div>
             <ValidationError message={clientIssues && hasRequiredInputs ? clientIssues : null} />
 
-            <Field>
-              <FieldLabel htmlFor="rr-balance">Account balance ({form.accountCurrency})</FieldLabel>
-              <Input id="rr-balance" inputMode="decimal" value={form.accountBalance} onChange={(event) => set("accountBalance")(event.target.value)} placeholder="10000" />
-              <FieldError />
-            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field>
+                <FieldLabel htmlFor="rr-balance">Account balance ({form.accountCurrency})</FieldLabel>
+                <Input id="rr-balance" inputMode="decimal" value={form.accountBalance} onChange={(event) => set("accountBalance")(event.target.value)} placeholder="10000" />
+                <FieldError />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="rr-cap">Risk cap (% of balance, optional)</FieldLabel>
+                <Input id="rr-cap" inputMode="decimal" value={form.riskCapPercent} onChange={(event) => set("riskCapPercent")(event.target.value)} placeholder="1" />
+                <p className="mt-1 text-xs text-muted-foreground">Your own educational cap — not a broker restriction.</p>
+              </Field>
+            </div>
 
             <fieldset className="space-y-3">
               <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -247,6 +262,17 @@ export function RiskRewardCalculator({ authenticated }: { authenticated: boolean
                 <ResultRow label="Risk of balance" value={`${outcome.result.riskPercentOfBalance}%`} />
                 <ResultRow label="Reward of balance" value={`${outcome.result.rewardPercentOfBalance}%`} />
               </dl>
+              {capExceeded ? (
+                <p className="mt-3 flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                  This position risks {outcome.result.riskPercentOfBalance}% of the balance — above the {riskCap}% cap
+                  you entered. The cap is your own input, not a broker restriction.
+                </p>
+              ) : capIsSet && outcome.ok ? (
+                <p className="mt-3 text-xs text-success">
+                  Within the {riskCap}% cap you entered ({outcome.result.riskPercentOfBalance}% of balance).
+                </p>
+              ) : null}
               <ul className="mt-4 space-y-2">
                 {outcome.result.assumptions.map((assumption) => (
                   <li key={assumption} className="flex items-start gap-2 text-xs text-muted-foreground">

@@ -6,22 +6,33 @@ import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { JournalNav } from "@/components/journal/journal-nav";
+import { RiskGuardrailsSummary } from "@/components/journal/risk-guardrails-summary";
 import { PnlText } from "@/components/journal/pnl";
 import { requireAuthenticatedUser } from "@/lib/authorization";
-import { ensureJournalStarters, listAccounts, listTrades } from "@/modules/journal/data";
+import { ensureJournalStarters, listAccounts, listRules, listTrades, loadRiskTradeRows } from "@/modules/journal/data";
 import { getPreferences } from "@/modules/journal/actions";
+import { assessDailyRisk, parseRiskGuardrails } from "@/modules/journal/risk-guardrails";
 
 /** Journal overview — counts from the user's own records, honest empty state. */
 export default async function JournalOverviewPage() {
   const user = await requireAuthenticatedUser("/dashboard/journal");
   await ensureJournalStarters(user.id);
-  const [tradesPage, accounts, preferences] = await Promise.all([
+  const now = new Date();
+  const [tradesPage, accounts, preferences, rules, riskRows] = await Promise.all([
     listTrades(user.id, { pageSize: 5 }),
     listAccounts(user.id),
     getPreferences(user.id),
+    listRules(user.id),
+    loadRiskTradeRows(user.id, new Date(now.getTime() - 48 * 60 * 60 * 1000)),
   ]);
   const { trades, total } = tradesPage;
   const openCount = trades.filter((trade) => trade.status === "OPEN").length;
+  const guardrails = assessDailyRisk({
+    config: parseRiskGuardrails(rules),
+    rows: riskRows,
+    timezone: preferences.timezone || "UTC",
+    now,
+  });
 
   return (
     <div className="space-y-6">
@@ -31,6 +42,7 @@ export default async function JournalOverviewPage() {
         crumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Trading Journal" }]}
       />
       <JournalNav />
+      <RiskGuardrailsSummary snapshot={guardrails} />
 
       {total === 0 ? (
         <EmptyState

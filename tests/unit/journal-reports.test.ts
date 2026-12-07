@@ -104,7 +104,7 @@ describe("mistake reports", () => {
       closedTrade({ disciplineRating: 6, closeAt: new Date("2026-03-20T00:00:00Z") }),
       closedTrade({ disciplineRating: null, closeAt: new Date("2026-03-21T00:00:00Z") }),
     ];
-    const trend = disciplineTrend(rows, new Map());
+    const trend = disciplineTrend(rows);
     expect(trend.find((point) => point.month === "2026-03")?.averageRating).toBe("7.0");
     expect(trend.find((point) => point.month === "2026-03")?.trades).toBe(3);
   });
@@ -136,6 +136,17 @@ describe("rule adherence", () => {
   it("never breaches without data", () => {
     const checks = ruleAdherence([{ ruleType: "MAX_TRADES_PER_DAY", limit: 2 }], [], "UTC");
     expect(checks[0]!.breaches).toBe(0);
+  });
+
+  it("counts trades above the planned risk cap and ignores unrecorded risk", () => {
+    const rows = [
+      closedTrade({ plannedRiskPercent: "0.5" }),
+      closedTrade({ plannedRiskPercent: "2.5" }),
+      closedTrade({ plannedRiskPercent: null }),
+    ];
+    const checks = ruleAdherence([{ ruleType: "MAX_RISK_PER_TRADE", limitPercent: 1 }], rows, "UTC");
+    expect(checks[0]!.breaches).toBe(1);
+    expect(checks[0]!.detail).toContain("1 of 2");
   });
 });
 
