@@ -202,6 +202,23 @@ npm run cron:setup                # create/update the three jobs
 The script matches jobs by title, so re-running updates instead of duplicating. It refuses to run
 against `localhost`/private addresses because cron-job.org cannot reach them.
 
+### Deployed hosting
+
+Jobs call the public origin, so the hosting project must have the same values the setup script
+used. On Vercel: **Project → Settings → Environment Variables** (Production, then **Redeploy** —
+existing deployments keep the old environment):
+
+| Variable | Value |
+| --- | --- |
+| `CRON_SECRET` | the same secret as local `.env` |
+| `APP_URL`, `NEXT_PUBLIC_APP_URL` | the deployment origin, e.g. `https://nazbeenfxacademy.vercel.app` |
+| `RESEND_API_KEY` | Resend API key |
+| `EMAIL_FROM` | verified sender, e.g. `Nazbeen Academy <no-reply@your-domain.com>` |
+
+A wrong or missing `CRON_SECRET` there shows up as `403 FORBIDDEN` in cron-job.org's history.
+`onboarding@resend.dev` only delivers to the Resend account owner, so member email needs a
+verified domain; Admin → System → Health reports the sandbox sender as `DEGRADED`.
+
 ### Manual setup
 
 Create three jobs at <https://console.cron-job.org/jobs> with request method `GET`, the URLs
