@@ -47,6 +47,12 @@ function noticesFor(searchParams: Record<string, string | string[] | undefined>)
       text: "All sessions were signed out as requested. Sign in to start a new session.",
     });
   }
+  if (searchParams.reason === "session") {
+    notices.push({
+      tone: "info",
+      text: "Your session ended before that page loaded — it may have expired, the password may have changed, or the account was signed out elsewhere. Sign in again to carry on.",
+    });
+  }
   if (searchParams.error === "AccessDenied") {
     notices.push({
       tone: "error",
@@ -107,7 +113,10 @@ export default async function LoginPage(props: PageProps<"/login">) {
         ))}
 
         {isDev && devVerify ? (
-          <p role="status" className="rounded-lg border border-dashed border-warning/50 bg-warning/10 px-3 py-2 text-xs text-foreground">
+          <p
+            role="status"
+            className="rounded-lg border border-dashed border-warning/50 bg-warning/10 px-3 py-2 text-xs text-foreground"
+          >
             Development fallback (email delivery not configured):{" "}
             <Link
               href={`/verify-email?token=${encodeURIComponent(devVerify)}`}

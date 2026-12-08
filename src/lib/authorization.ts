@@ -1,8 +1,10 @@
 import "server-only";
 import { cache } from "react";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { hasSessionCookie } from "@/lib/session-cookie";
 import {
   canManageTarget,
   hasMinimumRole,
@@ -55,12 +57,41 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   return user;
 });
 
-export async function requireAuthenticatedUser(
-  callbackUrl: string = "/dashboard",
-): Promise<SessionUser> {
+/**
+ * Destination to return to after signing in. Prefers the path the proxy
+ * recorded for this request (`x-nazbeen-pathname`) so a user who deep-links
+ * into a protected page lands back there instead of on the dashboard. Only
+ * same-origin relative paths are accepted — never a protocol-relative URL.
+ */
+async function resolveCallbackUrl(fallback: string | undefined): Promise<string> {
+  try {
+    const requestHeaders = await headers();
+    const pathname = requestHeaders.get("x-nazbeen-pathname");
+    if (pathname && pathname.startsWith("/") && !pathname.startsWith("//")) {
+      return pathname;
+    }
+  } catch {
+    // No request scope (static rendering): use the caller's fallback.
+  }
+  return fallback ?? "/dashboard";
+}
+
+export async function requireAuthenticatedUser(callbackUrl?: string): Promise<SessionUser> {
+  // Read this BEFORE `getCurrentUser()`: Auth.js clears the session cookies
+  // when it rejects a token, and we still want to know that the browser
+  // arrived here signed-in (so /login can explain the sign-out).
+  let arrivedWithSessionCookie = false;
+  try {
+    arrivedWithSessionCookie = hasSessionCookie(await cookies());
+  } catch {
+    // Cookie store unavailable: treat as a plain signed-out visit.
+  }
+
   const user = await getCurrentUser();
   if (!user) {
-    redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+    const params = new URLSearchParams({ callbackUrl: await resolveCallbackUrl(callbackUrl) });
+    if (arrivedWithSessionCookie) params.set("reason", "session");
+    redirect(`/login?${params.toString()}`);
   }
   return user;
 }
@@ -68,7 +99,7 @@ export async function requireAuthenticatedUser(
 /** Requires the subject's role to be at or above `minimumRole` in the hierarchy. */
 export async function requireMinimumRole(
   minimumRole: Role,
-  callbackUrl: string = "/dashboard",
+  callbackUrl?: string,
 ): Promise<SessionUser> {
   const user = await requireAuthenticatedUser(callbackUrl);
   if (!hasMinimumRole(user, minimumRole)) {
@@ -78,10 +109,7 @@ export async function requireMinimumRole(
 }
 
 /** Exact role match (rarely needed; prefer requireMinimumRole/requirePermission). */
-export async function requireRole(
-  role: Role,
-  callbackUrl: string = "/dashboard",
-): Promise<SessionUser> {
+export async function requireRole(role: Role, callbackUrl?: string): Promise<SessionUser> {
   const user = await requireAuthenticatedUser(callbackUrl);
   if (user.role !== role) {
     redirect("/access-denied");
@@ -91,7 +119,7 @@ export async function requireRole(
 
 export async function requirePermission(
   permission: Permission,
-  callbackUrl: string = "/dashboard",
+  callbackUrl?: string,
 ): Promise<SessionUser> {
   const user = await requireAuthenticatedUser(callbackUrl);
   if (!hasPermission(user, permission)) {

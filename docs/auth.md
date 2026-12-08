@@ -107,9 +107,23 @@ survives).
 ## Session invalidation model
 
 `User.sessionVersion` (int, default 0) is stamped into the JWT at sign-in (`sv` claim). The
-`jwt` callback re-checks it against the database on every request — a mismatch (or a deleted
+`jwt` callback re-checks it against the database on every request - a mismatch (or a deleted
 account) yields an empty token, i.e. no session. Bumped by: password change, password reset,
 email change, "sign out everywhere" (`POST /api/me/sessions`).
+
+Auth.js treats **any error thrown by the `jwt` callback** as an invalid token and deletes the
+session cookies, so that callback only rejects a session when the database *answers*. A
+transient database failure is logged (`app:auth`, "session revalidation skipped") and the
+already-signed token is kept; the failure surfaces as an honest server error on that request
+instead of a silent sign-out. When a session really has ended, the guard redirects to
+`/login?callbackUrl=…&reason=session` (the page the user asked for, kept by the edge guard) and
+the login page explains why they are being asked to sign in again.
+
+Cookie naming follows the real origin: `__Secure-authjs.session-token` (Secure) only when
+`AUTH_URL` is https (or `AUTH_URL` is unset and the build is production); a plain-HTTP origin
+gets `authjs.session-token`, because browsers silently drop Secure cookies on http and the user
+would be signed out on every page. Both names, and Auth.js's chunked `…session-token.0/1` parts,
+count as a session cookie in the edge guard.
 
 ## What is intentionally NOT here
 

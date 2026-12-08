@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { hasSessionCookie } from "@/lib/session-cookie";
 
 /**
  * Edge route guard (Next.js 16 `proxy` convention, formerly `middleware`).
@@ -9,26 +10,32 @@ import type { NextRequest } from "next/server";
  * authorization (role/status checks) always happens server-side in layouts,
  * pages and server actions via src/lib/authorization.ts. A forged cookie gets
  * past the proxy but is rejected by `auth()` and `getCurrentUser()`.
+ *
+ * Every session-cookie variant counts (http/https and Auth.js's chunked
+ * `.0/.1/…` names), otherwise a signed-in user with a large token would be
+ * redirected to /login by the guard even though the session is valid.
  */
 
-const SESSION_COOKIE_NAMES = [
-  "authjs.session-token", // http (development)
-  "__Secure-authjs.session-token", // https (production)
+const PROTECTED_PREFIXES = [
+  "/dashboard",
+  "/admin",
+  "/community",
+  "/settings",
+  "/learn",
+  "/instructor",
 ];
-
-const PROTECTED_PREFIXES = ["/dashboard", "/admin", "/settings", "/learn", "/instructor"];
-
-function hasSessionCookie(request: NextRequest): boolean {
-  return SESSION_COOKIE_NAMES.some((name) => request.cookies.has(name));
-}
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const authenticated = hasSessionCookie(request);
+  const authenticated = hasSessionCookie(request.cookies);
 
   // Never cache auth-dependent responses.
   const headers = new Headers(request.headers);
   headers.set("x-nazbeen-auth-checked", "1");
+  // The server guards read this to send a signed-out user back to the page
+  // they actually asked for (not the dashboard), so a redirect to /login no
+  // longer loses their destination.
+  headers.set("x-nazbeen-pathname", `${pathname}${request.nextUrl.search}`);
   // Phase 15 — request correlation: stable id for log/audit joining. Privileged
   // actions store it on their audit entries; the response echoes it back.
   const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
@@ -60,6 +67,7 @@ export const config = {
   matcher: [
     "/dashboard/:path*",
     "/admin/:path*",
+    "/community/:path*",
     "/settings/:path*",
     "/learn/:path*",
     "/instructor/:path*",

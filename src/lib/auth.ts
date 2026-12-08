@@ -5,7 +5,9 @@ import Google from "next-auth/providers/google";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
+import { logger } from "@/lib/logger";
 import { verifyPassword } from "@/lib/security/password";
+import { shouldUseSecureCookies } from "@/lib/session-cookie";
 import { loginSchema } from "@/modules/auth/schemas";
 import { isSuperuserEmail } from "@/modules/auth/superuser";
 import type { Role } from "@/modules/auth/roles";
@@ -31,8 +33,18 @@ import type { JWT } from "next-auth/jwt";
 // Precomputed bcrypt hash of random junk — never matches a real password.
 const DUMMY_HASH = "$2b$12$h5EkYbNhfYnqhO140UA2qu7VZIa1G9TafcuPwl4LU0lmj2oXZiyfy";
 
+const log = logger.child("auth");
+
+/** Keeps a transient-failure log line readable (Prisma errors are multi-line). */
+function describeError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.length > 200 ? `${message.slice(0, 197)}...` : message;
+}
+
 const REMEMBERED_SESSION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days (cookie maxAge)
 const SHORT_SESSION_MS = 12 * 60 * 60 * 1000; // 12 hours
+
+const USE_SECURE_COOKIES = shouldUseSecureCookies(env.AUTH_URL, env.NODE_ENV);
 
 // Google is enabled only when both credentials are present; without them the
 // app keeps working with credentials alone (no broken button, no startup error).
@@ -45,18 +57,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   secret: env.AUTH_SECRET,
   trustHost: env.AUTH_TRUST_HOST ?? env.NODE_ENV !== "production",
   session: { strategy: "jwt" },
-  // Phase 15 — explicit cookie hardening: HTTP-only, SameSite Lax, Secure in
-  // production (localhost development intentionally allows plain HTTP).
+  // Phase 15 — explicit cookie hardening: HTTP-only, SameSite Lax, Secure over
+  // HTTPS only (see USE_SECURE_COOKIES: localhost development and plain-HTTP
+  // deployments intentionally keep working).
   cookies: {
     sessionToken: {
-      name: process.env.NODE_ENV === "production"
-        ? "__Secure-authjs.session-token"
-        : "authjs.session-token",
+      name: USE_SECURE_COOKIES ? "__Secure-authjs.session-token" : "authjs.session-token",
       options: {
         httpOnly: true,
         sameSite: "lax",
         path: "/",
-        secure: process.env.NODE_ENV === "production",
+        secure: USE_SECURE_COOKIES,
       },
     },
   },
@@ -77,7 +88,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const { email, password } = parsed.data;
         const user = await db.user.findUnique({
           where: { email },
-          select: { id: true, email: true, name: true, image: true, passwordHash: true, role: true, status: true, sessionVersion: true },
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            image: true,
+            passwordHash: true,
+            role: true,
+            status: true,
+            sessionVersion: true,
+          },
         });
 
         const passwordHash = user?.passwordHash ?? DUMMY_HASH;
@@ -88,12 +108,25 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!user || !user.passwordHash || !passwordValid) {
           // Phase 14 — security monitoring: failures recorded without raw secrets.
           const { recordSecurityEvent } = await import("@/modules/admin/observability");
-          await recordSecurityEvent({ kind: "LOGIN_FAILURE", severity: "INFO", userEmail: email, subject: email.slice(0, 64), detail: "Failed credentials sign-in (reason withheld)" });
+          await recordSecurityEvent({
+            kind: "LOGIN_FAILURE",
+            severity: "INFO",
+            userEmail: email,
+            subject: email.slice(0, 64),
+            detail: "Failed credentials sign-in (reason withheld)",
+          });
           return null;
         }
         if (user.status !== "ACTIVE") {
           const { recordSecurityEvent } = await import("@/modules/admin/observability");
-          await recordSecurityEvent({ kind: "LOGIN_FAILURE", severity: "WARNING", userId: user.id, userEmail: user.email, subject: user.email.slice(0, 64), detail: "Sign-in attempt on a non-active account" });
+          await recordSecurityEvent({
+            kind: "LOGIN_FAILURE",
+            severity: "WARNING",
+            userId: user.id,
+            userEmail: user.email,
+            subject: user.email.slice(0, 64),
+            detail: "Sign-in attempt on a non-active account",
+          });
           return null;
         }
 
@@ -172,16 +205,25 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.sv = snapshot.sessionVersion;
         // Owner accounts are always SUPER_ADMIN (verified email required).
         if (isSuperuserEmail(user.email)) {
-          const owner = await db.user.findUnique({
-            where: { id: user.id },
-            select: { emailVerified: true },
-          });
-          if (owner?.emailVerified) token.role = "SUPER_ADMIN";
+          try {
+            const owner = await db.user.findUnique({
+              where: { id: user.id },
+              select: { emailVerified: true },
+            });
+            if (owner?.emailVerified) token.role = "SUPER_ADMIN";
+          } catch (error) {
+            // The snapshot above came from the same database; a blip here must
+            // not fail an otherwise valid sign-in.
+            log.warn("sign-in: owner verification lookup failed", {
+              reason: describeError(error),
+            });
+          }
         }
         // OAuth has no "remember me" checkbox; a Google-verified sign-in is
         // treated as remembered so the user is not signed out every 12 hours.
         const remembered = user.remember === true || account?.provider === "google";
-        token.sessionExpiresAt = Date.now() + (remembered ? REMEMBERED_SESSION_MS : SHORT_SESSION_MS);
+        token.sessionExpiresAt =
+          Date.now() + (remembered ? REMEMBERED_SESSION_MS : SHORT_SESSION_MS);
         return token;
       }
 
@@ -193,15 +235,51 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
       // Session invalidation: a JWT stamped with an older sessionVersion is
       // rejected immediately (password change/reset, email change, admin
-      // force-signout). Deleted users also lose their session here.
-      if (typeof token.sv === "number" && token.id) {
-        const current = await db.user.findUnique({
-          where: { id: token.id },
-          select: { sessionVersion: true, status: true, email: true, emailVerified: true },
-        });
-        if (!current || current.sessionVersion !== token.sv || current.status !== "ACTIVE") {
+      // force-signout). Deleted and non-ACTIVE accounts lose their session
+      // here too. Tokens minted before these claims existed are backfilled
+      // from the database instead of being rejected.
+      if (token.id) {
+        let current: {
+          role: Role;
+          status: UserStatus;
+          sessionVersion: number;
+          email: string;
+          emailVerified: Date | null;
+        } | null;
+
+        try {
+          current = await db.user.findUnique({
+            where: { id: token.id },
+            select: {
+              role: true,
+              status: true,
+              sessionVersion: true,
+              email: true,
+              emailVerified: true,
+            },
+          });
+        } catch (error) {
+          // Auth.js treats ANY error thrown by this callback as an invalid
+          // token and deletes the session cookies. A transient database
+          // failure (slow or unreachable Postgres) must not sign the user out
+          // — keep the signed token and re-check on the next request.
+          log.warn("session revalidation skipped: database unavailable", {
+            reason: describeError(error),
+          });
+          return token;
+        }
+
+        if (!current || current.status !== "ACTIVE") return {} as JWT;
+        if (typeof token.sv === "number" && current.sessionVersion !== token.sv) {
           return {} as JWT;
         }
+
+        // Keep the claims in step with the database so role changes take
+        // effect immediately and the session callback always has a user id.
+        token.sv = current.sessionVersion;
+        token.role = current.role;
+        token.status = current.status;
+
         // Keep owner accounts at SUPER_ADMIN even for sessions minted before
         // the promotion (and even if the stored role was demoted).
         if (current.emailVerified && isSuperuserEmail(current.email)) {
