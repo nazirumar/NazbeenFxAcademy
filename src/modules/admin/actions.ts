@@ -73,26 +73,49 @@ import { requireAuthenticatedUser } from "@/lib/authorization";
 // --- Phase 14 — platform operations actions -------------------------------------
 
 import { fail, ok, type ApiResult } from "@/types/api";
-import { addAdminNote, decideApprovalRequest, createApprovalRequest } from "@/modules/admin/operations";
-import { reviewSecurityEvent, sendAnnouncement, estimateAudience } from "@/modules/admin/observability";
+import {
+  addAdminNote,
+  decideApprovalRequest,
+  createApprovalRequest,
+} from "@/modules/admin/operations";
+import {
+  reviewSecurityEvent,
+  sendAnnouncement,
+  estimateAudience,
+  sendTestEmail,
+} from "@/modules/admin/observability";
 import { setSetting, upsertFlag, createExportJob, type ExportKind } from "@/modules/admin/platform";
 
-function toApiResult<T>(result: { ok: true; data: T } | { ok: false; code: string; message: string }): ApiResult<T> {
+function toApiResult<T>(
+  result: { ok: true; data: T } | { ok: false; code: string; message: string },
+): ApiResult<T> {
   if (result.ok) return ok(result.data);
   return fail("VALIDATION" as never, result.message);
 }
 
-export async function addAdminNoteAction(input: { userId: string; note: string }): Promise<ApiResult<{ id: string }>> {
+export async function addAdminNoteAction(input: {
+  userId: string;
+  note: string;
+}): Promise<ApiResult<{ id: string }>> {
   const admin = await requireAuthenticatedUser("/admin/users");
   return toApiResult(await addAdminNote(admin, input));
 }
 
-export async function createApprovalRequestAction(input: { kind: "GRANT_SUPER_ADMIN" | "CRITICAL_FLAG" | "CRITICAL_SETTING"; targetId?: string; targetLabel?: string; reason: string }): Promise<ApiResult<{ id: string }>> {
+export async function createApprovalRequestAction(input: {
+  kind: "GRANT_SUPER_ADMIN" | "CRITICAL_FLAG" | "CRITICAL_SETTING";
+  targetId?: string;
+  targetLabel?: string;
+  reason: string;
+}): Promise<ApiResult<{ id: string }>> {
   const admin = await requireAuthenticatedUser("/admin/roles");
   return toApiResult(await createApprovalRequest(admin, input));
 }
 
-export async function decideApprovalAction(input: { requestId: string; approve: boolean; note?: string }): Promise<ApiResult<{ status: string }>> {
+export async function decideApprovalAction(input: {
+  requestId: string;
+  approve: boolean;
+  note?: string;
+}): Promise<ApiResult<{ status: string }>> {
   const admin = await requireAuthenticatedUser("/admin/roles");
   const result = await decideApprovalRequest(admin, input);
   if (!result.ok) return fail(result.code as "VALIDATION", result.message);
@@ -100,7 +123,11 @@ export async function decideApprovalAction(input: { requestId: string; approve: 
   return ok(result.data);
 }
 
-export async function reviewSecurityEventAction(input: { eventId: string; notes?: string; escalate?: boolean }): Promise<ApiResult<{ id: string }>> {
+export async function reviewSecurityEventAction(input: {
+  eventId: string;
+  notes?: string;
+  escalate?: boolean;
+}): Promise<ApiResult<{ id: string }>> {
   const admin = await requireAuthenticatedUser("/admin/security");
   const result = await reviewSecurityEvent(admin, input);
   if (!result.ok) return fail(result.code as "VALIDATION", result.message);
@@ -108,12 +135,19 @@ export async function reviewSecurityEventAction(input: { eventId: string; notes?
   return ok(result.data);
 }
 
-export async function estimateAudienceAction(audience: "ALL" | "STUDENTS" | "INSTRUCTORS" | "ACTIVE_SUBSCRIBERS"): Promise<ApiResult<{ count: number }>> {
+export async function estimateAudienceAction(
+  audience: "ALL" | "STUDENTS" | "INSTRUCTORS" | "ACTIVE_SUBSCRIBERS",
+): Promise<ApiResult<{ count: number }>> {
   const admin = await requireAuthenticatedUser("/admin/notifications");
   return toApiResult(await estimateAudience(admin, audience));
 }
 
-export async function sendAnnouncementAction(input: { audience: "ALL" | "STUDENTS" | "INSTRUCTORS" | "ACTIVE_SUBSCRIBERS"; title: string; message: string; confirmed: boolean }): Promise<ApiResult<{ recipients: number; emailSkipped: boolean }>> {
+export async function sendAnnouncementAction(input: {
+  audience: "ALL" | "STUDENTS" | "INSTRUCTORS" | "ACTIVE_SUBSCRIBERS";
+  title: string;
+  message: string;
+  confirmed: boolean;
+}): Promise<ApiResult<{ recipients: number; emailSkipped: boolean }>> {
   const admin = await requireAuthenticatedUser("/admin/notifications");
   const result = await sendAnnouncement(admin, input);
   if (!result.ok) return fail(result.code as "VALIDATION", result.message);
@@ -121,7 +155,21 @@ export async function sendAnnouncementAction(input: { audience: "ALL" | "STUDENT
   return ok(result.data);
 }
 
-export async function setSettingAction(input: { key: string; value: string; criticalConfirmation?: string }): Promise<ApiResult<{ key: string }>> {
+export async function sendTestEmailAction(input: {
+  to: string;
+}): Promise<ApiResult<{ delivered: boolean; provider: string; reason?: string }>> {
+  const admin = await requireAuthenticatedUser("/admin/system/health");
+  const result = await sendTestEmail(admin, input);
+  if (!result.ok) return fail(result.code as "VALIDATION", result.message);
+  revalidatePath("/admin/system/health");
+  return ok(result.data);
+}
+
+export async function setSettingAction(input: {
+  key: string;
+  value: string;
+  criticalConfirmation?: string;
+}): Promise<ApiResult<{ key: string }>> {
   const admin = await requireAuthenticatedUser("/admin/settings");
   const result = await setSetting(admin, input);
   if (!result.ok) return fail(result.code as "VALIDATION", result.message);
@@ -129,7 +177,13 @@ export async function setSettingAction(input: { key: string; value: string; crit
   return ok(result.data);
 }
 
-export async function upsertFlagAction(input: { key: string; description?: string; enabled: boolean; roles?: string[]; criticalConfirmation?: string }): Promise<ApiResult<{ key: string }>> {
+export async function upsertFlagAction(input: {
+  key: string;
+  description?: string;
+  enabled: boolean;
+  roles?: string[];
+  criticalConfirmation?: string;
+}): Promise<ApiResult<{ key: string }>> {
   const admin = await requireAuthenticatedUser("/admin/feature-flags");
   const result = await upsertFlag(admin, input);
   if (!result.ok) return fail(result.code as "VALIDATION", result.message);
@@ -137,7 +191,13 @@ export async function upsertFlagAction(input: { key: string; description?: strin
   return ok(result.data);
 }
 
-export async function createExportJobAction(input: { kind: string; format: "CSV" | "JSON"; from?: string; to?: string; status?: string }): Promise<ApiResult<{ id: string }>> {
+export async function createExportJobAction(input: {
+  kind: string;
+  format: "CSV" | "JSON";
+  from?: string;
+  to?: string;
+  status?: string;
+}): Promise<ApiResult<{ id: string }>> {
   const admin = await requireAuthenticatedUser("/admin/reports");
   const result = await createExportJob(admin, { ...input, kind: input.kind as ExportKind });
   if (!result.ok) return fail(result.code as "VALIDATION", result.message);

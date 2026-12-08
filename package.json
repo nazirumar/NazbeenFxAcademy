@@ -27,6 +27,7 @@
     "admin:create": "tsx scripts/create-admin.ts",
     "user:password": "tsx scripts/set-password.ts",
     "news:scrape": "tsx scripts/scrape-economic-news.ts",
+    "cron:setup": "tsx scripts/setup-cron-jobs.ts",
     "postinstall": "prisma generate",
     "prebuild": "prisma generate"
   },

@@ -1,7 +1,10 @@
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/shared/page-header";
+import { TestEmailForm } from "@/components/admin/email-test-form";
+import { getAppBaseUrl } from "@/lib/app-url";
 import { requireMinimumRole } from "@/lib/authorization";
-import { hasPermission } from "@/modules/auth/roles";
+import { getCronStatuses } from "@/lib/cron";
+import { env } from "@/lib/env";
 import { getSystemHealth } from "@/modules/admin/observability";
 
 export const metadata = { title: "System health — Admin" };
@@ -14,32 +17,107 @@ const STATUS_VARIANT: Record<string, "default" | "destructive" | "secondary" | "
   UNKNOWN: "outline",
 };
 
+function formatRun(at: Date | null): string {
+  if (!at) return "never";
+  return new Intl.DateTimeFormat("en", { dateStyle: "short", timeStyle: "short" }).format(at);
+}
+
 export default async function AdminSystemHealthPage() {
   const admin = await requireMinimumRole("ADMIN", "/admin/system/health");
   const result = await getSystemHealth(admin);
   if (!result.ok) return <div className="p-8 text-sm text-muted-foreground">{result.message}</div>;
   const { components, version, uptimeSeconds, checkedAt } = result.data;
+  const jobs = await getCronStatuses();
+  const schedulerConfigured = Boolean(env.CRON_SECRET ?? env.LIVE_REMINDER_CRON_SECRET);
   return (
     <div className="space-y-6">
       <PageHeader
         title="Operational health"
         description={`Version ${version} · uptime ${Math.floor(uptimeSeconds / 3600)}h ${Math.floor((uptimeSeconds % 3600) / 60)}m · checked ${new Intl.DateTimeFormat("en", { dateStyle: "short", timeStyle: "medium" }).format(new Date(checkedAt))}. Every status below is actually checked — unconfigured services say so; no credentials, hostnames or raw errors are exposed.`}
-        crumbs={[{ label: "Admin", href: "/admin" }, { label: "System", href: "/admin" }, { label: "Health" }]}
+        crumbs={[
+          { label: "Admin", href: "/admin" },
+          { label: "System", href: "/admin" },
+          { label: "Health" },
+        ]}
       />
       <ul className="space-y-2">
         {components.map((component) => (
-          <li key={component.name} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface p-3 text-sm">
+          <li
+            key={component.name}
+            className="bg-surface flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3 text-sm"
+          >
             <div>
               <span className="font-medium">{component.name}</span>
-              <p className="text-xs text-muted-foreground">{component.detail}{component.latencyMs !== undefined ? ` · ${component.latencyMs}ms` : ""}</p>
+              <p className="text-xs text-muted-foreground">
+                {component.detail}
+                {component.latencyMs !== undefined ? ` · ${component.latencyMs}ms` : ""}
+              </p>
             </div>
-            <Badge variant={STATUS_VARIANT[component.status] ?? "outline"} className="font-normal">{component.status}</Badge>
+            <Badge variant={STATUS_VARIANT[component.status] ?? "outline"} className="font-normal">
+              {component.status}
+            </Badge>
           </li>
         ))}
       </ul>
+
+      <section className="bg-surface space-y-3 rounded-xl border border-border p-4">
+        <div>
+          <h2 className="text-sm font-medium">Scheduled jobs</h2>
+          <p className="text-xs text-muted-foreground">
+            An external scheduler calls the authenticated endpoints below. Last run comes from the
+            audit log — this app has no in-memory scheduler.{" "}
+            {schedulerConfigured
+              ? `Base URL: ${getAppBaseUrl()}`
+              : "Set CRON_SECRET to authorize calls, then create the jobs at cron-job.org (docs/setup.md)."}
+          </p>
+        </div>
+        <ul className="space-y-2">
+          {jobs.map((job) => (
+            <li
+              key={job.name}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm"
+            >
+              <div>
+                <span className="font-medium">{job.name}</span>
+                <p className="text-xs text-muted-foreground">
+                  {job.cadence} · <code className="font-mono">{job.path}</code>
+                  {job.lastSummary ? ` · ${job.lastSummary}` : ""}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">
+                  Last run {formatRun(job.lastRunAt)}
+                </span>
+                <Badge
+                  variant={job.lastOk === null ? "outline" : job.lastOk ? "default" : "destructive"}
+                  className="font-normal"
+                >
+                  {job.lastOk === null ? "NEVER RUN" : job.lastOk ? "OK" : "FAILED"}
+                </Badge>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="bg-surface space-y-3 rounded-xl border border-border p-4">
+        <div>
+          <h2 className="text-sm font-medium">Email delivery check</h2>
+          <p className="text-xs text-muted-foreground">
+            Sends a real message through the configured transport and shows the provider&apos;s
+            actual answer. A test to an address outside a verified Resend domain will be rejected by
+            Resend — the error is shown unchanged.
+          </p>
+        </div>
+        <TestEmailForm defaultAddress={admin.email ?? ""} enabled={Boolean(env.RESEND_API_KEY)} />
+      </section>
+
       <p className="text-xs text-muted-foreground">
-        Public liveness probe: <a href="/api/health" className="text-primary underline">/api/health</a> (status booleans only, no auth, no internals).
-        This page is the admin readiness view. {hasPermission(admin, "health:view") ? "" : ""}
+        Public liveness probe:{" "}
+        <a href="/api/health" className="text-primary underline">
+          /api/health
+        </a>{" "}
+        (status booleans only, no auth, no internals). This page is the admin readiness view.
       </p>
     </div>
   );

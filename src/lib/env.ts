@@ -46,9 +46,22 @@ const serverEnvSchema = z.object({
   // emails). The primary owner is baked into src/modules/auth/superuser.ts.
   SUPERUSER_EMAILS: z.string().optional(),
 
-  // Email (future phase)
+  // Email delivery (Resend). Without a key the transport is a no-op that
+  // logs and reports "not configured" — it never pretends to deliver.
   RESEND_API_KEY: z.string().min(1).optional(),
   EMAIL_FROM: z.string().min(3).optional(),
+
+  // Public origin. Used for links in outbound email and for the URLs an
+  // external scheduler has to reach. NEXT_PUBLIC_* is safe to expose.
+  NEXT_PUBLIC_APP_URL: z.string().url().optional(),
+  APP_URL: z.string().url().optional(),
+
+  // Scheduler. CRON_SECRET authenticates /api/cron/*; the legacy
+  // LIVE_REMINDER_CRON_SECRET is still accepted by /api/live/reminders/run.
+  // CRON_JOB_ORG_API_KEY is only read by `npm run cron:setup`.
+  CRON_SECRET: z.string().min(16).optional(),
+  LIVE_REMINDER_CRON_SECRET: z.string().min(1).optional(),
+  CRON_JOB_ORG_API_KEY: z.string().min(1).optional(),
 
   // Payments (future phase)
   PAYSTACK_SECRET_KEY: z.string().min(1).optional(),

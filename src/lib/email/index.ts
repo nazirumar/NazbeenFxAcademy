@@ -81,9 +81,10 @@ class ResendEmailProvider implements EmailProvider {
           ...(email.html ? { html: email.html } : {}),
         }),
       });
-      const payload = (await response.json().catch(() => null)) as
-        | { id?: string; message?: string }
-        | null;
+      const payload = (await response.json().catch(() => null)) as {
+        id?: string;
+        message?: string;
+      } | null;
       if (!response.ok || !payload?.id) {
         const reason = payload?.message ?? `Resend responded ${response.status}`;
         this.log.error("email delivery failed", {
@@ -161,6 +162,39 @@ export function passwordResetEmail(args: PasswordResetEmailArgs): OutgoingEmail 
     to: args.to,
     subject: "Reset your password",
     text: `${args.name ? `Hi ${args.name},\n\n` : ""}A password reset was requested for your Nazbeen Academy account.\n\n${args.resetUrl}\n\nThis link expires in ${args.expiresInMinutes} minutes and can be used once. Using it signs you out everywhere.\n\nIf you did not request a reset, your password is still valid — you can ignore this email.`,
+  };
+}
+
+export interface WeeklyDigestEmailArgs {
+  to: string;
+  name?: string | null;
+  /** One-line real summary, e.g. "3 lessons completed · 90 min studied". */
+  summary: string;
+  dashboardUrl: string;
+  preferencesUrl: string;
+}
+
+/**
+ * Weekly progress digest. Every number in `summary` comes from rows recorded
+ * in the last seven days; the template never estimates, ranks or compares
+ * members. Plain text keeps it readable in every client and avoids tracking
+ * pixels.
+ */
+export function weeklyDigestEmail(args: WeeklyDigestEmailArgs): OutgoingEmail {
+  return {
+    to: args.to,
+    subject: "Your week at Nazbeen Academy",
+    text: [
+      args.name ? `Hi ${args.name},` : "Hi,",
+      "",
+      args.summary,
+      "",
+      `Open your dashboard: ${args.dashboardUrl}`,
+      "",
+      `You receive this because email notifications are on for your account. Turn them off any time: ${args.preferencesUrl}`,
+      "",
+      "Nazbeen Academy provides education only — nothing here is financial advice and trading carries a high risk of loss.",
+    ].join("\n"),
   };
 }
 

@@ -130,28 +130,100 @@ npm run dev
 Open http://localhost:3000 — homepage, Courses, Pricing, About, register/login, and (when signed
 in) the dashboard at `/dashboard` and the admin area at `/admin`.
 
-## 7b. Email delivery (optional — reset & verification flows)
+## 7b. Email delivery (Resend)
 
-Password reset and email verification work **without** an email provider using an honest,
-dev-only fallback:
+Password reset, email verification and every outbound message go through one transport in
+`src/lib/email/index.ts`. Without configuration it is an honest no-op:
 
-- The transport is a no-op that logs "message not delivered" — it never pretends an email was
-  sent.
+- It logs "message not delivered" — it never pretends an email was sent.
 - Outside production (`NODE_ENV` ≠ `production`), the UI surfaces the one-time link as a clearly
   labelled **development fallback** so local flows (and E2E) can complete.
 - In production without configuration, responses state that delivery is not configured; links
   are never exposed in the UI or API.
 
-To send real email, configure Resend:
+To send real email, create a Resend account, verify a sending domain, and set:
 
 ```dotenv
 RESEND_API_KEY="re_..."
 EMAIL_FROM="Nazbeen Academy <no-reply@your-domain.com>"
+APP_URL="https://your-domain.com"
 ```
 
-and plug a Resend-backed `EmailProvider` into `src/lib/email/index.ts` (the interface and all
-templates — verification, reset, security alerts — are already in place). Set `AUTH_URL` to the
-public origin so links point at the right host.
+`EMAIL_FROM` must belong to a verified Resend domain. The `onboarding@resend.dev` sandbox address
+only delivers to the Resend account owner's own address, so it is useful for a first smoke test
+but not for members.
+
+Verify actual delivery from **Admin → System → Health → “Send test email”**. That action sends a
+real message and shows Resend's own answer (including "domain is not verified"). Each admin is
+rate-limited to one test per minute.
+
+The weekly progress digest and subscription notices are only emailed to members who enabled
+`notifyEmail` in their preferences. The in-app notification is always written.
+
+## 7c. Scheduled jobs (cron-job.org)
+
+The app never schedules itself. Three idempotent endpoints do the recurring work:
+
+| Endpoint | Cadence (Africa/Lagos) | What it does |
+| --- | --- | --- |
+| `GET/POST /api/cron/live-reminders` | every 10 minutes | delivers due live-session reminders (24h/1h/15m) in-app and by email |
+| `GET/POST /api/cron/subscriptions` | daily 06:00 | marks paid-through periods EXPIRED and sends renewal/expiry notices |
+| `GET/POST /api/cron/weekly-digest` | Mondays 07:00 | one digest per active member per week, from real activity rows |
+
+All three require:
+
+```
+Authorization: Bearer $CRON_SECRET
+```
+
+Set `CRON_SECRET` (at least 16 characters, e.g. `openssl rand -base64 32`) and a public
+`APP_URL`; requests are refused when either is missing. Jobs are safe to retry: reminders are
+deduped by a unique `(session, user, kind)` row, renewals by recent notifications, and digests by
+the week's existing notification.
+
+### Automatic setup
+
+1. Create an API key at <https://console.cron-job.org> → Settings.
+2. Add it and the secret to `.env`:
+
+```dotenv
+CRON_JOB_ORG_API_KEY="..."
+CRON_SECRET="..."
+APP_URL="https://your-domain.com"
+```
+
+3. Run:
+
+```bash
+npm run cron:setup -- --dry-run   # show what would change
+npm run cron:setup                # create/update the three jobs
+```
+
+The script matches jobs by title, so re-running updates instead of duplicating. It refuses to run
+against `localhost`/private addresses because cron-job.org cannot reach them.
+
+### Manual setup
+
+Create three jobs at <https://console.cron-job.org/jobs> with request method `GET`, the URLs
+`<APP_URL>/api/cron/<job>`, the schedules above, timezone `Africa/Lagos`, and an extra request
+header `Authorization: Bearer <CRON_SECRET>`.
+
+### Verifying
+
+- **Admin → System → Health → Scheduled jobs** shows each job's cadence, path and last recorded
+  run (read from the audit log), plus OK/FAILED/NEVER RUN.
+- Run one by hand (PowerShell):
+
+```powershell
+curl.exe -H "Authorization: Bearer $env:CRON_SECRET" https://your-domain.com/api/cron/subscriptions
+```
+
+- cron-job.org's own execution history shows the HTTP status. A failing job returns 500 so its
+  failure notification fires.
+
+Without a scheduler, live reminders still sweep opportunistically when members open live-learning
+pages; subscription expiry likewise runs per user on read. The weekly digest only runs when
+scheduled.
 
 ## 8. Tests
 

@@ -137,12 +137,14 @@ misbehaving later. Secrets are never exposed to the client bundle; `src/lib/env.
 | `AUTH_URL` / `AUTH_TRUST_HOST` | optional | Behind a proxy/CDN or dev tunnel |
 | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | optional | Google sign-in (button appears only when both are set) |
 | `SUPERUSER_EMAILS` | optional | Extra verified emails that are always SUPER_ADMIN (primary owner is built in) |
-| `RESEND_API_KEY`, `EMAIL_FROM` | optional | Email transport (verification/reset) |
+| `RESEND_API_KEY`, `EMAIL_FROM` | optional | Email transport (verification/reset, reminders, weekly digest) |
+| `CRON_SECRET`, `APP_URL` | optional | Bearer secret + public origin for `/api/cron/*` |
+| `CRON_JOB_ORG_API_KEY` | optional | Only read by `npm run cron:setup` |
 | `PAYSTACK_SECRET_KEY`, `APP_URL` | optional | Paystack checkout + webhook |
 | `AI_PROVIDER`, `AI_API_KEY`, … | optional | AI journal assistant + tutor |
 | `FINNHUB_API_KEY` | optional | Economic calendar |
 | `JOURNAL_UPLOAD_DIR`, `LIVE_RESOURCE_DIR` | optional | Server-side upload roots (dev default `.data/`) |
-| `LIVE_REMINDER_CRON_SECRET` | optional | Bearer for the reminder sweep endpoint |
+| `LIVE_REMINDER_CRON_SECRET` | optional | Legacy alias for the reminder sweep endpoint |
 | `STORAGE_*` | optional | Future object-storage provider |
 | `SEED_DEMO_DATA` | dev flag | Only when `true` does the seed create demo data |
 | `LOG_LEVEL` | optional | `debug \| info \| warn \| error` |

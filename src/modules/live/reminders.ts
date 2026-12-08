@@ -23,9 +23,16 @@ import { logger } from "@/lib/logger";
 const log = logger.child("live:reminders");
 
 type NotifyKind =
-  | "CONFIRMED" | "WAITLISTED" | "PROMOTED" | "CANCELLED_BY_STUDENT"
-  | "RESCHEDULED" | "POSTPONED" | "CANCELLED" | "STARTING"
-  | "REPLAY_PUBLISHED" | "RESOURCE_PUBLISHED";
+  | "CONFIRMED"
+  | "WAITLISTED"
+  | "PROMOTED"
+  | "CANCELLED_BY_STUDENT"
+  | "RESCHEDULED"
+  | "POSTPONED"
+  | "CANCELLED"
+  | "STARTING"
+  | "REPLAY_PUBLISHED"
+  | "RESOURCE_PUBLISHED";
 
 const NOTIFY_TITLES: Record<NotifyKind, string> = {
   CONFIRMED: "Live session registration confirmed",
@@ -68,7 +75,11 @@ export interface NotifyInput {
 export async function notifyRegistrationEvent(input: NotifyInput): Promise<void> {
   const actionUrl = `/dashboard/live/${input.sessionSlug}`;
   const type = NOTIFICATION_TYPES[input.kind];
-  const when = new Intl.DateTimeFormat("en", { timeZone: input.timezone, dateStyle: "medium", timeStyle: "short" }).format(input.startsAt);
+  const when = new Intl.DateTimeFormat("en", {
+    timeZone: input.timezone,
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(input.startsAt);
   const message = NOTIFY_MESSAGES(input.kind, input.title, when, input.detail);
   await createNotification({
     userId: input.userId,
@@ -79,10 +90,12 @@ export async function notifyRegistrationEvent(input: NotifyInput): Promise<void>
   }).catch((error) => log.error("in-app notification failed", { error: String(error) }));
 
   // Email channel — only when a transport is configured; result recorded honestly.
-  const user = await db.user.findUnique({
-    where: { id: input.userId },
-    select: { email: true, preferences: { select: { notifyEmail: true } } },
-  }).catch(() => null);
+  const user = await db.user
+    .findUnique({
+      where: { id: input.userId },
+      select: { email: true, preferences: { select: { notifyEmail: true } } },
+    })
+    .catch(() => null);
   if (user?.preferences?.notifyEmail) {
     const result = await sendEmail({
       to: user.email,
@@ -97,32 +110,48 @@ export async function notifyRegistrationEvent(input: NotifyInput): Promise<void>
 
 function NOTIFY_MESSAGES(kind: NotifyKind, title: string, when: string, detail?: string): string {
   switch (kind) {
-    case "CONFIRMED": return `You have a seat in “${title}” on ${when}. Reminders will arrive before it starts.`;
-    case "WAITLISTED": return `“${title}” is full — you joined the waitlist. We will promote you automatically if a seat opens.`;
-    case "PROMOTED": return `A seat opened up in “${title}” (${when}) — you are now registered.`;
-    case "CANCELLED_BY_STUDENT": return `Your registration for “${title}” (${when}) was cancelled.`;
-    case "RESCHEDULED": return `“${title}” moved to ${when}. Your reminders were updated.${detail ? ` Note: ${detail}` : ""}`;
-    case "POSTPONED": return `“${title}” (${when}) was postponed. A new date will be announced.`;
-    case "CANCELLED": return `“${title}” (${when}) was cancelled.${detail ? ` Reason: ${detail}` : ""}`;
-    case "STARTING": return `“${title}” starts soon (${when}). Join from the session page.`;
-    case "REPLAY_PUBLISHED": return `The replay for “${title}” is now available.`;
-    case "RESOURCE_PUBLISHED": return `New material was published for “${title}”.`;
+    case "CONFIRMED":
+      return `You have a seat in “${title}” on ${when}. Reminders will arrive before it starts.`;
+    case "WAITLISTED":
+      return `“${title}” is full — you joined the waitlist. We will promote you automatically if a seat opens.`;
+    case "PROMOTED":
+      return `A seat opened up in “${title}” (${when}) — you are now registered.`;
+    case "CANCELLED_BY_STUDENT":
+      return `Your registration for “${title}” (${when}) was cancelled.`;
+    case "RESCHEDULED":
+      return `“${title}” moved to ${when}. Your reminders were updated.${detail ? ` Note: ${detail}` : ""}`;
+    case "POSTPONED":
+      return `“${title}” (${when}) was postponed. A new date will be announced.`;
+    case "CANCELLED":
+      return `“${title}” (${when}) was cancelled.${detail ? ` Reason: ${detail}` : ""}`;
+    case "STARTING":
+      return `“${title}” starts soon (${when}). Join from the session page.`;
+    case "REPLAY_PUBLISHED":
+      return `The replay for “${title}” is now available.`;
+    case "RESOURCE_PUBLISHED":
+      return `New material was published for “${title}”.`;
   }
 }
 
 /** Creates the standard reminder rows for a registration (idempotent). */
-export async function createRegistrationReminders(sessionId: string, userId: string, startsAt: Date): Promise<void> {
+export async function createRegistrationReminders(
+  sessionId: string,
+  userId: string,
+  startsAt: Date,
+): Promise<void> {
   const schedule = reminderSchedule(startsAt, new Date());
   if (schedule.length === 0) return;
-  await db.liveSessionReminder.createMany({
-    data: schedule.map((item) => ({
-      sessionId,
-      userId,
-      kind: item.kind,
-      scheduledFor: item.scheduledFor,
-    })),
-    skipDuplicates: true,
-  }).catch((error) => log.error("reminder rows failed", { error: String(error) }));
+  await db.liveSessionReminder
+    .createMany({
+      data: schedule.map((item) => ({
+        sessionId,
+        userId,
+        kind: item.kind,
+        scheduledFor: item.scheduledFor,
+      })),
+      skipDuplicates: true,
+    })
+    .catch((error) => log.error("reminder rows failed", { error: String(error) }));
 }
 
 /** Marks PENDING reminders for a user/session as SKIPPED (session cancelled). */
@@ -144,10 +173,18 @@ export async function cancelPendingReminders(sessionId: string, userId?: string)
  */
 export async function rescheduleReminders(sessionId: string, newStartsAt: Date): Promise<void> {
   const pending = await db.liveSessionReminder.findMany({
-    where: { sessionId, status: "PENDING", kind: { in: ["REMINDER_24H", "REMINDER_1H", "REMINDER_15M"] } },
+    where: {
+      sessionId,
+      status: "PENDING",
+      kind: { in: ["REMINDER_24H", "REMINDER_1H", "REMINDER_15M"] },
+    },
     select: { id: true, userId: true, kind: true },
   });
-  const offsets: Record<string, number> = { REMINDER_24H: 24 * 60, REMINDER_1H: 60, REMINDER_15M: 15 };
+  const offsets: Record<string, number> = {
+    REMINDER_24H: 24 * 60,
+    REMINDER_1H: 60,
+    REMINDER_15M: 15,
+  };
   for (const row of pending) {
     const scheduledFor = new Date(newStartsAt.getTime() - (offsets[row.kind] ?? 60) * 60_000);
     if (scheduledFor.getTime() <= Date.now()) {
@@ -216,7 +253,15 @@ export async function notifyLifecycleChange(
     return;
   }
   const recipients = await db.liveSessionRegistration.findMany({
-    where: { sessionId, status: { in: kind === "STARTING" ? ["REGISTERED", "ATTENDED"] : ["REGISTERED", "ATTENDED", "WAITLISTED"] } },
+    where: {
+      sessionId,
+      status: {
+        in:
+          kind === "STARTING"
+            ? ["REGISTERED", "ATTENDED"]
+            : ["REGISTERED", "ATTENDED", "WAITLISTED"],
+      },
+    },
     select: { userId: true },
     take: 1000,
   });
@@ -257,7 +302,18 @@ export async function runDueReminders(now: Date = new Date(), limit = 25): Promi
   const due = await db.liveSessionReminder.findMany({
     where: { status: "PENDING", scheduledFor: { lte: now } },
     include: {
-      session: { select: { id: true, slug: true, title: true, status: true, timezone: true, startsAt: true, endsAt: true, joinWindowMinutes: true } },
+      session: {
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          status: true,
+          timezone: true,
+          startsAt: true,
+          endsAt: true,
+          joinWindowMinutes: true,
+        },
+      },
     },
     orderBy: { scheduledFor: "asc" },
     take: limit,
@@ -267,33 +323,71 @@ export async function runDueReminders(now: Date = new Date(), limit = 25): Promi
   for (const job of due) {
     outcome.processed += 1;
     const state = deriveSessionStateSafe(job.session);
-    if (job.session.status === "CANCELLED" || job.session.status === "POSTPONED" || state.effective === "COMPLETED") {
+    if (
+      job.session.status === "CANCELLED" ||
+      job.session.status === "POSTPONED" ||
+      state.effective === "COMPLETED"
+    ) {
       await db.liveSessionReminder.update({ where: { id: job.id }, data: { status: "SKIPPED" } });
       outcome.skipped += 1;
       continue;
     }
     try {
-      const when = new Intl.DateTimeFormat("en", { timeZone: job.session.timezone, dateStyle: "medium", timeStyle: "short" }).format(job.session.startsAt);
+      const when = new Intl.DateTimeFormat("en", {
+        timeZone: job.session.timezone,
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(job.session.startsAt);
       const title =
-        job.kind === "SESSION_STARTING" ? "Your session is starting"
-          : job.kind.endsWith("H") || job.kind.endsWith("M") ? `Upcoming: ${job.session.title}`
-          : NOTIFY_TITLES[job.kind as NotifyKind];
+        job.kind === "SESSION_STARTING"
+          ? "Your session is starting"
+          : job.kind.endsWith("H") || job.kind.endsWith("M")
+            ? `Upcoming: ${job.session.title}`
+            : NOTIFY_TITLES[job.kind as NotifyKind];
       const message =
-        job.kind === "SESSION_STARTING" ? `“${job.session.title}” starts soon (${when}). Join from the session page.`
-          : job.kind === "SESSION_REPLAY" ? `The replay for “${job.session.title}” is now available.`
-          : job.kind === "SESSION_RESOURCE" ? `New material was published for “${job.session.title}”.`
-          : `“${job.session.title}” is scheduled for ${when}.`;
+        job.kind === "SESSION_STARTING"
+          ? `“${job.session.title}” starts soon (${when}). Join from the session page.`
+          : job.kind === "SESSION_REPLAY"
+            ? `The replay for “${job.session.title}” is now available.`
+            : job.kind === "SESSION_RESOURCE"
+              ? `New material was published for “${job.session.title}”.`
+              : `“${job.session.title}” is scheduled for ${when}.`;
       await createNotification({
         userId: job.userId,
-        type: NOTIFICATION_TYPES[job.kind === "REMINDER_24H" || job.kind === "REMINDER_1H" || job.kind === "REMINDER_15M" ? "STARTING" : (job.kind as keyof typeof NOTIFICATION_TYPES)],
+        type: NOTIFICATION_TYPES[
+          job.kind === "REMINDER_24H" || job.kind === "REMINDER_1H" || job.kind === "REMINDER_15M"
+            ? "STARTING"
+            : (job.kind as keyof typeof NOTIFICATION_TYPES)
+        ],
         title,
         message,
         actionUrl: `/dashboard/live/${job.session.slug}`,
       });
-      await db.liveSessionReminder.update({ where: { id: job.id }, data: { status: "SENT", sentAt: new Date() } });
+      // Email channel — only when the member opted in and a transport exists.
+      // Failure is never fatal: the in-app notification already landed.
+      const recipient = await db.user
+        .findUnique({
+          where: { id: job.userId },
+          select: { email: true, preferences: { select: { notifyEmail: true } } },
+        })
+        .catch(() => null);
+      if (recipient?.preferences?.notifyEmail) {
+        await sendEmail({
+          to: recipient.email,
+          subject: title,
+          text: `${message}\n\nOpen the session page in the academy dashboard for details and joining instructions.`,
+        }).catch(() => null);
+      }
+      await db.liveSessionReminder.update({
+        where: { id: job.id },
+        data: { status: "SENT", sentAt: new Date() },
+      });
       outcome.sent += 1;
     } catch (error) {
-      await db.liveSessionReminder.update({ where: { id: job.id }, data: { status: "FAILED", error: String(error).slice(0, 300) } });
+      await db.liveSessionReminder.update({
+        where: { id: job.id },
+        data: { status: "FAILED", error: String(error).slice(0, 300) },
+      });
       outcome.failed += 1;
     }
   }
