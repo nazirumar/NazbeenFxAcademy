@@ -100,6 +100,22 @@ npm run admin:create
   with an ACTIVE status and a bcrypt-hashed password.
 - Refuses to run in production unless `ALLOW_PRODUCTION_ADMIN_CREATE="true"` is set explicitly.
 
+## Billing tables (Phase 05 and later)
+
+- `membership_plans` — price columns are integer minor units (kobo) and
+  `interval` supports `MONTHLY`, `QUARTERLY`, `YEARLY` and `ONE_TIME`. The
+  idempotent `prisma/seed-plans.ts` seeds `free`, `pro` (monthly) and
+  `pro-yearly`.
+- `payments` — `amountMinor` is the *expected charge after discounts*;
+  `discountMinor` and `couponId` record how a coupon changed it. Verification
+  compares the provider amount against this value.
+- `coupons` / `coupon_redemptions` — coupon definitions plus one redemption
+  row per fulfilled payment. `coupon_redemptions.paymentId` is unique, which
+  makes recording idempotent across the return page and webhooks.
+- `gift_memberships` — one row per purchased gift, unique on both `code` and
+  `paymentId`. `status` moves `PENDING → PAID → REDEEMED | EXPIRED | REFUNDED`;
+  subscription/entitlement rows are created only when the recipient redeems.
+
 ## Conventions for future phases
 
 - Domain tables map explicitly (`@@map("courses")` etc.) and reference `User.id` with cascade

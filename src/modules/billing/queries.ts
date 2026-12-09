@@ -90,7 +90,24 @@ export const getBillingOverview = cache(async (userId: string) => {
     select: { id: true, feature: true, source: true, expiresAt: true, startsAt: true },
   });
 
-  return { subscription, payments, entitlements };
+  // Gifts the member has bought for someone else — the code stays available
+  // here (and in email) so a lost message is never a lost purchase.
+  const gifts = await db.giftMembership.findMany({
+    where: { purchaserId: userId },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+    select: {
+      id: true,
+      code: true,
+      status: true,
+      recipientEmail: true,
+      expiresAt: true,
+      redeemedAt: true,
+      plan: { select: { name: true } },
+    },
+  });
+
+  return { subscription, payments, entitlements, gifts };
 });
 
 /** Count of real enrollments (used on /pricing honesty line). */

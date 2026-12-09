@@ -35,10 +35,16 @@ plan records; a browser redirect is never proof of payment.
   never activate. Sources: SUBSCRIPTION, COURSE_PURCHASE, ADMIN_GRANT
   (audited). Paid-through policy keeps cancelled/past-due members' access
   until the end of the paid period.
-- `src/modules/billing/service.ts` — checkout init, authoritative
-  verification (re-fetches the transaction, checks amount/currency/owner,
-  guards double-processing), webhook handling, cancellation, refunds,
-  reconciliation.
+- `src/modules/billing/service.ts` — checkout init (coupon + gift intent),
+  authoritative verification (re-fetches the transaction, checks
+  amount/currency/owner, guards double-processing), webhook handling,
+  cancellation, refunds, reconciliation.
+- `src/modules/billing/coupons.ts` — pure coupon evaluation, usage counters,
+  server-side code resolution and idempotent redemption recording.
+- `src/modules/billing/fulfillment.ts` — routes a verified payment to either
+  subscription activation or gift fulfillment (idempotent on both paths).
+- `src/modules/billing/gifts.ts` — gift creation, redemption, expiry and
+  recipient/buyer email.
 
 ## Webhook security (official method)
 
@@ -58,6 +64,50 @@ plan records; a browser redirect is never proof of payment.
   `GET /transaction/verify/:reference` and only grants access after status,
   amount and currency match our pending record. The endpoint returns 200
   quickly (failures are recorded for admin retry at /admin/webhooks).
+
+## Discount coupons
+
+- `Coupon` rows carry a `PERCENT` or `FIXED` discount, an optional plan-slug
+  allowlist (empty = every public plan), an optional start/end window, a total
+  redemption cap and a per-account cap.
+- Checkout resolves the code on the server (`resolveCouponForPlan`) and writes
+  the discounted total to `Payment.amountMinor` — plus `discountMinor` and
+  `couponId` — **before** provider initialization. Verification's amount and
+  currency comparison therefore keeps working unchanged.
+- A coupon must leave a positive payable total. Percent codes are limited to
+  1–99%; a discount that would reduce a plan to zero is refused because the
+  provider cannot charge a zero-amount transaction.
+- Usage limits count fulfilled redemptions plus `PENDING` checkouts started in
+  the last 30 minutes, reserving a slot without pretending the payment happened.
+- `CouponRedemption` has a unique `paymentId`, so the return page and the
+  webhook can both record the use idempotently. Refunds do not restore coupon
+  usage — the discount was already granted.
+- UI/API: `POST /api/billing/coupon-preview` returns the server-calculated
+  discount; `/checkout/<slug>?coupon=CODE` prefills it. The browser never
+  computes amounts.
+- Admin: `/admin/memberships/coupons` creates and deactivates codes (audited).
+- The annual plan is a separate `YEARLY` `MembershipPlan` row (`pro-yearly`,
+  seeded by `prisma/seed-plans.ts`). `/pricing` derives the savings line only
+  against a monthly plan with the identical feature set and currency.
+
+## Gift memberships
+
+- A gift purchase goes through the normal checkout with the recipient's email
+  in metadata (`giftRecipientEmail`, optional name/message). Once the payment
+  is verified a `GiftMembership` is created and the **buyer's access is not
+  activated**.
+- Codes are server-generated, high-entropy, normalized uppercase and single-use.
+  Unclaimed gifts expire after 365 days; the scheduled maintenance job marks
+  them `EXPIRED` and the redemption page also expires them opportunistically.
+- The recipient redeems at `/gift/<code>` from a signed-in account whose email
+  matches the gift address — possession of the code alone is not enough.
+  Activation reuses `activateFromPayment`, so the subscription and entitlements
+  start at redemption time.
+- Email: the recipient gets the redemption link and the buyer gets the code as a
+  fallback. Both report an honest `delivered` flag when email transport is off.
+- A refunded payment revokes the gift (`REFUNDED`) and the normal payment-linked
+  refund path cancels any subscription the gift created.
+- Admin: `/admin/memberships/gifts` lists purchases, status and deadlines.
 
 ## Paystack setup (test keys, no live transactions)
 
@@ -88,12 +138,16 @@ Local development without keys: checkout is closed with an honest message on
   `subscription.disable` → `CANCELLED` with paid-through preserved.
 - Refund: `PENDING → PROCESSED | FAILED` (provider-confirmed only; refunds
   revoke payment-linked entitlements and cancel linked subscriptions).
+- Gift: `PENDING → PAID → REDEEMED | EXPIRED | REFUNDED`. Only `PAID` gifts
+  are redeemable, and redemption is a single atomic claim.
 
 ## Admin surfaces
 
 `/admin/memberships` (subscriptions + audited entitlement grants),
 `/admin/memberships/plans{,/new}` (pricing in ₦, activate/deactivate,
-provider sync), `/admin/payments` + detail (reconcile, refund), `/admin/subscriptions`,
+provider sync), `/admin/memberships/coupons` (discount codes),
+`/admin/memberships/gifts` (gift purchases), `/admin/payments` + detail
+(reconcile, refund), `/admin/subscriptions`,
 `/admin/webhooks` (retry eligible failures), `/admin/refunds`, `/admin/revenue`
 (verified gross − fees − refunds = net; pending never counted).
 

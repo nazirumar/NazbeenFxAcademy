@@ -54,6 +54,7 @@ async function execute(name: CronJobName): Promise<Record<string, number>> {
         reminders: outcome.reminders,
         emailed: outcome.emailed,
         skipped: outcome.skipped,
+        giftsExpired: outcome.giftsExpired,
       };
     }
     case "weekly-digest": {

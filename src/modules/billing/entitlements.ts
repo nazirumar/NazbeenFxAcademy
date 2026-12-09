@@ -42,7 +42,12 @@ export function decideEntitlement(
   if (subscription && subscription.status === "ACTIVE") {
     return { entitled: true, source: "SUBSCRIPTION", expiresAt: subscription.paidThrough };
   }
-  if (subscription && ["CANCELLED", "PAST_DUE", "SUSPENDED"].includes(subscription.status) && subscription.paidThrough && subscription.paidThrough > now) {
+  if (
+    subscription &&
+    ["CANCELLED", "PAST_DUE", "SUSPENDED"].includes(subscription.status) &&
+    subscription.paidThrough &&
+    subscription.paidThrough > now
+  ) {
     // Paid-through policy: cancelled/past-due members keep access until the
     // end of the period they already paid for.
     return { entitled: true, source: "SUBSCRIPTION", expiresAt: subscription.paidThrough };
@@ -56,7 +61,10 @@ export function decideEntitlement(
 }
 
 /** Whether a user holds an implemented feature right now. */
-export async function hasEntitlement(userId: string, feature: EntitlementFeatureKey): Promise<boolean> {
+export async function hasEntitlement(
+  userId: string,
+  feature: EntitlementFeatureKey,
+): Promise<boolean> {
   const catalog = ENTITLEMENT_CATALOG[feature];
   if (!catalog.implemented) return false;
 
@@ -94,7 +102,14 @@ export async function activateFromPayment(params: {
 }): Promise<ApiResult<{ subscriptionId: string; expiresAt: Date | null }>> {
   const plan = await db.membershipPlan.findUnique({
     where: { id: params.planId },
-    select: { id: true, interval: true, features: true, status: true, amountMinor: true, currency: true },
+    select: {
+      id: true,
+      interval: true,
+      features: true,
+      status: true,
+      amountMinor: true,
+      currency: true,
+    },
   });
   if (!plan || plan.status !== "ACTIVE") {
     return fail("CONFLICT", "The selected plan is no longer available.");
@@ -108,6 +123,17 @@ export async function activateFromPayment(params: {
     return fail("CONFLICT", "Payment is not verified — access cannot be activated.");
   }
 
+  // Idempotency: `subscriptionId` is only written here, so its presence means
+  // this payment was already activated. Returning early prevents duplicate
+  // entitlement rows and a repeated call extending the paid period.
+  if (payment.subscriptionId) {
+    const existing = await db.subscription.findUnique({
+      where: { id: payment.subscriptionId },
+      select: { id: true, paidThrough: true },
+    });
+    if (existing) return ok({ subscriptionId: existing.id, expiresAt: existing.paidThrough });
+  }
+
   const now = new Date();
   const expiresAt = addPeriod(now, plan.interval);
   const features = Array.isArray(plan.features)
@@ -115,36 +141,35 @@ export async function activateFromPayment(params: {
     : [];
 
   const result = await db.$transaction(async (tx) => {
-    const subscription =
-      payment.subscriptionId
-        ? await tx.subscription.update({
-            where: { id: payment.subscriptionId },
-            data: {
-              status: "ACTIVE" as const,
-              startedAt: now,
-              currentPeriodStart: now,
-              currentPeriodEnd: plan.interval === "ONE_TIME" ? null : expiresAt,
-              nextBillingDate: plan.interval === "ONE_TIME" ? null : expiresAt,
-              paidThrough: expiresAt,
-            },
-            select: { id: true },
-          })
-        : await tx.subscription.create({
-            data: {
-              userId: params.userId,
-              planId: plan.id,
-              status: "ACTIVE" as const,
-              interval: plan.interval,
-              amountMinor: plan.amountMinor,
-              currency: plan.currency,
-              startedAt: now,
-              currentPeriodStart: now,
-              currentPeriodEnd: plan.interval === "ONE_TIME" ? null : expiresAt,
-              nextBillingDate: plan.interval === "ONE_TIME" ? null : expiresAt,
-              paidThrough: expiresAt,
-            },
-            select: { id: true },
-          });
+    const subscription = payment.subscriptionId
+      ? await tx.subscription.update({
+          where: { id: payment.subscriptionId },
+          data: {
+            status: "ACTIVE" as const,
+            startedAt: now,
+            currentPeriodStart: now,
+            currentPeriodEnd: plan.interval === "ONE_TIME" ? null : expiresAt,
+            nextBillingDate: plan.interval === "ONE_TIME" ? null : expiresAt,
+            paidThrough: expiresAt,
+          },
+          select: { id: true },
+        })
+      : await tx.subscription.create({
+          data: {
+            userId: params.userId,
+            planId: plan.id,
+            status: "ACTIVE" as const,
+            interval: plan.interval,
+            amountMinor: plan.amountMinor,
+            currency: plan.currency,
+            startedAt: now,
+            currentPeriodStart: now,
+            currentPeriodEnd: plan.interval === "ONE_TIME" ? null : expiresAt,
+            nextBillingDate: plan.interval === "ONE_TIME" ? null : expiresAt,
+            paidThrough: expiresAt,
+          },
+          select: { id: true },
+        });
 
     await tx.payment.update({
       where: { id: payment.id },
@@ -183,7 +208,12 @@ export async function expireOverdueEntitlements(userId: string): Promise<void> {
     data: { status: "EXPIRED" },
   });
   await db.subscription.updateMany({
-    where: { userId, status: { in: ["ACTIVE", "PAST_DUE"] }, paidThrough: { lt: now }, cancelAtPeriodEnd: false },
+    where: {
+      userId,
+      status: { in: ["ACTIVE", "PAST_DUE"] },
+      paidThrough: { lt: now },
+      cancelAtPeriodEnd: false,
+    },
     data: { status: "EXPIRED" },
   });
 }
@@ -236,7 +266,12 @@ export async function adminRevokeEntitlement(params: {
   if (!entitlement) return fail("NOT_FOUND", "Entitlement not found.");
   await db.entitlement.update({
     where: { id: entitlement.id },
-    data: { status: "REVOKED", revokedAt: new Date(), revokedById: params.revokedById, revokedReason: params.reason },
+    data: {
+      status: "REVOKED",
+      revokedAt: new Date(),
+      revokedById: params.revokedById,
+      revokedReason: params.reason,
+    },
   });
   await writeAudit({
     actorId: params.revokedById,

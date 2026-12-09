@@ -40,9 +40,9 @@ status board and per-phase details live in [docs/roadmap.md](docs/roadmap.md).
   real stats, study-time tracking (server-side anti-inflation) and notification center.
 - **Course engine** — modules, lessons, enrollments, quizzes and instructor grading;
   published-course catalog with enrollment lifecycle.
-- **Billing & memberships** — Paystack checkout, subscription plans, webhook-driven
-  lifecycle (idempotent), billing history. Checkout is closed honestly when provider keys
-  are not configured.
+- **Billing & memberships** — Paystack checkout, monthly and annual plans, server-priced
+  discount coupons, gift memberships, webhook-driven lifecycle (idempotent), billing history.
+  Checkout is closed honestly when provider keys are not configured.
 - **Trading tools** — position/risk calculators, session clock, economic calendar
   (Finnhub-backed, truthful "not connected" state without a key).
 - **Trading journal** — trade entries, screenshots (ownership-checked attachments route),

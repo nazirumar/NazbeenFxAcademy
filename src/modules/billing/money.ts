@@ -30,7 +30,9 @@ export function effectivePrice(plan: {
 
 function withinWindow(startsAt: Date | null, endsAt: Date | null): boolean {
   const now = Date.now();
-  return (startsAt === null || startsAt.getTime() <= now) && (endsAt === null || endsAt.getTime() >= now);
+  return (
+    (startsAt === null || startsAt.getTime() <= now) && (endsAt === null || endsAt.getTime() >= now)
+  );
 }
 
 /** Display formatting only (e.g. ₦12,500). */
@@ -77,6 +79,57 @@ export function intervalDetails(interval: string): IntervalDurations {
     default:
       return { periodDays: 0, providerInterval: null };
   }
+}
+
+export interface PlanPriceComparison {
+  slug: string;
+  interval: string;
+  /** The price that applies right now (promo aware). */
+  priceMinor: number;
+  currency: string;
+  /** Entitlement feature keys — used to prove two plans are the same product. */
+  featureKeys: string[];
+}
+
+export interface YearlySavings {
+  /** 12 × the matching monthly plan's current price. */
+  monthlyEquivalentMinor: number;
+  savingMinor: number;
+  savingPercent: number;
+}
+
+/**
+ * Savings of a YEARLY plan against paying its MONTHLY equivalent for a year.
+ *
+ * The comparison is only made when both plans are in the same currency and
+ * carry exactly the same entitlement features, so we never advertise a
+ * "discount" between different products. Returns null when there is no
+ * matching monthly plan or it is not actually cheaper.
+ */
+export function yearlySavings(
+  yearly: PlanPriceComparison,
+  plans: readonly PlanPriceComparison[],
+): YearlySavings | null {
+  if (yearly.interval !== "YEARLY" || yearly.priceMinor <= 0) return null;
+  const signature = [...yearly.featureKeys].sort().join("|");
+  const monthly = plans.find(
+    (candidate) =>
+      candidate.interval === "MONTHLY" &&
+      candidate.currency === yearly.currency &&
+      candidate.priceMinor > 0 &&
+      [...candidate.featureKeys].sort().join("|") === signature,
+  );
+  if (!monthly) return null;
+
+  const monthlyEquivalentMinor = monthly.priceMinor * 12;
+  const savingMinor = monthlyEquivalentMinor - yearly.priceMinor;
+  if (savingMinor <= 0) return null;
+
+  return {
+    monthlyEquivalentMinor,
+    savingMinor,
+    savingPercent: Math.round((savingMinor / monthlyEquivalentMinor) * 100),
+  };
 }
 
 export function addPeriod(from: Date, interval: string): Date {

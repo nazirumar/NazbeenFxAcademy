@@ -1,10 +1,11 @@
 /**
  * Membership plan seed — IDEMPOTENT.
  *
- * FREE is free (0 kobo). PRO is a MONTHLY NGN plan with a concrete default
- * price so Paystack checkout can actually run; the admin team can change or
- * clear the amount in Admin → Memberships without a redeploy. Feature keys map
- * 1:1 to the entitlement catalog; unimplemented features never activate access.
+ * FREE is free (0 kobo). PRO is a MONTHLY NGN plan and PRO ANNUAL the same
+ * product billed yearly; both carry concrete default prices so Paystack
+ * checkout can actually run. The admin team can change or clear the amounts in
+ * Admin → Memberships without a redeploy. Feature keys map 1:1 to the
+ * entitlement catalog; unimplemented features never activate access.
  */
 import { config as loadEnv } from "dotenv";
 import { PrismaClient } from "@prisma/client";
@@ -18,12 +19,23 @@ const prisma = new PrismaClient();
 
 /** Default Pro price: NGN 15,000 per month (minor units = kobo). */
 const PRO_PRICE_MINOR = 1_500_000;
+/** Annual Pro: NGN 150,000 — two months cheaper than 12 × monthly. */
+const PRO_YEARLY_PRICE_MINOR = 15_000_000;
+
+const PRO_FEATURES = [
+  "COURSE_FREE_ACCESS",
+  "COURSE_PREMIUM_ACCESS",
+  "LEARNING_PATH_ADVANCED",
+  "JOURNAL_ANALYTICS",
+  "AI_TUTOR_ACCESS",
+];
 
 const PLANS = [
   {
     slug: "free",
     name: "Free",
-    description: "Start learning the market with the free curriculum and core tools. No card, no clock.",
+    description:
+      "Start learning the market with the free curriculum and core tools. No card, no clock.",
     currency: "NGN",
     amountMinor: 0,
     interval: "ONE_TIME" as const,
@@ -38,14 +50,19 @@ const PLANS = [
     currency: "NGN",
     amountMinor: PRO_PRICE_MINOR,
     interval: "MONTHLY" as const,
-    features: [
-      "COURSE_FREE_ACCESS",
-      "COURSE_PREMIUM_ACCESS",
-      "LEARNING_PATH_ADVANCED",
-      "JOURNAL_ANALYTICS",
-      "AI_TUTOR_ACCESS",
-    ],
+    features: PRO_FEATURES,
     displayOrder: 2,
+  },
+  {
+    slug: "pro-yearly",
+    name: "Pro Annual",
+    description:
+      "Everything in Pro, paid once a year. Two months cheaper than paying monthly for twelve months.",
+    currency: "NGN",
+    amountMinor: PRO_YEARLY_PRICE_MINOR,
+    interval: "YEARLY" as const,
+    features: PRO_FEATURES,
+    displayOrder: 3,
   },
 ];
 
@@ -62,7 +79,12 @@ const PROVIDER_INTERVAL: Record<string, string> = {
  * one-time charge, or when a code already exists — so the seed stays
  * idempotent and never fails because the provider is unreachable.
  */
-async function ensureProviderPlan(slug: string, interval: string, amountMinor: number, currency: string): Promise<void> {
+async function ensureProviderPlan(
+  slug: string,
+  interval: string,
+  amountMinor: number,
+  currency: string,
+): Promise<void> {
   const providerInterval = PROVIDER_INTERVAL[interval];
   if (!providerInterval || amountMinor <= 0) return;
 
@@ -92,12 +114,16 @@ async function ensureProviderPlan(slug: string, interval: string, amountMinor: n
         currency,
       }),
     });
-    const payload = (await response.json().catch(() => null)) as
-      | { status?: boolean; message?: string; data?: { plan_code?: string } }
-      | null;
+    const payload = (await response.json().catch(() => null)) as {
+      status?: boolean;
+      message?: string;
+      data?: { plan_code?: string };
+    } | null;
     const code = payload?.data?.plan_code;
     if (!response.ok || !payload?.status || !code) {
-      console.log(`[seed-plans] provider sync failed for ${slug}: ${payload?.message ?? response.status}`);
+      console.log(
+        `[seed-plans] provider sync failed for ${slug}: ${payload?.message ?? response.status}`,
+      );
       return;
     }
     await prisma.membershipPlan.update({
@@ -143,7 +169,7 @@ async function main(): Promise<void> {
     await ensureProviderPlan(plan.slug, plan.interval, plan.amountMinor, plan.currency);
   }
   console.log(
-    `[seed-plans] done — ${PLANS.length} plans (Pro ${PRO_PRICE_MINOR / 100} NGN/month)`,
+    `[seed-plans] done — ${PLANS.length} plans (Pro ${PRO_PRICE_MINOR / 100} NGN/month, Pro Annual ${PRO_YEARLY_PRICE_MINOR / 100} NGN/year)`,
   );
 }
 

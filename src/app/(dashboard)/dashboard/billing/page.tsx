@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CreditCard, Receipt, Wallet } from "lucide-react";
+import { CreditCard, Gift, Receipt, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,11 +20,14 @@ const STATUS_STYLES: Record<string, string> = {
   CANCELLED: "bg-muted text-muted-foreground",
   EXPIRED: "bg-muted text-muted-foreground",
   SUSPENDED: "bg-destructive/15 text-destructive ring-1 ring-destructive/30",
+  PAID: "bg-success/15 text-success ring-1 ring-success/30",
+  REDEEMED: "bg-success/15 text-success ring-1 ring-success/30",
+  REFUNDED: "bg-muted text-muted-foreground",
 };
 
 export default async function BillingPage() {
   const user = await requireAuthenticatedUser("/dashboard/billing");
-  const { subscription, payments, entitlements } = await getBillingOverview(user.id);
+  const { subscription, payments, entitlements, gifts } = await getBillingOverview(user.id);
   const providerConfigured = getProvider().isConfigured();
   const dateFormatter = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 
@@ -36,9 +39,15 @@ export default async function BillingPage() {
         crumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Billing" }]}
         actions={
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" asChild><Link href="/dashboard/billing/history">History</Link></Button>
-            <Button size="sm" variant="outline" asChild><Link href="/dashboard/billing/subscription">Subscription</Link></Button>
-            <Button size="sm" asChild><Link href="/pricing">Plans</Link></Button>
+            <Button size="sm" variant="outline" asChild>
+              <Link href="/dashboard/billing/history">History</Link>
+            </Button>
+            <Button size="sm" variant="outline" asChild>
+              <Link href="/dashboard/billing/subscription">Subscription</Link>
+            </Button>
+            <Button size="sm" asChild>
+              <Link href="/pricing">Plans</Link>
+            </Button>
           </div>
         }
       />
@@ -60,10 +69,14 @@ export default async function BillingPage() {
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-base font-semibold text-foreground">{subscription.plan.name}</p>
+                    <p className="text-base font-semibold text-foreground">
+                      {subscription.plan.name}
+                    </p>
                     <p className="text-xs text-muted-foreground">
-                      {subscription.interval === "ONE_TIME" ? "One-time purchase" : `${subscription.interval.toLowerCase()} billing`} ·{" "}
-                      {formatMinor(subscription.amountMinor, subscription.currency)}
+                      {subscription.interval === "ONE_TIME"
+                        ? "One-time purchase"
+                        : `${subscription.interval.toLowerCase()} billing`}{" "}
+                      · {formatMinor(subscription.amountMinor, subscription.currency)}
                     </p>
                   </div>
                   <Badge variant="secondary" className={STATUS_STYLES[subscription.status] ?? ""}>
@@ -72,7 +85,9 @@ export default async function BillingPage() {
                 </div>
                 <dl className="grid grid-cols-[9rem_1fr] gap-x-3 gap-y-1.5 text-xs">
                   <dt className="text-muted-foreground">Started</dt>
-                  <dd className="text-foreground">{subscription.startedAt ? dateFormatter.format(subscription.startedAt) : "—"}</dd>
+                  <dd className="text-foreground">
+                    {subscription.startedAt ? dateFormatter.format(subscription.startedAt) : "—"}
+                  </dd>
                   <dt className="text-muted-foreground">Current period</dt>
                   <dd className="text-foreground">
                     {subscription.currentPeriodStart && subscription.currentPeriodEnd
@@ -80,11 +95,17 @@ export default async function BillingPage() {
                       : "—"}
                   </dd>
                   <dt className="text-muted-foreground">Next billing date</dt>
-                  <dd className="text-foreground">{subscription.nextBillingDate ? dateFormatter.format(subscription.nextBillingDate) : "—"}</dd>
+                  <dd className="text-foreground">
+                    {subscription.nextBillingDate
+                      ? dateFormatter.format(subscription.nextBillingDate)
+                      : "—"}
+                  </dd>
                   {subscription.paidThrough ? (
                     <>
                       <dt className="text-muted-foreground">Access paid through</dt>
-                      <dd className="text-foreground">{dateFormatter.format(subscription.paidThrough)}</dd>
+                      <dd className="text-foreground">
+                        {dateFormatter.format(subscription.paidThrough)}
+                      </dd>
                     </>
                   ) : null}
                 </dl>
@@ -96,8 +117,12 @@ export default async function BillingPage() {
               </>
             ) : (
               <div className="space-y-3">
-                <p className="text-sm text-muted-foreground">No subscription yet — you are on the free tier.</p>
-                <Button size="sm" asChild><Link href="/pricing">See plans</Link></Button>
+                <p className="text-sm text-muted-foreground">
+                  No subscription yet — you are on the free tier.
+                </p>
+                <Button size="sm" asChild>
+                  <Link href="/pricing">See plans</Link>
+                </Button>
               </div>
             )}
           </CardContent>
@@ -114,12 +139,17 @@ export default async function BillingPage() {
             ) : (
               <ul className="space-y-2">
                 {entitlements.map((entitlement) => (
-                  <li key={entitlement.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+                  <li
+                    key={entitlement.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm"
+                  >
                     <span className="text-foreground">
                       {ENTITLEMENT_CATALOG[entitlement.feature]?.label ?? entitlement.feature}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {entitlement.expiresAt ? `until ${dateFormatter.format(entitlement.expiresAt)}` : "no expiry"}
+                      {entitlement.expiresAt
+                        ? `until ${dateFormatter.format(entitlement.expiresAt)}`
+                        : "no expiry"}
                     </span>
                   </li>
                 ))}
@@ -133,6 +163,49 @@ export default async function BillingPage() {
         </Card>
       </div>
 
+      {gifts.length > 0 ? (
+        <Card>
+          <CardContent className="p-6">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Gift className="size-4 text-primary" aria-hidden="true" /> Gifts you purchased
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Membership starts when the recipient redeems the code from their own account.
+            </p>
+            <ul className="mt-3 space-y-2">
+              {gifts.map((gift) => (
+                <li
+                  key={gift.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm"
+                >
+                  <div>
+                    <p className="font-medium text-foreground">
+                      {gift.plan.name} for {gift.recipientEmail}
+                    </p>
+                    <p className="font-mono text-xs text-muted-foreground">{gift.code}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-muted-foreground">
+                      {gift.status === "PAID"
+                        ? `redeem by ${dateFormatter.format(gift.expiresAt)}`
+                        : gift.redeemedAt
+                          ? `redeemed ${dateFormatter.format(gift.redeemedAt)}`
+                          : "not redeemable"}
+                    </span>
+                    <Badge variant="secondary" className={STATUS_STYLES[gift.status] ?? ""}>
+                      {gift.status}
+                    </Badge>
+                    <Button size="sm" variant="outline" asChild>
+                      <Link href={`/gift/${gift.code}`}>Open</Link>
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
+
       <Card>
         <CardContent className="p-6">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -143,16 +216,24 @@ export default async function BillingPage() {
           ) : (
             <ul className="mt-3 space-y-2">
               {payments.slice(0, 5).map((payment) => (
-                <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+                <li
+                  key={payment.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm"
+                >
                   <div>
                     <p className="font-medium text-foreground">
-                      {payment.plan?.name ?? "Payment"} · {formatMinor(payment.amountMinor, payment.currency)}
+                      {payment.plan?.name ?? "Payment"} ·{" "}
+                      {formatMinor(payment.amountMinor, payment.currency)}
                     </p>
                     <p className="font-mono text-xs text-muted-foreground">{payment.reference}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">{dateFormatter.format(payment.createdAt)}</span>
-                    <Badge variant="secondary" className={STATUS_STYLES[payment.status] ?? ""}>{payment.status}</Badge>
+                    <span className="text-xs text-muted-foreground">
+                      {dateFormatter.format(payment.createdAt)}
+                    </span>
+                    <Badge variant="secondary" className={STATUS_STYLES[payment.status] ?? ""}>
+                      {payment.status}
+                    </Badge>
                   </div>
                 </li>
               ))}

@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { logger } from "@/lib/logger";
 import { createNotification } from "@/lib/notifications";
+import { expireGifts } from "@/modules/billing/gifts";
 import { CURRENCY_DECIMALS } from "@/modules/journal/trade-calculations";
 
 /**
@@ -17,6 +18,8 @@ import { CURRENCY_DECIMALS } from "@/modules/journal/trade-calculations";
  *    "renews automatically" is stated only when the provider subscription
  *    code exists; otherwise the member is told to renew manually. No message
  *    ever claims a payment succeeded.
+ * 3. Gift expiry: purchased gifts that were never redeemed past their
+ *    deadline are marked EXPIRED so the code cannot be claimed later.
  *
  * Email is opt-in (`UserPreference.notifyEmail`); the in-app notification is
  * always written. Dates are formatted in the member's own IANA timezone.
@@ -61,6 +64,7 @@ export interface SubscriptionMaintenanceOutcome {
   reminders: number;
   emailed: number;
   skipped: number;
+  giftsExpired: number;
 }
 
 export async function runSubscriptionMaintenance(
@@ -68,11 +72,13 @@ export async function runSubscriptionMaintenance(
 ): Promise<SubscriptionMaintenanceOutcome> {
   const expired = await expireOverdueSubscriptions(now);
   const reminders = await sendRenewalReminders(now);
+  const giftsExpired = await expireGifts(now);
   return {
     expired: expired.count,
     reminders: reminders.created,
     emailed: reminders.emailed,
     skipped: reminders.skipped,
+    giftsExpired,
   };
 }
 

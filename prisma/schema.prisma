@@ -101,6 +101,10 @@ model User {
   payments                         Payment[]
   entitlements                     Entitlement[]
   refundsRequested                 Refund[]                          @relation("RefundRequester")
+  couponsCreated                   Coupon[]                          @relation("CouponCreator")
+  couponRedemptions                CouponRedemption[]
+  giftsPurchased                   GiftMembership[]                  @relation("GiftPurchaser")
+  giftsRedeemed                    GiftMembership[]                  @relation("GiftRedeemer")
   // Phase 10 — community
   communityThreads                 DiscussionThread[]
   communityPosts                   DiscussionPost[]
@@ -1092,6 +1096,28 @@ enum EntitlementFeature {
   LIVE_CLASSES_ACCESS
 }
 
+/// How a coupon reduces a plan price. Money is always integer minor units.
+enum CouponKind {
+  PERCENT
+  FIXED
+}
+
+enum CouponStatus {
+  ACTIVE
+  INACTIVE
+}
+
+/// Lifecycle of a purchased gift membership. A gift is PAID once the buyer's
+/// payment is verified, REDEEMED when the recipient claims it, and EXPIRED if
+/// it is never claimed before its redemption deadline.
+enum GiftStatus {
+  PENDING
+  PAID
+  REDEEMED
+  EXPIRED
+  REFUNDED
+}
+
 /// A configurable membership plan. All money is stored as integer minor units
 /// (kobo for NGN) — floats are never used for money.
 model MembershipPlan {
@@ -1120,6 +1146,7 @@ model MembershipPlan {
 
   subscriptions Subscription[]
   payments      Payment[]
+  gifts         GiftMembership[]
 
   @@index([status, displayOrder])
   @@map("membership_plans")
@@ -1186,6 +1213,11 @@ model Payment {
   failureReason         String?
   metadata              Json?
   refundedMinor         Int           @default(0)
+  /// Coupon applied at checkout. `amountMinor` already reflects the discount
+  /// and is what the provider charges; this field records the saving for
+  /// reporting and redemption bookkeeping.
+  discountMinor         Int           @default(0)
+  couponId              String?
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
 
@@ -1194,10 +1226,66 @@ model Payment {
   subscription Subscription?   @relation(fields: [subscriptionId], references: [id])
   refunds      Refund[]
   entitlements Entitlement[]
+  coupon       Coupon?              @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  redemption   CouponRedemption?
+  gift         GiftMembership?
 
   @@index([userId, status])
   @@index([status, createdAt])
+  @@index([couponId])
   @@map("payments")
+}
+
+/// A marketing discount code. Codes are stored uppercase and compared after
+/// normalizing input. `planSlugs` empty means "every public plan". Money is
+/// integer minor units; PERCENT coupons never require `amountOffMinor`.
+model Coupon {
+  id                    String       @id @default(cuid())
+  code                  String       @unique
+  description           String?
+  kind                  CouponKind
+  /// 1–99, PERCENT coupons only (a 100% discount leaves nothing to charge).
+  percentOff            Int?
+  /// FIXED coupons only; must be >= 1 and paid in `currency`.
+  amountOffMinor        Int?
+  currency              String?
+  /// Restricts the coupon to these plan slugs; empty = all public plans.
+  planSlugs             String[]     @default([])
+  /// Total redemptions allowed across all customers (null = unlimited).
+  maxRedemptions        Int?
+  /// Redemptions allowed per account (default 1).
+  maxRedemptionsPerUser Int          @default(1)
+  startsAt              DateTime?
+  endsAt                DateTime?
+  status                CouponStatus @default(ACTIVE)
+  createdById           String?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  createdBy   User?              @relation("CouponCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  redemptions CouponRedemption[]
+  payments    Payment[]
+
+  @@index([status, endsAt])
+  @@map("coupons")
+}
+
+/// One fulfilled coupon use, tied to exactly one verified payment. The unique
+/// `paymentId` makes recording idempotent under webhook + return-page races.
+model CouponRedemption {
+  id             String   @id @default(cuid())
+  couponId       String
+  userId         String
+  paymentId      String   @unique
+  amountOffMinor Int
+  createdAt      DateTime @default(now())
+
+  coupon  Coupon  @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([couponId, userId])
+  @@map("coupon_redemptions")
 }
 
 model Refund {
@@ -1288,6 +1376,39 @@ model Entitlement {
   @@index([userId, feature, status])
   @@index([status, expiresAt])
   @@map("entitlements")
+}
+
+/// A membership bought for someone else. The buyer pays through the normal
+/// checkout; fulfillment creates this row instead of activating the buyer's
+/// access. The recipient redeems the code from their own signed-in account and
+/// only then do subscription + entitlements get created for them.
+model GiftMembership {
+  id             String     @id @default(cuid())
+  /// High-entropy, URL-safe redemption code (normalized uppercase).
+  code           String     @unique
+  purchaserId    String
+  paymentId      String     @unique
+  planId         String
+  recipientEmail String
+  recipientName  String?
+  message        String?
+  status         GiftStatus @default(PENDING)
+  purchasedAt    DateTime?
+  redeemedById   String?
+  redeemedAt     DateTime?
+  /// Redemption deadline; an unclaimed gift expires after this moment.
+  expiresAt      DateTime
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  purchaser  User           @relation("GiftPurchaser", fields: [purchaserId], references: [id], onDelete: Cascade)
+  redeemedBy User?          @relation("GiftRedeemer", fields: [redeemedById], references: [id], onDelete: SetNull)
+  payment    Payment        @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  plan       MembershipPlan @relation(fields: [planId], references: [id])
+
+  @@index([recipientEmail, status])
+  @@index([status, expiresAt])
+  @@map("gift_memberships")
 }
 
 // ---------------------------------------------------------------------------

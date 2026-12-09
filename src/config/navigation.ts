@@ -14,13 +14,28 @@ export interface NavItem {
 export const MARKETING_NAV: readonly NavItem[] = [
   { label: "Academy", href: "/academy", title: "Course catalog and learning paths" },
   { label: "Resources", href: "/resources", title: "Free educational articles" },
-  { label: "Trading Tools", href: "/tools", title: "Practice technology: Market Lab, journal, calculators" },
+  {
+    label: "Trading Tools",
+    href: "/tools",
+    title: "Practice technology: Market Lab, journal, calculators",
+  },
   { label: "Pricing", href: "/pricing" },
   { label: "About", href: "/about" },
 ] as const;
 
 export interface NavSection {
-  id: "main" | "secondary" | "learning" | "mentorship" | "instructors" | "live" | "journal" | "ai" | "tutor" | "workspace" | "teaching";
+  id:
+    | "main"
+    | "secondary"
+    | "learning"
+    | "mentorship"
+    | "instructors"
+    | "live"
+    | "journal"
+    | "ai"
+    | "tutor"
+    | "workspace"
+    | "teaching";
   /** Sidebar group heading. Defaults to "Academy" for `main`, "Account" otherwise. */
   label?: string;
   /** Section is only rendered for accounts at or above this role. */
@@ -40,9 +55,17 @@ export const DASHBOARD_NAV: readonly NavSection[] = [
       { label: "News", href: "/dashboard/news", title: "High-impact EUR/USD economic calendar" },
       { label: "Trading Journal", href: "/dashboard/journal" },
       { label: "Strategy Lab", href: "/dashboard/journal/strategies" },
-      { label: "AI Tutor", href: "/dashboard/tutor", title: "Learn the market. Master your process." },
+      {
+        label: "AI Tutor",
+        href: "/dashboard/tutor",
+        title: "Learn the market. Master your process.",
+      },
       { label: "Community", href: "/community" },
-      { label: "Resources", href: "/resources", title: "Free educational articles (public library)" },
+      {
+        label: "Resources",
+        href: "/resources",
+        title: "Free educational articles (public library)",
+      },
     ],
   },
   {
@@ -64,7 +87,11 @@ export const DASHBOARD_NAV: readonly NavSection[] = [
   {
     id: "learning",
     items: [
-      { label: "My Learning", href: "/dashboard/learning", title: "Roadmap, progress, skills and study habits" },
+      {
+        label: "My Learning",
+        href: "/dashboard/learning",
+        title: "Roadmap, progress, skills and study habits",
+      },
       { label: "Roadmap", href: "/dashboard/learning/roadmap" },
       { label: "Skills", href: "/dashboard/learning/skills" },
       { label: "Achievements", href: "/dashboard/learning/achievements" },
@@ -77,7 +104,11 @@ export const DASHBOARD_NAV: readonly NavSection[] = [
   {
     id: "live",
     items: [
-      { label: "Live Overview", href: "/dashboard/live", title: "Upcoming classes, webinars and sessions" },
+      {
+        label: "Live Overview",
+        href: "/dashboard/live",
+        title: "Upcoming classes, webinars and sessions",
+      },
       { label: "All Sessions", href: "/dashboard/live/sessions" },
       { label: "Calendar", href: "/dashboard/live/calendar" },
       { label: "My Sessions", href: "/dashboard/live/my-sessions" },
@@ -89,7 +120,11 @@ export const DASHBOARD_NAV: readonly NavSection[] = [
   {
     id: "journal",
     items: [
-      { label: "Journal Overview", href: "/dashboard/journal", title: "Your trading journal at a glance" },
+      {
+        label: "Journal Overview",
+        href: "/dashboard/journal",
+        title: "Your trading journal at a glance",
+      },
       { label: "Trades", href: "/dashboard/journal/trades" },
       { label: "Analytics", href: "/dashboard/journal/analytics" },
       { label: "Calendar", href: "/dashboard/journal/calendar" },
@@ -101,7 +136,11 @@ export const DASHBOARD_NAV: readonly NavSection[] = [
   {
     id: "ai",
     items: [
-      { label: "AI Journal Assistant", href: "/dashboard/ai-journal", title: "Evidence-based AI analysis of your journal" },
+      {
+        label: "AI Journal Assistant",
+        href: "/dashboard/ai-journal",
+        title: "Evidence-based AI analysis of your journal",
+      },
       { label: "AI Chat", href: "/dashboard/ai-journal/chat" },
       { label: "AI Insights", href: "/dashboard/ai-journal/insights" },
       { label: "AI Reviews", href: "/dashboard/ai-journal/reviews" },
@@ -111,7 +150,11 @@ export const DASHBOARD_NAV: readonly NavSection[] = [
   {
     id: "tutor",
     items: [
-      { label: "AI Tutor", href: "/dashboard/tutor", title: "Learn the market. Master your process." },
+      {
+        label: "AI Tutor",
+        href: "/dashboard/tutor",
+        title: "Learn the market. Master your process.",
+      },
       { label: "Tutor Chat", href: "/dashboard/tutor/chat" },
       { label: "Topic Library", href: "/dashboard/tutor/topics" },
       { label: "Practice Quiz", href: "/dashboard/tutor/quiz" },
@@ -172,6 +215,8 @@ export const ADMIN_NAV: readonly NavItem[] = [
   { label: "Categories", href: "/admin/categories" },
   { label: "Instructors", href: "/admin/instructors" },
   { label: "Memberships", href: "/admin/memberships" },
+  { label: "Coupons", href: "/admin/memberships/coupons" },
+  { label: "Gifts", href: "/admin/memberships/gifts" },
   { label: "Subscriptions", href: "/admin/subscriptions" },
   { label: "Payments", href: "/admin/payments" },
   { label: "Revenue", href: "/admin/revenue" },

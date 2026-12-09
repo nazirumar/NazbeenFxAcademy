@@ -19,20 +19,35 @@ export const metadata = { title: "Checkout — Nazbeen Academy" };
 export default async function CheckoutPage(props: PageProps<"/checkout/[planSlug]">) {
   const user = await requireAuthenticatedUser("/pricing");
   const { planSlug } = await props.params;
+  const search = await props.searchParams;
+  const couponPrefill = typeof search.coupon === "string" ? search.coupon : undefined;
+  const giftDefault = search.gift === "1";
 
   const plan = await db.membershipPlan.findUnique({
     where: { slug: planSlug },
     select: {
-      id: true, slug: true, name: true, description: true, currency: true,
-      amountMinor: true, promoAmountMinor: true, promoStartsAt: true, promoEndsAt: true,
-      interval: true, features: true, status: true, isPublic: true,
+      id: true,
+      slug: true,
+      name: true,
+      description: true,
+      currency: true,
+      amountMinor: true,
+      promoAmountMinor: true,
+      promoStartsAt: true,
+      promoEndsAt: true,
+      interval: true,
+      features: true,
+      status: true,
+      isPublic: true,
     },
   });
   if (!plan || plan.status !== "ACTIVE" || !plan.isPublic) notFound();
 
   const price = effectivePrice(plan);
   const { periodDays } = intervalDetails(plan.interval);
-  const features = Array.isArray(plan.features) ? (plan.features.filter((f) => typeof f === "string") as string[]) : [];
+  const features = Array.isArray(plan.features)
+    ? (plan.features.filter((f) => typeof f === "string") as string[])
+    : [];
 
   // No purchasable price configured yet (e.g. Pro before the price is set
   // by an admin) — honest state, nothing invented.
@@ -52,7 +67,9 @@ export default async function CheckoutPage(props: PageProps<"/checkout/[planSlug
             <div>
               <p className="text-sm font-semibold text-foreground">{plan.name}</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                {plan.interval === "ONE_TIME" ? "One-time purchase" : `Billed ${plan.interval.toLowerCase()}`}
+                {plan.interval === "ONE_TIME"
+                  ? "One-time purchase"
+                  : `Billed ${plan.interval.toLowerCase()}`}
                 {periodDays > 0 ? ` · every ${periodDays} days` : ""}
               </p>
             </div>
@@ -64,7 +81,10 @@ export default async function CheckoutPage(props: PageProps<"/checkout/[planSlug
                   </p>
                   {price.usingPromo ? (
                     <p className="text-xs text-muted-foreground">
-                      <span className="line-through">{formatMinor(plan.amountMinor, plan.currency)}</span> promotional price
+                      <span className="line-through">
+                        {formatMinor(plan.amountMinor, plan.currency)}
+                      </span>{" "}
+                      promotional price
                     </p>
                   ) : null}
                 </>
@@ -86,8 +106,11 @@ export default async function CheckoutPage(props: PageProps<"/checkout/[planSlug
           {purchasable ? (
             <CheckoutSummary
               planSlug={plan.slug}
-              amountLabel={formatMinor(price.amountMinor, plan.currency)}
+              currency={plan.currency}
+              listAmountMinor={price.amountMinor}
               recurring={plan.interval !== "ONE_TIME"}
+              couponPrefill={couponPrefill}
+              giftDefault={giftDefault}
             />
           ) : (
             <p className="rounded-lg border border-border bg-secondary/40 px-4 py-3 text-sm text-muted-foreground">
@@ -97,9 +120,12 @@ export default async function CheckoutPage(props: PageProps<"/checkout/[planSlug
           )}
 
           <p className="text-xs text-muted-foreground">
-            By continuing you agree that recurring plans renew automatically until cancelled, and
-            that cancellation keeps access until the end of the paid period. Full details on the{" "}
-            <Link href="/pricing" className="text-primary underline-offset-4 hover:underline">pricing page</Link>.
+            By continuing you agree that recurring plans renew on the terms shown above, and that
+            cancellation keeps access until the end of the paid period. Full details on the{" "}
+            <Link href="/pricing" className="text-primary underline-offset-4 hover:underline">
+              pricing page
+            </Link>
+            .
           </p>
         </CardContent>
       </Card>
