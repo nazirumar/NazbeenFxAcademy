@@ -13,14 +13,19 @@ import { DeleteAccountForm } from "@/components/dashboard/delete-account-form";
 import { PreferencesForm } from "@/components/dashboard/preferences-form";
 import { RevokeSessionsButton } from "@/components/dashboard/revoke-sessions-button";
 import { SettingsSection } from "@/components/dashboard/settings-section";
+import { TwoFactorSettings } from "@/components/dashboard/two-factor-settings";
 import { getOrCreatePreferences } from "@/modules/users/service";
+import { getTwoFactorSummary } from "@/modules/auth/two-factor";
 import { ROLE_LABELS } from "@/modules/auth/roles";
 
 export const metadata = { title: "Settings — Nazbeen Academy" };
 
 export default async function SettingsPage() {
   const user = await requireAuthenticatedUser("/dashboard/settings");
-  const preferences = await getOrCreatePreferences(user.id);
+  const [preferences, twoFactor] = await Promise.all([
+    getOrCreatePreferences(user.id),
+    getTwoFactorSummary(user.id),
+  ]);
 
   const prefValues = {
     theme: preferences.theme,
@@ -140,6 +145,14 @@ export default async function SettingsPage() {
               Because sessions are signed tokens rather than server-side records, individual
               other-device sessions cannot be listed — “sign out everywhere” invalidates all of them.
             </p>
+          </div>
+          <div className="border-t border-border pt-5">
+            <h3 className="mb-3 text-sm font-medium text-foreground">Two-factor authentication</h3>
+            <TwoFactorSettings
+              enabled={twoFactor.enabled}
+              confirmedAt={twoFactor.confirmedAt?.toISOString() ?? null}
+              recoveryCodesRemaining={twoFactor.recoveryCodesRemaining}
+            />
           </div>
           <div className="border-t border-border pt-5">
             <h3 className="mb-3 text-sm font-medium text-foreground">Update password</h3>

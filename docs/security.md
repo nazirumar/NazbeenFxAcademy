@@ -14,6 +14,23 @@
   hop), implemented in `src/lib/rate-limit.ts`. In-memory and single-instance — documented
   limitation; horizontal deployments need a shared store (Redis) before scaling.
 - Login rejects non-`ACTIVE` accounts silently (same error as bad credentials).
+- **Two-factor authentication (optional TOTP)** — `src/modules/auth/two-factor.ts`:
+  - Users enrol from Settings → Security; nothing is forced on any role.
+  - The shared secret is encrypted at rest with **AES-256-GCM** (`src/lib/security/secret-box.ts`,
+    key derived via HKDF from `TOTP_ENCRYPTION_KEY`, falling back to `AUTH_SECRET`). Recovery codes
+    are 75-bit, shown once, and stored only as peppered HMAC-SHA256 digests.
+  - Login is two-step: the password step creates a short-lived `two_factor_challenges` row plus a
+    signed HttpOnly cookie; a session is only issued after a valid TOTP code (replay-protected via
+    `lastUsedStep`, ±1 window) or an unused recovery code. Auth.js consumes a one-time ticket, so a
+    stolen password alone is useless.
+  - Google sign-in is refused (`/login?error=TwoFactorRequired`) for accounts with a confirmed
+    authenticator so the second factor cannot be bypassed.
+  - Enable/disable/regenerate events are audited, notified in-app and emailed.
+- **Contact form**: every submission is persisted in `contact_messages` **before** any email
+  attempt, so nothing is lost when email is unconfigured or failing. Operator alerts go to
+  `CONTACT_INBOX_EMAIL` (or the platform support setting) with `reply_to` set to the visitor; RFC
+  2606 placeholder addresses are ignored rather than silently pretending delivery. Staff read and
+  triage messages at Admin → Messages.
 
 ## Authorization (RBAC)
 

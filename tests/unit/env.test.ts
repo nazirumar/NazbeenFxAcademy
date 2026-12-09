@@ -88,6 +88,18 @@ describe("parseEnv", () => {
     expect(env.LOG_LEVEL).toBe("debug");
   });
 
+  it("treats blank optional 2FA and contact variables as unset", () => {
+    const env = parseEnv({ ...baseEnv, TOTP_ENCRYPTION_KEY: "", CONTACT_INBOX_EMAIL: "" });
+    expect(env.TOTP_ENCRYPTION_KEY).toBeUndefined();
+    expect(env.CONTACT_INBOX_EMAIL).toBeUndefined();
+  });
+
+  it("still rejects a malformed CONTACT_INBOX_EMAIL", () => {
+    expect(() => parseEnv({ ...baseEnv, CONTACT_INBOX_EMAIL: "not-an-address" })).toThrow(
+      EnvValidationError,
+    );
+  });
+
   it("accepts both Google OAuth variable namings and keeps them optional", () => {
     const withoutGoogle = parseEnv(baseEnv);
     expect(withoutGoogle.AUTH_GOOGLE_ID).toBeUndefined();

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -36,6 +36,7 @@ export function ContactForm() {
     mode: "onTouched",
     defaultValues: { name: "", email: "", subject: "", message: "", company: "" },
   });
+  const selectedSubject = useWatch({ control: form.control, name: "subject" });
 
   const errorFor = (field: keyof ContactFormValues) =>
     form.formState.errors[field]?.message ??
@@ -98,7 +99,7 @@ export function ContactForm() {
         <FieldLabel htmlFor="contact-subject">Subject</FieldLabel>
         <input type="hidden" {...form.register("subject")} />
         <Select
-          value={form.watch("subject")}
+          value={selectedSubject}
           onValueChange={(value) => {
             form.setValue("subject", value, { shouldValidate: true });
           }}
@@ -131,8 +132,8 @@ export function ContactForm() {
         />
         <FieldError>{errorFor("message")}</FieldError>
         <p className="text-xs text-muted-foreground">
-          20–5000 characters. We answer serious inquiries by email once support infrastructure is
-          complete.
+          20–5000 characters. Every message is saved to the academy inbox; replies go to the address
+          you enter here.
         </p>
       </Field>
 

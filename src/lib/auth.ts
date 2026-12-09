@@ -6,7 +6,8 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
-import { verifyPassword } from "@/lib/security/password";
+import { verifyPassword, DUMMY_PASSWORD_HASH } from "@/lib/security/password";
+import { consumeLoginTicket } from "@/modules/auth/two-factor";
 import { shouldUseSecureCookies } from "@/lib/session-cookie";
 import { loginSchema } from "@/modules/auth/schemas";
 import { isSuperuserEmail } from "@/modules/auth/superuser";
@@ -29,9 +30,6 @@ import type { JWT } from "next-auth/jwt";
  * re-checked against the database on every request so password changes,
  * resets and email changes invalidate existing JWTs immediately.
  */
-
-// Precomputed bcrypt hash of random junk — never matches a real password.
-const DUMMY_HASH = "$2b$12$h5EkYbNhfYnqhO140UA2qu7VZIa1G9TafcuPwl4LU0lmj2oXZiyfy";
 
 const log = logger.child("auth");
 
@@ -78,9 +76,42 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: {},
         password: {},
         remember: {},
+        // One-time ticket minted after a verified TOTP/recovery code. When
+        // present it replaces email/password for this call (see authorize).
+        ticket: {},
       },
       authorize: async (credentials) => {
         const remember = credentials?.remember === "true";
+
+        // Step two of a two-factor login: the ticket was signed by the server
+        // after the code verified, and consuming it here is one-time only.
+        if (typeof credentials?.ticket === "string" && credentials.ticket.length > 0) {
+          const consumed = await consumeLoginTicket(credentials.ticket);
+          if (!consumed) return null;
+          const user = await db.user.findUnique({
+            where: { id: consumed.userId },
+            select: {
+              id: true,
+              email: true,
+              name: true,
+              image: true,
+              role: true,
+              status: true,
+              sessionVersion: true,
+            },
+          });
+          if (!user || user.status !== "ACTIVE") return null;
+          return {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            image: user.image,
+            role: user.role as Role,
+            status: user.status,
+            sessionVersion: user.sessionVersion,
+            remember: consumed.remember,
+          };
+        }
 
         const parsed = loginSchema.safeParse(credentials);
         if (!parsed.success) return null;
@@ -97,10 +128,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             role: true,
             status: true,
             sessionVersion: true,
+            twoFactor: { select: { confirmedAt: true } },
           },
         });
 
-        const passwordHash = user?.passwordHash ?? DUMMY_HASH;
+        const passwordHash = user?.passwordHash ?? DUMMY_PASSWORD_HASH;
         const passwordValid = await verifyPassword(password, passwordHash);
 
         // Uniform rejection: missing user, missing credentials provider link,
@@ -126,6 +158,23 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             userEmail: user.email,
             subject: user.email.slice(0, 64),
             detail: "Sign-in attempt on a non-active account",
+          });
+          return null;
+        }
+
+        // Defence in depth: the login action already stops at a challenge, but
+        // a direct POST to the Auth.js callback must not mint a session for an
+        // account that still owes its second factor. Only a one-time ticket
+        // (minted after the code verified) can sign such a user in.
+        if (user.twoFactor?.confirmedAt) {
+          const { recordSecurityEvent } = await import("@/modules/admin/observability");
+          await recordSecurityEvent({
+            kind: "LOGIN_FAILURE",
+            severity: "WARNING",
+            userId: user.id,
+            userEmail: user.email,
+            subject: user.email.slice(0, 64),
+            detail: "Password sign-in refused: authenticator code required",
           });
           return null;
         }
@@ -180,6 +229,28 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             detail: "Google sign-in attempt on a non-active account",
           });
           return false;
+        }
+
+        // A confirmed authenticator must not be bypassable through an OAuth
+        // provider. Send the user back to the password + code flow instead of
+        // silently downgrading their second factor.
+        if (existing) {
+          const twoFactor = await db.userTwoFactor.findUnique({
+            where: { userId: existing.id },
+            select: { confirmedAt: true },
+          });
+          if (twoFactor?.confirmedAt) {
+            const { recordSecurityEvent } = await import("@/modules/admin/observability");
+            await recordSecurityEvent({
+              kind: "LOGIN_FAILURE",
+              severity: "INFO",
+              userId: existing.id,
+              userEmail: email,
+              subject: email.slice(0, 64),
+              detail: "Google sign-in blocked: the account requires its authenticator code",
+            });
+            return "/login?error=TwoFactorRequired";
+          }
         }
       }
       return true;

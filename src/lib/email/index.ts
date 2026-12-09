@@ -21,6 +21,8 @@ export interface OutgoingEmail {
   subject: string;
   text: string;
   html?: string;
+  /** Optional Reply-To (e.g. a contact-form submitter's address). */
+  replyTo?: string;
 }
 
 export interface EmailSendResult {
@@ -79,6 +81,7 @@ class ResendEmailProvider implements EmailProvider {
           subject: email.subject,
           text: email.text,
           ...(email.html ? { html: email.html } : {}),
+          ...(email.replyTo ? { reply_to: email.replyTo } : {}),
         }),
       });
       const payload = (await response.json().catch(() => null)) as {
@@ -108,6 +111,11 @@ class ResendEmailProvider implements EmailProvider {
 export const emailProvider: EmailProvider = env.RESEND_API_KEY
   ? new ResendEmailProvider(env.RESEND_API_KEY)
   : new NoOpEmailProvider();
+
+/** Whether a real transport is configured — used for honest UI copy. */
+export function emailConfigured(): boolean {
+  return Boolean(env.RESEND_API_KEY);
+}
 
 /**
  * Sends a transactional email through the provider. `devLink` (e.g. the

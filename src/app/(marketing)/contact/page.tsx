@@ -21,7 +21,7 @@ const expectations = [
   {
     icon: Mail,
     title: "What happens to your message",
-    body: "Every submission is recorded server-side. When email delivery is configured it is also sent to the operator; otherwise it stays in the server log — nothing is silently discarded.",
+    body: "Every submission is saved to the academy inbox immediately. When email delivery is configured the operator is also notified by email — either way, your message is kept and readable by the team.",
   },
   {
     icon: ShieldCheck,

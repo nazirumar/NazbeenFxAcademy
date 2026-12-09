@@ -31,11 +31,13 @@ status board and per-phase details live in [docs/roadmap.md](docs/roadmap.md).
 ## Platform features (shipped)
 
 - **Public website** — academy catalog (`/academy`), resources, tools, pricing, legal and
-  contact pages, all with honest availability states (no dead buttons, no fake data).
+  contact pages, all with honest availability states (no dead buttons, no fake data). Contact
+  submissions are persisted in the database before any email attempt and triaged at
+  Admin → Messages.
 - **Auth & workspace** — registration, login with remember-me, forgot/reset password, email
   verification, email/password change, account deletion; anti-enumeration uniform responses;
-  student dashboard with real stats, study-time tracking (server-side anti-inflation) and
-  notification center.
+  optional TOTP two-factor authentication with single-use recovery codes; student dashboard with
+  real stats, study-time tracking (server-side anti-inflation) and notification center.
 - **Course engine** — modules, lessons, enrollments, quizzes and instructor grading;
   published-course catalog with enrollment lifecycle.
 - **Billing & memberships** — Paystack checkout, subscription plans, webhook-driven

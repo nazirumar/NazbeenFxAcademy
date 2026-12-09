@@ -14,6 +14,9 @@ Validated at runtime by `src/lib/env.ts` (Zod). Server-only values are never sen
 | Variable | Enables | When unset |
 |---|---|---|
 | `RESEND_API_KEY` | Email transport | email no-op; UI states "not configured" truthfully |
+| `EMAIL_FROM` | Sender identity for outbound email | provider default/sender identity required by Resend |
+| `CONTACT_INBOX_EMAIL` | Recipient of contact-form alerts | messages are still stored and readable in Admin → Messages; no alert email |
+| `TOTP_ENCRYPTION_KEY` | At-rest key for 2FA secrets | falls back to `AUTH_SECRET` (rotating `AUTH_SECRET` invalidates enrolled authenticators) |
 | `PAYSTACK_SECRET_KEY` + `PAYSTACK_PUBLIC_KEY` | Billing/webhooks | billing init/verify unavailable |
 | AI provider key (`ZAI_API_KEY`/`OPENAI_API_KEY` per provider docs) | AI tutor/journal generation | AI features show truthful "no provider configured" |
 | `STORAGE_BUCKET` (+ keys) | Object storage | local storage fallback |

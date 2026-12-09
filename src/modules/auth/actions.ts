@@ -1,24 +1,25 @@
 "use server";
 
 import { AuthError } from "next-auth";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { signIn, signOut, googleOAuthEnabled } from "@/lib/auth";
 import { db } from "@/lib/db";
-import {
-  passwordResetEmail,
-  securityAlertEmail,
-  sendEmail,
-  verificationEmail,
-} from "@/lib/email";
+import { env } from "@/lib/env";
+import { passwordResetEmail, securityAlertEmail, sendEmail, verificationEmail } from "@/lib/email";
 import { logger } from "@/lib/logger";
 import { createNotification } from "@/lib/notifications";
 import { AUTH_RATE_LIMITS, rateLimit } from "@/lib/rate-limit";
-import { hashPassword } from "@/lib/security/password";
+import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from "@/lib/security/password";
+import { shouldUseSecureCookies } from "@/lib/session-cookie";
+import { verifyTwoFactorTicket } from "@/lib/security/two-factor-ticket";
 import {
-  generateToken,
-  hashToken,
-  TOKEN_TTL_SECONDS,
-} from "@/lib/tokens";
+  TWO_FACTOR_CHALLENGE_TTL_MS,
+  createLoginChallenge,
+  issueSessionTicket,
+  verifyLoginChallenge,
+} from "@/modules/auth/two-factor";
+import { generateToken, hashToken, TOKEN_TTL_SECONDS } from "@/lib/tokens";
 import { writeAudit } from "@/lib/audit";
 import {
   forgotPasswordSchema,
@@ -97,8 +98,16 @@ export async function registerAction(
         },
         select: { id: true },
       });
-      { const { recordSecurityEvent } = await import("@/modules/admin/observability");
-        await recordSecurityEvent({ kind: "USER_REGISTERED", severity: "INFO", userId: user.id, userEmail: parsed.data.email, subject: parsed.data.email.slice(0, 64) }); }
+      {
+        const { recordSecurityEvent } = await import("@/modules/admin/observability");
+        await recordSecurityEvent({
+          kind: "USER_REGISTERED",
+          severity: "INFO",
+          userId: user.id,
+          userEmail: parsed.data.email,
+          subject: parsed.data.email.slice(0, 64),
+        });
+      }
 
       // Single-use, hashed verification token (24 h).
       const { token, tokenHash } = generateToken();
@@ -162,7 +171,25 @@ function verificationBaseUrl(): string {
 // Login / logout
 // ---------------------------------------------------------------------------
 
-export async function loginAction(_prevState: FormState, formData: FormData): Promise<FormState> {
+/** Cookie carrying the signed pending two-factor challenge (HttpOnly). */
+const TWO_FACTOR_COOKIE = "nz_2fa";
+
+function twoFactorCookieOptions() {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    path: "/",
+    secure: shouldUseSecureCookies(env.AUTH_URL, env.NODE_ENV),
+    maxAge: Math.floor(TWO_FACTOR_CHALLENGE_TTL_MS / 1000),
+  };
+}
+
+export type LoginFormState = FormState | { status: "two_factor"; message: string };
+
+export async function loginAction(
+  _prevState: LoginFormState,
+  formData: FormData,
+): Promise<LoginFormState> {
   const limit = rateLimit(await clientKey("login"), AUTH_RATE_LIMITS.login);
   if (!limit.allowed) {
     return {
@@ -186,11 +213,68 @@ export async function loginAction(_prevState: FormState, formData: FormData): Pr
 
   const redirectTo = safeCallbackUrl(formData.get("callbackUrl"));
   const remember = formData.get("remember") === "on" || formData.get("remember") === "true";
+  const { email, password } = parsed.data;
+
+  // Verify the password before deciding whether a second factor is needed.
+  // The same dummy-hash comparison keeps timing uniform for unknown accounts.
+  const candidate = await db.user.findUnique({
+    where: { email },
+    select: {
+      id: true,
+      email: true,
+      passwordHash: true,
+      status: true,
+      twoFactor: { select: { confirmedAt: true } },
+    },
+  });
+  const passwordValid = await verifyPassword(
+    password,
+    candidate?.passwordHash ?? DUMMY_PASSWORD_HASH,
+  );
+
+  const { recordSecurityEvent } = await import("@/modules/admin/observability");
+
+  if (!candidate || !candidate.passwordHash || !passwordValid) {
+    await recordSecurityEvent({
+      kind: "LOGIN_FAILURE",
+      severity: "INFO",
+      userEmail: email,
+      subject: email.slice(0, 64),
+      detail: "Failed credentials sign-in (reason withheld)",
+    });
+    return { status: "error", message: "Invalid email or password." };
+  }
+
+  if (candidate.status !== "ACTIVE") {
+    await recordSecurityEvent({
+      kind: "LOGIN_FAILURE",
+      severity: "WARNING",
+      userId: candidate.id,
+      userEmail: candidate.email,
+      subject: candidate.email.slice(0, 64),
+      detail: "Sign-in attempt on a non-active account",
+    });
+    return { status: "error", message: "Invalid email or password." };
+  }
+
+  const jar = await cookies();
+
+  if (candidate.twoFactor?.confirmedAt) {
+    const challenge = await createLoginChallenge(candidate.id, remember);
+    jar.set(TWO_FACTOR_COOKIE, challenge.ticket, twoFactorCookieOptions());
+    return {
+      status: "two_factor",
+      message: "Enter the 6-digit code from your authenticator app, or an unused recovery code.",
+    };
+  }
+
+  // A stale challenge from an abandoned attempt must not survive a fresh login.
+  jar.delete(TWO_FACTOR_COOKIE);
 
   try {
     await signIn("credentials", {
-      email: parsed.data.email,
-      password: parsed.data.password,
+      email,
+      password,
       remember: remember ? "true" : "false",
       redirectTo,
     });
@@ -200,6 +284,61 @@ export async function loginAction(_prevState: FormState, formData: FormData): Pr
     if (error instanceof AuthError) {
       log.warn("failed login attempt");
       return { status: "error", message: "Invalid email or password." };
+    }
+    throw error;
+  }
+
+  return { status: "idle" };
+}
+
+/**
+ * Second login step. The pending challenge is bound to a signed, HttpOnly
+ * cookie; the code is checked against the encrypted TOTP secret or an unused
+ * recovery code. On success a one-time ticket is handed to Auth.js, which
+ * issues the session in `authorize()`.
+ */
+export async function twoFactorLoginAction(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const limit = rateLimit(await clientKey("two-factor-login"), AUTH_RATE_LIMITS.twoFactorLogin);
+  if (!limit.allowed) {
+    return {
+      status: "error",
+      message: `Too many attempts. Please try again in ${limit.retryAfterSeconds} seconds.`,
+    };
+  }
+
+  const jar = await cookies();
+  const rawTicket = jar.get(TWO_FACTOR_COOKIE)?.value;
+  const payload = rawTicket ? verifyTwoFactorTicket(rawTicket, env.AUTH_SECRET) : null;
+  if (!payload) {
+    jar.delete(TWO_FACTOR_COOKIE);
+    return { status: "error", message: "This sign-in attempt expired. Enter your password again." };
+  }
+
+  const code = String(formData.get("code") ?? "").trim();
+  if (!code) {
+    return { status: "error", message: "Enter the code from your authenticator app." };
+  }
+
+  const result = await verifyLoginChallenge(payload.challengeId, payload.userId, code);
+  if (!result.ok) {
+    if (!result.retry) jar.delete(TWO_FACTOR_COOKIE);
+    return { status: "error", message: result.message };
+  }
+
+  jar.delete(TWO_FACTOR_COOKIE);
+
+  try {
+    await signIn("credentials", {
+      ticket: issueSessionTicket(payload.challengeId, payload.userId),
+      redirectTo: safeCallbackUrl(formData.get("callbackUrl")),
+    });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      log.warn("two-factor login rejected by auth layer");
+      return { status: "error", message: "Sign-in could not be completed. Try again." };
     }
     throw error;
   }
@@ -344,7 +483,13 @@ export async function resetPasswordAction(
 
   const record = await db.passwordResetToken.findUnique({
     where: { tokenHash },
-    select: { id: true, userId: true, expiresAt: true, usedAt: true, user: { select: { email: true, name: true } } },
+    select: {
+      id: true,
+      userId: true,
+      expiresAt: true,
+      usedAt: true,
+      user: { select: { email: true, name: true } },
+    },
   });
 
   if (!record || record.usedAt || record.expiresAt <= new Date()) {
@@ -451,7 +596,11 @@ export async function verifyEmailAction(
     await db.$transaction([
       db.user.update({
         where: { id: record.userId },
-        data: { email: record.pendingEmail, emailVerified: new Date(), sessionVersion: { increment: 1 } },
+        data: {
+          email: record.pendingEmail,
+          emailVerified: new Date(),
+          sessionVersion: { increment: 1 },
+        },
       }),
       db.emailVerificationToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
     ]);
@@ -472,8 +621,15 @@ export async function verifyEmailAction(
     }),
     db.emailVerificationToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
   ]);
-  { const { recordSecurityEvent } = await import("@/modules/admin/observability");
-    await recordSecurityEvent({ kind: "EMAIL_VERIFIED", severity: "INFO", userId: record.userId, subject: record.userId.slice(0, 64) }); }
+  {
+    const { recordSecurityEvent } = await import("@/modules/admin/observability");
+    await recordSecurityEvent({
+      kind: "EMAIL_VERIFIED",
+      severity: "INFO",
+      userId: record.userId,
+      subject: record.userId.slice(0, 64),
+    });
+  }
 
   redirect("/dashboard?emailVerified=1");
 }

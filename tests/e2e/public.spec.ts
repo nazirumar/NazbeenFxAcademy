@@ -68,9 +68,7 @@ test.describe("navigation", () => {
   test("old /courses route redirects to /academy", async ({ page }) => {
     await page.goto("/courses");
     await expect(page).toHaveURL(/\/academy$/);
-    await expect(
-      page.getByRole("heading", { name: "The Academy", level: 1 }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "The Academy", level: 1 })).toBeVisible();
   });
 });
 
@@ -92,7 +90,9 @@ test.describe("academy catalog", () => {
     await page.goto("/academy");
     await expect(page.getByRole("heading", { name: "The Academy", level: 1 })).toBeVisible();
     // Forex Foundations is the seeded published demo course.
-    await expect(page.getByRole("heading", { name: "Forex Foundations", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Forex Foundations", exact: true }),
+    ).toBeVisible();
     // Planned courses appear in a dedicated "in development" section.
     for (const title of ["Price Action Mastery", "ICT Concepts", "Risk Management Essentials"]) {
       await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
@@ -102,22 +102,28 @@ test.describe("academy catalog", () => {
 
   test("search filters the published catalog via URL params", async ({ page }) => {
     await page.goto("/academy?q=foundations");
-    await expect(page.getByRole("heading", { name: "Forex Foundations", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Forex Foundations", exact: true }),
+    ).toBeVisible();
     await page.goto("/academy?q=zzz-nothing");
     await expect(page.getByText("No courses match these filters yet.")).toBeVisible();
   });
 
   test("category filter narrows the published catalog", async ({ page }) => {
     await page.goto("/academy?category=forex-foundations");
-    await expect(page.getByRole("heading", { name: "Forex Foundations", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Price Action Mastery", exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "Forex Foundations", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Price Action Mastery", exact: true }),
+    ).toHaveCount(0);
   });
 
-  test("course detail renders objectives, curriculum and free enrollment", async ({
-    page,
-  }) => {
+  test("course detail renders objectives, curriculum and free enrollment", async ({ page }) => {
     await page.goto("/academy/forex-foundations");
-    await expect(page.getByRole("heading", { name: "What you will learn", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "What you will learn", exact: true }),
+    ).toBeVisible();
     await expect(page.getByRole("heading", { name: "Curriculum", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /enroll for free/i })).toBeVisible();
     await expect(page.getByText(/development seed curriculum/i).first()).toBeVisible();
@@ -150,7 +156,9 @@ test.describe("resources", () => {
 });
 
 test.describe("tools, pricing, faq, legal", () => {
-  test("tools page shows five live tools and honest coming-soon roadmap states", async ({ page }) => {
+  test("tools page shows five live tools and honest coming-soon roadmap states", async ({
+    page,
+  }) => {
     await page.goto("/tools");
     // Phase 06: five live tool cards link to real implementations.
     for (const name of [
@@ -210,6 +218,8 @@ test.describe("tools, pricing, faq, legal", () => {
 });
 
 test.describe("contact form", () => {
+  const withDb = process.env.E2E_WITH_DB === "1";
+
   test("blocks empty submission with field errors", async ({ page }) => {
     await page.goto("/contact");
     await page.getByRole("button", { name: "Send message" }).click();
@@ -230,6 +240,9 @@ test.describe("contact form", () => {
   });
 
   test("accepts a valid submission and states the honest outcome", async ({ page }) => {
+    // A valid submission is persisted in `contact_messages` before any email
+    // attempt, so this case needs the database like the other DB suites.
+    test.skip(!withDb, "E2E_WITH_DB=1 is required (the submission is persisted)");
     await page.goto("/contact");
     await page.getByLabel("Name").fill("E2E Contact Test");
     await page.getByLabel("Email").fill("e2e-contact@nazbeen.test");
@@ -241,6 +254,7 @@ test.describe("contact form", () => {
         "This is an automated end-to-end test message with enough characters to pass validation.",
       );
     await page.getByRole("button", { name: "Send message" }).click();
-    await expect(page.getByText(/Your message has been received and recorded/i)).toBeVisible();
+    // Honest outcome: stored first, email notification only when configured.
+    await expect(page.getByText(/saved to the academy inbox/i)).toBeVisible();
   });
 });

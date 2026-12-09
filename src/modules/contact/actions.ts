@@ -1,12 +1,20 @@
 "use server";
 
+import { createHmac } from "node:crypto";
 import { headers } from "next/headers";
 import { z } from "zod";
-import { emailProvider } from "@/lib/email";
+import { db } from "@/lib/db";
+import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { rateLimit } from "@/lib/rate-limit";
 import { SITE } from "@/config/site";
+import { getSettingValue } from "@/modules/admin/platform";
+import {
+  CONTACT_HONEYPOT_ACKNOWLEDGEMENT,
+  contactSuccessMessage,
+  resolveContactInbox,
+} from "./inbox";
 import { contactSchema } from "./schemas";
 
 const log = logger.child("contact");
@@ -29,6 +37,12 @@ function zodFieldErrors(error: z.ZodError): Record<string, string[]> {
   return fieldErrors;
 }
 
+/** Hashes the client IP so abuse patterns stay traceable without storing PII. */
+function hashIp(ip: string): string | null {
+  if (!ip || ip === "unknown") return null;
+  return createHmac("sha256", env.AUTH_SECRET).update(ip).digest("hex").slice(0, 32);
+}
+
 export async function submitContactAction(
   _prevState: ContactState,
   formData: FormData,
@@ -36,6 +50,7 @@ export async function submitContactAction(
   const headerList = await headers();
   const forwarded = headerList.get("x-forwarded-for");
   const ip = forwarded?.split(",")[0]?.trim() || "unknown";
+  const userAgent = headerList.get("user-agent")?.slice(0, 500) ?? null;
 
   const limit = rateLimit(`contact:${ip}`, CONTACT_RATE_LIMIT);
   if (!limit.allowed) {
@@ -66,38 +81,99 @@ export async function submitContactAction(
 
   const { name, email, subject, message } = parsed.data;
 
-  // Spam protection foundation (1/2): a filled honeypot means a bot —
-  // respond identically to success so bots learn nothing, and drop it.
+  // Honeypot: a filled field means a bot. Respond success-shaped so bots learn
+  // nothing, and drop the message without storing it.
   if (formData.get("company")) {
     log.warn("contact honeypot triggered — submission dropped", { ip });
+    return { status: "success", message: CONTACT_HONEYPOT_ACKNOWLEDGEMENT };
+  }
+
+  // Persist first: the message must survive a missing or failing email
+  // transport, so nothing a visitor writes is ever lost.
+  let storedId: string;
+  try {
+    const stored = await db.contactMessage.create({
+      data: {
+        name,
+        email,
+        subject,
+        message,
+        ipHash: hashIp(ip),
+        userAgent,
+      },
+      select: { id: true },
+    });
+    storedId = stored.id;
+  } catch (error) {
+    log.error("failed to persist contact message", {
+      reason: error instanceof Error ? error.message.slice(0, 200) : "unknown",
+    });
     return {
-      status: "success",
-      message: "Thanks — your message was received and recorded.",
+      status: "error",
+      message:
+        "Your message could not be saved right now, so it was not sent. Please try again in a moment.",
     };
   }
 
-  const result = await emailProvider.send({
-    to: env.EMAIL_FROM ?? "operator@nazbeen.academy",
+  // Notify the operator at a real, routable inbox. `EMAIL_FROM` is the sender
+  // identity and must never be used as the recipient.
+  const setting = await getSettingValue("platform.support_email").catch(() => null);
+  const inbox = resolveContactInbox([env.CONTACT_INBOX_EMAIL, setting]);
+
+  if (!inbox) {
+    log.warn("contact message stored without email alert (no routable inbox configured)", {
+      contactMessageId: storedId,
+    });
+    await db.contactMessage
+      .update({
+        where: { id: storedId },
+        data: { emailStatus: "not_configured" },
+      })
+      .catch(() => undefined);
+    return { status: "success", message: contactSuccessMessage("not_configured") };
+  }
+
+  const result = await sendEmail({
+    to: inbox,
+    replyTo: email,
     subject: `[Contact] ${subject} — ${name}`,
     text: [
       `New contact form submission on ${SITE.name}:`,
       "",
       `From: ${name} <${email}>`,
       `Subject: ${subject}`,
+      `Received: ${new Date().toISOString()}`,
+      `Inbox reference: ${storedId}`,
       "",
       message,
+      "",
+      "— Reply to this email to answer the visitor directly.",
     ].join("\n"),
   });
 
-  log.info("contact message recorded", { delivered: result.delivered, provider: result.provider });
+  const outcome = result.delivered ? "delivered" : "failed";
+  await db.contactMessage
+    .update({
+      where: { id: storedId },
+      data: {
+        emailStatus: outcome,
+        emailReason: result.delivered
+          ? null
+          : (result.reason ?? "Email provider rejected the message"),
+      },
+    })
+    .catch((error) => {
+      log.warn("contact message stored but delivery state was not updated", {
+        contactMessageId: storedId,
+        reason: error instanceof Error ? error.message.slice(0, 200) : "unknown",
+      });
+    });
 
-  // Spam protection foundation (2/2): rate limited above; honeypot above;
-  // server-side validation everywhere. A shared blocklist/Redis-backed
-  // limiter arrives with the hardening phase.
-  return {
-    status: "success",
-    message: result.delivered
-      ? "Your message was sent. We reply to serious inquiries by email."
-      : "Your message has been received and recorded. Email delivery is not configured on this deployment, so it is stored in the server log for the operator — nothing was discarded.",
-  };
+  log.info("contact message recorded", {
+    contactMessageId: storedId,
+    delivered: result.delivered,
+    provider: result.provider,
+  });
+
+  return { status: "success", message: contactSuccessMessage(outcome) };
 }

@@ -58,6 +58,11 @@ function noticesFor(searchParams: Record<string, string | string[] | undefined>)
       tone: "error",
       text: "That account cannot sign in right now. If it was suspended, contact support.",
     });
+  } else if (searchParams.error === "TwoFactorRequired") {
+    notices.push({
+      tone: "error",
+      text: "Google sign-in is not available for this account because it has an authenticator app enrolled. Sign in with your email, password and 6-digit code instead.",
+    });
   } else if (searchParams.error !== undefined) {
     notices.push({
       tone: "error",

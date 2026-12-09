@@ -10,6 +10,12 @@ import bcrypt from "bcryptjs";
 
 const BCRYPT_ROUNDS = 12;
 
+/**
+ * Precomputed bcrypt hash of random junk — never matches a real password.
+ * Used so a missing account still costs a full comparison (no timing leak).
+ */
+export const DUMMY_PASSWORD_HASH = "$2b$12$h5EkYbNhfYnqhO140UA2qu7VZIa1G9TafcuPwl4LU0lmj2oXZiyfy";
+
 export async function hashPassword(plain: string): Promise<string> {
   return bcrypt.hash(plain, BCRYPT_ROUNDS);
 }

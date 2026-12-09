@@ -87,6 +87,10 @@ export const AUTH_RATE_LIMITS = {
   changePassword: { limit: 5, windowMs: 30 * 60_000 },
   changeEmail: { limit: 5, windowMs: 30 * 60_000 },
   deleteAccount: { limit: 3, windowMs: 60 * 60_000 },
+  // Second login step (authenticator/recovery code entry).
+  twoFactorLogin: { limit: 10, windowMs: 5 * 60_000 },
+  // Enrolling, disabling and regenerating recovery codes.
+  twoFactorManage: { limit: 5, windowMs: 30 * 60_000 },
 } as const;
 
 /**

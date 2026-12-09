@@ -196,6 +196,7 @@ export const ADMIN_NAV: readonly NavItem[] = [
   { label: "Webhook operations", href: "/admin/webhooks/operations" },
   { label: "Security", href: "/admin/security" },
   { label: "Notifications admin", href: "/admin/notifications" },
+  { label: "Messages", href: "/admin/messages" },
   { label: "Settings", href: "/admin/settings" },
   { label: "Feature flags", href: "/admin/feature-flags" },
   { label: "System health", href: "/admin/system/health" },

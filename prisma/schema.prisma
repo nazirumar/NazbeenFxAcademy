@@ -61,6 +61,9 @@ model User {
   notifications                    Notification[]
   passwordResetTokens              PasswordResetToken[]
   emailVerificationTokens          EmailVerificationToken[]
+  twoFactor                        UserTwoFactor?
+  twoFactorChallenges              TwoFactorChallenge[]
+  recoveryCodes                    RecoveryCode[]
   // Phase 04 — course engine
   certificates                     Certificate[]
   quizAttempts                     QuizAttempt[]
@@ -163,6 +166,7 @@ model User {
   featureFlagsCreated              FeatureFlag[]                     @relation("FeatureFlagCreators")
   featureFlagsUpdated              FeatureFlag[]                     @relation("FeatureFlagEditors")
   securityEventsReviewed           SecurityEvent[]                   @relation("SecurityEventReviewers")
+  contactMessagesHandled           ContactMessage[]                  @relation("ContactMessageHandler")
   contentReviewsDone               ContentReview[]                   @relation("ContentReviewers")
   exportJobsRequested              ExportJob[]                       @relation("ExportJobRequests")
   approvalRequestsMade             AdminApprovalRequest[]            @relation("ApprovalRequesters")
@@ -497,6 +501,92 @@ model EmailVerificationToken {
   @@map("email_verification_tokens")
 }
 
+/// TOTP second factor (optional, user-enrolled). The shared secret is
+/// AES-256-GCM encrypted at rest; `lastUsedStep` rejects a replayed code from
+/// an already-accepted time window.
+model UserTwoFactor {
+  id           String    @id @default(cuid())
+  userId       String    @unique
+  secretCipher String
+  confirmedAt  DateTime?
+  lastUsedStep BigInt?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_two_factor")
+}
+
+/// Short-lived login challenges. Lifecycle:
+/// created (password verified) -> verifiedAt (correct TOTP/recovery code) ->
+/// sessionIssuedAt (one-time ticket consumed by authorize()). Raw codes are
+/// never stored; `attempts` caps guessing.
+model TwoFactorChallenge {
+  id              String    @id @default(cuid())
+  userId          String
+  remember        Boolean   @default(false)
+  attempts        Int       @default(0)
+  expiresAt       DateTime
+  verifiedAt      DateTime?
+  sessionIssuedAt DateTime?
+  createdAt       DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+  @@map("two_factor_challenges")
+}
+
+/// Single-use recovery codes. Only an HMAC-SHA256 digest (peppered with the
+/// server secret) is stored, so a database leak cannot be replayed.
+model RecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@index([userId, usedAt])
+  @@map("recovery_codes")
+}
+
+/// Every contact-form submission, persisted before any email attempt so a
+/// message is never lost when delivery is unconfigured or failing.
+model ContactMessage {
+  id          String               @id @default(cuid())
+  name        String
+  email       String
+  subject     String
+  message     String
+  status      ContactMessageStatus @default(NEW)
+  /// HMAC-SHA256 of the client IP (never the raw address).
+  ipHash      String?
+  userAgent   String?
+  /// Outcome of the operator notification attempt: delivered | failed |
+  /// not_configured. Storage never depends on it.
+  emailStatus String               @default("not_configured")
+  emailReason String?
+  handledAt   DateTime?
+  handledById String?
+  createdAt   DateTime             @default(now())
+
+  handledBy User? @relation("ContactMessageHandler", fields: [handledById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@map("contact_messages")
+}
+
+enum ContactMessageStatus {
+  NEW
+  HANDLED
+}
+
 /// Privileged/administrative actions. `actorId` intentionally has no FK so
 /// audit entries survive account deletion.
 model AuditLog {
@@ -516,6 +606,8 @@ model AuditLog {
   @@index([actorId, createdAt(sort: Desc)])
   @@index([createdAt(sort: Desc)])
   @@index([targetId])
+  @@index([action, outcome], map: "audit_logs_action_outcome_idx")
+  @@index([outcome, createdAt(sort: Desc)], map: "audit_logs_outcome_created_idx")
   @@map("audit_logs")
 }
 
@@ -1832,6 +1924,7 @@ model KnowledgeChunk {
 
   @@unique([sourceId, ordinal])
   @@index([sourceId])
+  @@index([content(ops: raw("gin_trgm_ops"))], type: Gin, map: "knowledge_chunks_trgm_idx")
   @@map("knowledge_chunks")
 }
 
@@ -3750,6 +3843,7 @@ model SecurityEvent {
 
   @@index([kind, createdAt(sort: Desc)])
   @@index([reviewed, createdAt(sort: Desc)])
+  @@index([userEmail, createdAt(sort: Desc)], map: "security_events_user_created_idx")
   @@map("security_events")
 }
 

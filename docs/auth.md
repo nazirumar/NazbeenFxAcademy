@@ -43,6 +43,25 @@ client-side feedback with the same Zod schemas. Google OAuth is an optional addi
   and records a `LOGIN_FAILURE` security event. OAuth sessions are treated as "remembered" because
   the provider has no remember-me checkbox.
 
+### Two-factor authentication (optional TOTP) — Settings → Security
+
+- Opt-in per user; not enforced on staff or members. Users scan an `otpauth://` QR (or enter the
+  base32 key) and confirm one code to enrol, then receive ten single-use recovery codes shown once.
+- Login becomes two-step: the password step only creates a 5-minute `two_factor_challenges` row and
+  a signed HttpOnly cookie (`nz_2fa`). The second step accepts a 6-digit code (±1 time step) or one
+  unused recovery code; Auth.js then consumes a one-time ticket and issues the session.
+- Replay protection: the accepted TOTP step is stored in `lastUsedStep` and codes from that step or
+  earlier are rejected. Five wrong codes end the challenge.
+- Secrets are encrypted at rest (AES-256-GCM via `TOTP_ENCRYPTION_KEY`, falling back to
+  `AUTH_SECRET`); recovery codes are stored as peppered HMAC digests.
+- Disabling or replacing recovery codes requires the current password; disabling additionally
+  requires a live code or recovery code.
+- Google sign-in is refused for accounts with a confirmed authenticator (the session would otherwise
+  skip the second factor); the `/login` page explains this via `error=TwoFactorRequired`.
+- Every change is audited (`auth.2fa_enabled`, `auth.2fa_disabled`,
+  `auth.2fa_recovery_regenerated`, `auth.2fa_recovery_used`), creates a `SECURITY_ALERT`
+  notification and sends a security-alert email.
+
 ### Owner accounts (always SUPER_ADMIN)
 
 `nazirumar888@gmail.com` is a baked-in owner in `src/modules/auth/superuser.ts`; additional owner

@@ -21,6 +21,12 @@ const postgresUrl = z
     "DATABASE_URL must be a PostgreSQL connection string (postgresql://...)",
   );
 
+/**
+ * Dashboard/`.env` files commonly leave optional keys blank (`KEY=""`). Treat
+ * that as unset instead of failing validation and taking the app down.
+ */
+const blankToUndefined = (value: unknown) => (value === "" ? undefined : value);
+
 const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 
@@ -31,6 +37,11 @@ const serverEnvSchema = z.object({
   AUTH_SECRET: z
     .string()
     .min(32, "AUTH_SECRET must be at least 32 characters (openssl rand -base64 32)"),
+
+  // Encrypts TOTP shared secrets at rest and peppers recovery-code hashes.
+  // Optional: falls back to AUTH_SECRET. Set it explicitly to rotate the auth
+  // secret without invalidating enrolled authenticators.
+  TOTP_ENCRYPTION_KEY: z.preprocess(blankToUndefined, z.string().min(16).optional()),
   AUTH_URL: z.string().url().optional(),
   AUTH_TRUST_HOST: z.stringbool().optional(),
 
@@ -50,6 +61,11 @@ const serverEnvSchema = z.object({
   // logs and reports "not configured" — it never pretends to deliver.
   RESEND_API_KEY: z.string().min(1).optional(),
   EMAIL_FROM: z.string().min(3).optional(),
+
+  // Where contact-form submissions are emailed. Never EMAIL_FROM (that is the
+  // academy's own sender identity). When unset, submissions are still stored
+  // and readable in Admin -> Messages; only the email alert is skipped.
+  CONTACT_INBOX_EMAIL: z.preprocess(blankToUndefined, z.string().email().optional()),
 
   // Public origin. Used for links in outbound email and for the URLs an
   // external scheduler has to reach. NEXT_PUBLIC_* is safe to expose.
