@@ -79,6 +79,11 @@ const nextConfig: NextConfig = {
   // route in Suspense would add complexity the foundation phase does not need.
   // Revisit when building public, cacheable marketing/course pages (roadmap).
   cacheComponents: false,
+  // The certificate PDF route reads vendored font files at runtime; include
+  // them in the server output trace for that route.
+  outputFileTracingIncludes: {
+    "/api/certificates/**": ["./src/assets/fonts/**/*"],
+  },
   turbopack: {
     rules: {
       "*.css": {

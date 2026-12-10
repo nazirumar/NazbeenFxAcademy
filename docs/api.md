@@ -72,6 +72,7 @@ confirm existence. Covered by E2E (`tests/e2e/workspace.spec.ts`).
 | POST | `/api/quizzes/[quizId]/attempts` | Start/resume an attempt — returns questions WITHOUT the answer key |
 | GET | `/api/quizzes/[quizId]/attempts` | Own attempt history |
 | POST | `/api/quiz-attempts/[attemptId]` | Submit — server-side grading in a transaction; duplicate submissions return the stored result |
+| GET | `/api/certificates/[verificationId]` | Public certificate PDF (404 unknown, 410 revoked) |
 
 Authoring (admin/instructor) runs through server actions in
 `src/modules/courses/actions.ts` with permission + ownership re-verification;

@@ -39,7 +39,8 @@ status board and per-phase details live in [docs/roadmap.md](docs/roadmap.md).
   optional TOTP two-factor authentication with single-use recovery codes; student dashboard with
   real stats, study-time tracking (server-side anti-inflation) and notification center.
 - **Course engine** — modules, lessons, enrollments, quizzes and instructor grading;
-  published-course catalog with enrollment lifecycle.
+  published-course catalog with enrollment lifecycle; completion certificates with public
+  verification, shareable links and downloadable QR-coded PDFs.
 - **Billing & memberships** — Paystack checkout, monthly and annual plans, server-priced
   discount coupons, gift memberships, webhook-driven lifecycle (idempotent), billing history.
   Checkout is closed honestly when provider keys are not configured.

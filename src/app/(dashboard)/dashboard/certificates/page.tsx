@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Award, ShieldOff } from "lucide-react";
+import { Award, Download, ShieldOff } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -54,13 +54,21 @@ export default async function CertificatesPage() {
                       <Award className="size-4 text-primary" aria-hidden="true" />
                     )}
                     <div>
-                      <p className="text-sm font-semibold text-foreground">{certificate.courseTitle}</p>
-                      <p className="text-xs text-muted-foreground">Issued {dateFormatter.format(certificate.issuedAt)}</p>
+                      <p className="text-sm font-semibold text-foreground">
+                        {certificate.courseTitle}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Issued {dateFormatter.format(certificate.issuedAt)}
+                      </p>
                     </div>
                   </div>
                   <Badge
                     variant="secondary"
-                    className={certificate.revokedAt ? "bg-destructive/15 text-destructive ring-1 ring-destructive/30" : "bg-success/15 text-success ring-1 ring-success/30"}
+                    className={
+                      certificate.revokedAt
+                        ? "bg-destructive/15 text-destructive ring-1 ring-destructive/30"
+                        : "bg-success/15 text-success ring-1 ring-success/30"
+                    }
                   >
                     {certificate.revokedAt ? "revoked" : "valid"}
                   </Badge>
@@ -69,20 +77,30 @@ export default async function CertificatesPage() {
                   <dt className="text-muted-foreground">Verification</dt>
                   <dd className="font-mono text-foreground">{certificate.verificationId}</dd>
                   <dt className="text-muted-foreground">Final score</dt>
-                  <dd className="text-foreground">{certificate.finalScore !== null ? `${Math.round(certificate.finalScore)}%` : "—"}</dd>
+                  <dd className="text-foreground">
+                    {certificate.finalScore !== null
+                      ? `${Math.round(certificate.finalScore)}%`
+                      : "—"}
+                  </dd>
                 </dl>
                 {certificate.revokedAt ? (
                   <p className="text-xs text-destructive">
-                    Revoked {dateFormatter.format(certificate.revokedAt)} — {certificate.revokedReason}
+                    Revoked {dateFormatter.format(certificate.revokedAt)} —{" "}
+                    {certificate.revokedReason}
                   </p>
                 ) : null}
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" variant="outline" asChild>
                     <Link href={`/verify/${certificate.verificationId}`}>Public verification</Link>
                   </Button>
-                  <Button size="sm" variant="ghost" asChild>
-                    <Link href={`/verify/${certificate.verificationId}#printable`}>Printable view</Link>
-                  </Button>
+                  {certificate.revokedAt ? null : (
+                    <Button size="sm" asChild>
+                      <a href={`/api/certificates/${certificate.verificationId}`}>
+                        <Download className="size-3.5" aria-hidden="true" />
+                        Download PDF
+                      </a>
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>

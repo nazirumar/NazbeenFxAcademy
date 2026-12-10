@@ -38,8 +38,12 @@ LearningPath ─ LearningPathCourse (ordered, required/optional)
 - **Certificates** — issued only when required lessons are complete AND every
   published quiz on a required lesson is passed. One per user+course (unique),
   snapshotted names/titles, public `/verify/[certificateId]` page with
-  revocation. They state clearly: educational completion, not a licence or
-  performance guarantee.
+  revocation. Students can download a generated PDF
+  (`/api/certificates/[verificationId]`) with an embedded font and a QR code
+  that opens the verification page, and share the public link (copy or the
+  native share sheet) with a generated Open Graph preview. Revoked
+  certificates return `410` and never produce a PDF. They state clearly:
+  educational completion, not a licence or performance guarantee.
 - **Publishing** — `setCourseStatus(PUBLISHED)` validates content (published
   module + published lesson + descriptions) and writes a `ContentRevision`
   snapshot; later edits never reinterpret what a student completed or was
