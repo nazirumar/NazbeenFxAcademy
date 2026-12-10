@@ -30,7 +30,7 @@ export async function POST(): Promise<Response> {
     );
   }
 
-  const limiter = rateLimit(`push:test:${user.id}`, API_RATE_LIMITS.pushTest);
+  const limiter = await rateLimit(`push:test:${user.id}`, API_RATE_LIMITS.pushTest);
   if (!limiter.allowed) {
     return jsonResult({
       ok: false as const,

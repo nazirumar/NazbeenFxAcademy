@@ -9,7 +9,7 @@ const KINDS = new Set(["PDF", "SLIDES", "WORKSHEET", "IMAGE", "EXTERNAL_LINK", "
 export async function POST(request: Request): Promise<Response> {
   const { user, response } = await requireApiUser();
   if (!user) return response;
-  const limiter = rateLimit(`live:upload:${user.id}`, API_RATE_LIMITS.liveUpload);
+  const limiter = await rateLimit(`live:upload:${user.id}`, API_RATE_LIMITS.liveUpload);
   if (!limiter.allowed) {
     return jsonResult({ ok: false as const, error: { code: "RATE_LIMITED" as const, message: "Too many uploads — try again shortly." } }, 429);
   }

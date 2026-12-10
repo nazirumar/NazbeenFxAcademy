@@ -52,7 +52,7 @@ export async function submitContactAction(
   const ip = forwarded?.split(",")[0]?.trim() || "unknown";
   const userAgent = headerList.get("user-agent")?.slice(0, 500) ?? null;
 
-  const limit = rateLimit(`contact:${ip}`, CONTACT_RATE_LIMIT);
+  const limit = await rateLimit(`contact:${ip}`, CONTACT_RATE_LIMIT);
   if (!limit.allowed) {
     return {
       status: "error",

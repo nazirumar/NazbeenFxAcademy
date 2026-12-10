@@ -42,7 +42,7 @@ export async function changePasswordAction(
     redirect("/login?callbackUrl=%2Fdashboard%2Fsettings");
   }
 
-  const limit = rateLimit(`change-password:${user.id}`, AUTH_RATE_LIMITS.changePassword);
+  const limit = await rateLimit(`change-password:${user.id}`, AUTH_RATE_LIMITS.changePassword);
   if (!limit.allowed) {
     return {
       status: "error",
@@ -128,7 +128,7 @@ export async function changeEmailAction(
     redirect("/login?callbackUrl=%2Fdashboard%2Fsettings");
   }
 
-  const limit = rateLimit(`change-email:${user.id}`, AUTH_RATE_LIMITS.changeEmail);
+  const limit = await rateLimit(`change-email:${user.id}`, AUTH_RATE_LIMITS.changeEmail);
   if (!limit.allowed) {
     return {
       status: "error",
@@ -262,7 +262,7 @@ export async function resendVerificationAction(
     redirect("/login?callbackUrl=%2Fdashboard");
   }
 
-  const limit = rateLimit(`resend-verification:${user.id}`, AUTH_RATE_LIMITS.resendVerification);
+  const limit = await rateLimit(`resend-verification:${user.id}`, AUTH_RATE_LIMITS.resendVerification);
   if (!limit.allowed) {
     return {
       status: "error",
@@ -342,7 +342,7 @@ export async function deleteAccountAction(
     redirect("/login?callbackUrl=%2Fdashboard%2Fsettings");
   }
 
-  const limit = rateLimit(`delete-account:${user.id}`, AUTH_RATE_LIMITS.deleteAccount);
+  const limit = await rateLimit(`delete-account:${user.id}`, AUTH_RATE_LIMITS.deleteAccount);
   if (!limit.allowed) {
     return {
       status: "error",

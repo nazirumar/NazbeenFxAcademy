@@ -7,7 +7,7 @@ export async function POST(_request: Request, props: RouteContext<"/api/tools/ma
   const { user, response } = await requireApiUser();
   if (!user) return response;
 
-  const limiter = rateLimit(`market-replay:close:${user.id}`, API_RATE_LIMITS.marketPractice);
+  const limiter = await rateLimit(`market-replay:close:${user.id}`, API_RATE_LIMITS.marketPractice);
   if (!limiter.allowed) {
     return jsonServiceResult({
       ok: false,

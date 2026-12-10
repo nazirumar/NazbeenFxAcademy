@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAuthenticatedUser, requireRole } from "@/lib/authorization";
+import { requireAuthenticatedUser } from "@/lib/authorization";
 import { redirect } from "next/navigation";
 import type { SessionUser } from "@/types/auth";
 import { API_RATE_LIMITS, rateLimit } from "@/lib/rate-limit";
@@ -93,7 +93,7 @@ export async function sendTutorMessageAction(input: {
   question: string;
 }): Promise<ApiResult<{ messageId: string; providerUnavailable?: string; citations?: Citation[] }>> {
   const user = await requireAuthenticatedUser("/dashboard/tutor/chat");
-  const limiter = rateLimit(`tutor:chat:${user.id}`, API_RATE_LIMITS.aiChat);
+  const limiter = await rateLimit(`tutor:chat:${user.id}`, API_RATE_LIMITS.aiChat);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many tutor requests this hour — try again later.");
   const gate = await assertTutorEntitlement("/dashboard/tutor/chat");
   if (gate) return gate;
@@ -288,7 +288,7 @@ export type SummaryKind = (typeof SUMMARY_KINDS)[number];
 
 export async function summarizeLessonAction(lessonId: string, kinds: SummaryKind[]): Promise<ApiResult<{ sections: Partial<Record<SummaryKind, string>>; providerUnavailable?: string; lessonSlug?: string }>> {
   const user = await requireAuthenticatedUser("/dashboard/tutor/courses");
-  const limiter = rateLimit(`tutor:generate:${user.id}`, API_RATE_LIMITS.aiGenerate);
+  const limiter = await rateLimit(`tutor:generate:${user.id}`, API_RATE_LIMITS.aiGenerate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many AI requests this hour — try again later.");
   const gate = await assertTutorEntitlement("/dashboard/tutor/courses");
   if (gate) return gate;
@@ -357,7 +357,7 @@ export async function summarizeLessonAction(lessonId: string, kinds: SummaryKind
 
 export async function generatePracticeQuizAction(input: { topicSlug?: string; courseId?: string; lessonId?: string; difficulty?: "BEGINNER" | "INTERMEDIATE" | "ADVANCED"; questionCount?: number }): Promise<ApiResult<{ id: string; providerUnavailable?: string }>> {
   const user = await requireAuthenticatedUser("/dashboard/tutor/quiz");
-  const limiter = rateLimit(`tutor:generate:${user.id}`, API_RATE_LIMITS.aiGenerate);
+  const limiter = await rateLimit(`tutor:generate:${user.id}`, API_RATE_LIMITS.aiGenerate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many AI requests this hour — try again later.");
   const gate = await assertTutorEntitlement("/dashboard/tutor/quiz");
   if (gate) return gate;
@@ -443,7 +443,7 @@ export async function submitPracticeAttemptAction(quizId: string, answers: Recor
   }>
 > {
   const user = await requireAuthenticatedUser("/dashboard/tutor/quiz");
-  const limiter = rateLimit(`tutor:mutate:${user.id}`, API_RATE_LIMITS.aiMutate);
+  const limiter = await rateLimit(`tutor:mutate:${user.id}`, API_RATE_LIMITS.aiMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many submissions — try again shortly.");
   if (typeof answers !== "object" || answers === null) return fail("VALIDATION", "Invalid answers payload.");
 
@@ -471,7 +471,6 @@ export async function submitPracticeAttemptAction(quizId: string, answers: Recor
     aiDisclaimer = AI_GRADING_DISCLAIMER;
     const providerConfigured = getProviderConfig() !== null;
     if (providerConfigured && (await canAccessAiJournal(user))) {
-      const conceptResults = outcome.results.filter((result) => result.correct === null);
       const gradingOutcome = await completeChat(
         buildGenerationMessages(
           "Grade the student's CONCEPT answers. For each, decide correct (true/false), award up to the given points proportionally, and write brief feedback. Be lenient on wording, strict on substance.",
@@ -560,7 +559,7 @@ export async function submitPracticeAttemptAction(quizId: string, answers: Recor
 
 export async function generateFlashcardsAction(input: { topicSlug?: string; lessonId?: string; count?: number }): Promise<ApiResult<{ created: number; providerUnavailable?: string }>> {
   const user = await requireAuthenticatedUser("/dashboard/tutor/flashcards");
-  const limiter = rateLimit(`tutor:generate:${user.id}`, API_RATE_LIMITS.aiGenerate);
+  const limiter = await rateLimit(`tutor:generate:${user.id}`, API_RATE_LIMITS.aiGenerate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many AI requests this hour — try again later.");
   const gate = await assertTutorEntitlement("/dashboard/tutor/flashcards");
   if (gate) return gate;
@@ -648,7 +647,7 @@ export async function generateFlashcardsAction(input: { topicSlug?: string; less
 
 export async function createFlashcardAction(input: { question: string; answer: string; example?: string; topicSlug?: string }): Promise<ApiResult<{ id: string }>> {
   const user = await requireAuthenticatedUser("/dashboard/tutor/flashcards");
-  const limiter = rateLimit(`tutor:mutate:${user.id}`, API_RATE_LIMITS.aiMutate);
+  const limiter = await rateLimit(`tutor:mutate:${user.id}`, API_RATE_LIMITS.aiMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many changes — try again shortly.");
   const question = input.question.trim().slice(0, 500);
   const answer = input.answer.trim().slice(0, 1500);
@@ -679,7 +678,7 @@ export async function deleteFlashcardAction(cardId: string): Promise<ApiResult<{
 
 export async function reviewFlashcardAction(cardId: string, correct: boolean): Promise<ApiResult<{ box: number; dueAt: string }>> {
   const user = await requireAuthenticatedUser("/dashboard/tutor/flashcards");
-  const limiter = rateLimit(`tutor:mutate:${user.id}`, API_RATE_LIMITS.aiMutate);
+  const limiter = await rateLimit(`tutor:mutate:${user.id}`, API_RATE_LIMITS.aiMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many changes — try again shortly.");
   const card = await db.tutorFlashcard.findFirst({ where: { id: cardId, userId: user.id }, select: { id: true } });
   if (!card) return fail("NOT_FOUND", "Flashcard not found.");
@@ -714,7 +713,7 @@ export async function setFlashcardUnderstoodAction(cardId: string, understood: b
 
 export async function generateRoadmapAction(): Promise<ApiResult<{ count: number }>> {
   const user = await requireAuthenticatedUser("/dashboard/tutor/roadmap");
-  const limiter = rateLimit(`tutor:generate:${user.id}`, API_RATE_LIMITS.aiGenerate);
+  const limiter = await rateLimit(`tutor:generate:${user.id}`, API_RATE_LIMITS.aiGenerate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many AI requests this hour — try again later.");
   const count = await generateRecommendations(user.id);
   revalidatePath("/dashboard/tutor/roadmap");

@@ -249,7 +249,7 @@ async function writeTrade(userId: string, form: TradeFormInput, tradeId?: string
 
 export async function saveTradeAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireAuthenticatedUser("/dashboard/journal/trades/new");
-  const limiter = rateLimit(`journal:trade:${user.id}`, API_RATE_LIMITS.journalTradeWrite);
+  const limiter = await rateLimit(`journal:trade:${user.id}`, API_RATE_LIMITS.journalTradeWrite);
   if (!limiter.allowed) {
     return { status: "error", message: "Too many saves in a short time — wait a moment and try again." };
   }
@@ -276,7 +276,7 @@ export async function saveTradeAction(_prev: FormState, formData: FormData): Pro
 
 export async function setTradeStatusAction(tradeId: string, status: "OPEN" | "CLOSED" | "CANCELLED"): Promise<ApiResult<{ id: string }>> {
   const user = await requireAuthenticatedUser("/dashboard/journal/trades");
-  const limiter = rateLimit(`journal:trade:${user.id}`, API_RATE_LIMITS.journalTradeWrite);
+  const limiter = await rateLimit(`journal:trade:${user.id}`, API_RATE_LIMITS.journalTradeWrite);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many updates — try again shortly.");
 
   const existing = await getOwnedTrade(user.id, tradeId);
@@ -312,7 +312,7 @@ export async function deleteTradeAction(tradeId: string): Promise<ApiResult<{ id
 
 export async function saveAccountAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireAuthenticatedUser("/dashboard/journal/settings");
-  const limiter = rateLimit(`journal:mutate:${user.id}`, API_RATE_LIMITS.journalMutate);
+  const limiter = await rateLimit(`journal:mutate:${user.id}`, API_RATE_LIMITS.journalMutate);
   if (!limiter.allowed) return { status: "error", message: "Too many changes — try again shortly." };
 
   const raw = Object.fromEntries(formData.entries());
@@ -337,7 +337,7 @@ export async function deleteAccountAction(accountId: string): Promise<ApiResult<
 
 export async function saveStrategyAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireAuthenticatedUser("/dashboard/journal/strategies");
-  const limiter = rateLimit(`journal:mutate:${user.id}`, API_RATE_LIMITS.journalMutate);
+  const limiter = await rateLimit(`journal:mutate:${user.id}`, API_RATE_LIMITS.journalMutate);
   if (!limiter.allowed) return { status: "error", message: "Too many changes — try again shortly." };
 
   const raw = Object.fromEntries(formData.entries());
@@ -372,7 +372,7 @@ export async function deleteStrategyAction(strategyId: string): Promise<ApiResul
 
 export async function saveSetupAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireAuthenticatedUser("/dashboard/journal/strategies");
-  const limiter = rateLimit(`journal:mutate:${user.id}`, API_RATE_LIMITS.journalMutate);
+  const limiter = await rateLimit(`journal:mutate:${user.id}`, API_RATE_LIMITS.journalMutate);
   if (!limiter.allowed) return { status: "error", message: "Too many changes — try again shortly." };
 
   const raw = Object.fromEntries(formData.entries());
@@ -452,7 +452,7 @@ export async function deleteRuleAction(ruleId: string): Promise<ApiResult<{ id: 
 
 export async function saveReviewAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireAuthenticatedUser("/dashboard/journal/reviews");
-  const limiter = rateLimit(`journal:mutate:${user.id}`, API_RATE_LIMITS.journalMutate);
+  const limiter = await rateLimit(`journal:mutate:${user.id}`, API_RATE_LIMITS.journalMutate);
   if (!limiter.allowed) return { status: "error", message: "Too many changes — try again shortly." };
 
   const raw = Object.fromEntries(formData.entries());

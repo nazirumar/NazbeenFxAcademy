@@ -1,7 +1,7 @@
 import { jsonResult, requireApiUser } from "@/lib/api";
 import { API_RATE_LIMITS, rateLimit } from "@/lib/rate-limit";
 import { canAccessAnalytics } from "@/modules/journal/access";
-import { getOwnedAccount, getOwnedStrategy } from "@/modules/journal/data";
+import { getOwnedAccount } from "@/modules/journal/data";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { Decimal } from "decimal.js";
@@ -26,7 +26,7 @@ export async function POST(request: Request): Promise<Response> {
   const { user, response } = await requireApiUser();
   if (!user) return response;
 
-  const limiter = rateLimit(`journal:import:${user.id}`, API_RATE_LIMITS.journalImport);
+  const limiter = await rateLimit(`journal:import:${user.id}`, API_RATE_LIMITS.journalImport);
   if (!limiter.allowed) {
     return jsonResult({ ok: false as const, error: { code: "RATE_LIMITED" as const, message: "Import limit reached (5 per hour) — try again later." } });
   }

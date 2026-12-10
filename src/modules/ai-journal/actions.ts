@@ -54,7 +54,7 @@ export async function sendChatMessageAction(input: {
   session?: string;
 }): Promise<ApiResult<{ messageId: string; providerUnavailable?: string; limitReached?: string }>> {
   const user = await requireAuthenticatedUser("/dashboard/ai-journal/chat");
-  const limiter = rateLimit(`ai:chat:${user.id}`, API_RATE_LIMITS.aiChat);
+  const limiter = await rateLimit(`ai:chat:${user.id}`, API_RATE_LIMITS.aiChat);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many AI requests this hour — try again later.");
 
   if (!(await canAccessAiJournal(user))) {
@@ -170,7 +170,7 @@ export async function setMessageFeedbackAction(messageId: string, rating: "UP" |
 
 export async function generateInsightsAction(range: string, from?: string, to?: string): Promise<ApiResult<{ count: number; narrativeError?: string }>> {
   const user = await requireAuthenticatedUser("/dashboard/ai-journal/insights");
-  const limiter = rateLimit(`ai:generate:${user.id}`, API_RATE_LIMITS.aiGenerate);
+  const limiter = await rateLimit(`ai:generate:${user.id}`, API_RATE_LIMITS.aiGenerate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many AI requests this hour — try again later.");
   if (!(await canAccessAiJournal(user))) {
     return fail("FORBIDDEN", "The AI journal assistant is part of the Pro plan — upgrade in Billing to use it.");
@@ -230,7 +230,7 @@ export async function generateReviewAction(
   endISO?: string,
 ): Promise<ApiResult<{ id: string; aiError?: string }>> {
   const user = await requireAuthenticatedUser("/dashboard/ai-journal/reviews");
-  const limiter = rateLimit(`ai:generate:${user.id}`, API_RATE_LIMITS.aiGenerate);
+  const limiter = await rateLimit(`ai:generate:${user.id}`, API_RATE_LIMITS.aiGenerate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many AI requests this hour — try again later.");
   if (!(await canAccessAiJournal(user))) {
     return fail("FORBIDDEN", "The AI journal assistant is part of the Pro plan — upgrade in Billing to use it.");
@@ -278,7 +278,7 @@ export async function deleteAIReviewAction(reviewId: string): Promise<ApiResult<
 
 export async function saveGoalAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireAuthenticatedUser("/dashboard/ai-journal/goals");
-  const limiter = rateLimit(`ai:mutate:${user.id}`, API_RATE_LIMITS.aiMutate);
+  const limiter = await rateLimit(`ai:mutate:${user.id}`, API_RATE_LIMITS.aiMutate);
   if (!limiter.allowed) return { status: "error", message: "Too many changes — try again shortly." };
 
   const raw = Object.fromEntries(formData.entries());

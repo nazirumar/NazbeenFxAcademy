@@ -27,7 +27,7 @@ export async function createGoal(
   userId: string,
   raw: unknown,
 ): Promise<ApiResult<LearningGoalDTO>> {
-  const limit = rateLimit(`goals:create:${userId}`, API_RATE_LIMITS.goalMutate);
+  const limit = await rateLimit(`goals:create:${userId}`, API_RATE_LIMITS.goalMutate);
   if (!limit.allowed) {
     return fail("RATE_LIMITED", `Too many changes. Try again in ${limit.retryAfterSeconds} seconds.`);
   }
@@ -55,7 +55,7 @@ export async function updateGoal(
   goalId: string,
   raw: unknown,
 ): Promise<ApiResult<LearningGoalDTO>> {
-  const limit = rateLimit(`goals:update:${userId}`, API_RATE_LIMITS.goalMutate);
+  const limit = await rateLimit(`goals:update:${userId}`, API_RATE_LIMITS.goalMutate);
   if (!limit.allowed) {
     return fail("RATE_LIMITED", `Too many changes. Try again in ${limit.retryAfterSeconds} seconds.`);
   }
@@ -105,7 +105,7 @@ export async function updateGoal(
 }
 
 export async function deleteGoal(userId: string, goalId: string): Promise<ApiResult<{ id: string }>> {
-  const limit = rateLimit(`goals:delete:${userId}`, API_RATE_LIMITS.goalMutate);
+  const limit = await rateLimit(`goals:delete:${userId}`, API_RATE_LIMITS.goalMutate);
   if (!limit.allowed) {
     return fail("RATE_LIMITED", `Too many changes. Try again in ${limit.retryAfterSeconds} seconds.`);
   }

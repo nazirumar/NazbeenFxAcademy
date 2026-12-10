@@ -16,7 +16,7 @@ export async function PATCH(request: Request): Promise<Response> {
   const { user, response } = await requireApiUser();
   if (!user) return response;
 
-  const limit = rateLimit(`preferences:${user.id}`, API_RATE_LIMITS.preferencesMutate);
+  const limit = await rateLimit(`preferences:${user.id}`, API_RATE_LIMITS.preferencesMutate);
   if (!limit.allowed) {
     return jsonResult({
       ok: false as const,

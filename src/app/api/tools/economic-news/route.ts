@@ -11,7 +11,7 @@ import type { NewsFeedResponse } from "@/modules/news/types";
  * response states when the feed was generated and how stale each source is.
  */
 export async function GET(request: Request): Promise<Response> {
-  const limiter = rateLimit("news:feed", API_RATE_LIMITS.toolsNews);
+  const limiter = await rateLimit("news:feed", API_RATE_LIMITS.toolsNews);
   if (!limiter.allowed) {
     const body: NewsFeedResponse = {
       ok: false,

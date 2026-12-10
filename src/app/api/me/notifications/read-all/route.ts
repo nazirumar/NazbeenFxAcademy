@@ -7,7 +7,7 @@ export async function POST(): Promise<Response> {
   const { user, response } = await requireApiUser();
   if (!user) return response;
 
-  const limit = rateLimit(`notif-all:${user.id}`, API_RATE_LIMITS.notificationMutate);
+  const limit = await rateLimit(`notif-all:${user.id}`, API_RATE_LIMITS.notificationMutate);
   if (!limit.allowed) {
     return jsonResult({
       ok: false as const,

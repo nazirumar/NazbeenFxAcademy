@@ -229,7 +229,9 @@ npm run start            # serve the production build (expects migrations applie
 - Security headers on every response (CSP, HSTS in production, frame-ancestors none, etc.);
   the CSP currently allows `unsafe-inline` for scripts/styles — a nonce-based strict CSP is
   the next hardening step (docs/security.md).
-- Rate limiting on authenticated APIs with per-deployment overrides (`RATE_LIMIT_*`).
+- Rate limiting on authenticated APIs with per-deployment overrides (`RATE_LIMIT_*`); counters are
+  shared across instances via the `rate_limit_buckets` table (or Upstash when configured), so a
+  serverless deployment cannot multiply limits per instance.
 - RBAC permission matrix enforced server-side; every privileged admin action is audited.
 - Secrets stay server-side (`server-only` modules); `.env*` files are git-ignored;
   `.env.example` carries placeholders only. Never commit real credentials.

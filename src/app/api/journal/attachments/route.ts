@@ -10,7 +10,7 @@ export async function POST(request: Request): Promise<Response> {
   const { user, response } = await requireApiUser();
   if (!user) return response;
 
-  const limiter = rateLimit(`journal:upload:${user.id}`, API_RATE_LIMITS.journalUpload);
+  const limiter = await rateLimit(`journal:upload:${user.id}`, API_RATE_LIMITS.journalUpload);
   if (!limiter.allowed) {
     return jsonResult({ ok: false as const, error: { code: "RATE_LIMITED" as const, message: "Too many uploads — try again shortly." } });
   }

@@ -47,7 +47,7 @@ export async function POST(request: Request): Promise<Response> {
   const { user, response } = await requireApiUser();
   if (!user) return response;
 
-  const limiter = rateLimit(`push:subscribe:${user.id}`, API_RATE_LIMITS.pushSubscribe);
+  const limiter = await rateLimit(`push:subscribe:${user.id}`, API_RATE_LIMITS.pushSubscribe);
   if (!limiter.allowed) {
     return jsonResult({
       ok: false as const,
@@ -121,7 +121,7 @@ export async function DELETE(request: Request): Promise<Response> {
   const { user, response } = await requireApiUser();
   if (!user) return response;
 
-  const limiter = rateLimit(`push:subscribe:${user.id}`, API_RATE_LIMITS.pushSubscribe);
+  const limiter = await rateLimit(`push:subscribe:${user.id}`, API_RATE_LIMITS.pushSubscribe);
   if (!limiter.allowed) {
     return jsonResult({
       ok: false as const,

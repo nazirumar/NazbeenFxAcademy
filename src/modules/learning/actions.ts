@@ -29,7 +29,7 @@ const createGoalSchema = z.object({
 
 export async function enrollInPathAction(pathId: string): Promise<ApiResult<{ enrolled: boolean }>> {
   const user = await requireAuthenticatedUser("/dashboard/learning/roadmap");
-  const limiter = rateLimit(`learning:mutate:${user.id}`, API_RATE_LIMITS.liveMutate);
+  const limiter = await rateLimit(`learning:mutate:${user.id}`, API_RATE_LIMITS.liveMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many changes — try again shortly.");
   const result = await enrollInPath(user, pathId, "SELF");
   if (!result.ok) return fail(result.code as "VALIDATION", result.message);
@@ -40,7 +40,7 @@ export async function enrollInPathAction(pathId: string): Promise<ApiResult<{ en
 
 export async function withdrawFromPathAction(pathId: string): Promise<ApiResult<{ withdrawn: boolean }>> {
   const user = await requireAuthenticatedUser("/dashboard/learning/roadmap");
-  const limiter = rateLimit(`learning:mutate:${user.id}`, API_RATE_LIMITS.liveMutate);
+  const limiter = await rateLimit(`learning:mutate:${user.id}`, API_RATE_LIMITS.liveMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many changes — try again shortly.");
   const result = await withdrawFromPath(user, pathId);
   if (!result.ok) return fail(result.code as "VALIDATION", result.message);
@@ -50,7 +50,7 @@ export async function withdrawFromPathAction(pathId: string): Promise<ApiResult<
 
 export async function createGoalAction(input: z.infer<typeof createGoalSchema>): Promise<ApiResult<{ id: string }>> {
   const user = await requireAuthenticatedUser("/dashboard/learning/goals");
-  const limiter = rateLimit(`learning:goals:${user.id}`, API_RATE_LIMITS.liveMutate);
+  const limiter = await rateLimit(`learning:goals:${user.id}`, API_RATE_LIMITS.liveMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many changes — try again shortly.");
   const parsed = createGoalSchema.safeParse(input);
   if (!parsed.success) return fail("VALIDATION", parsed.error.issues[0]?.message ?? "Check the goal fields.");
@@ -78,7 +78,7 @@ export async function refreshGoalAction(goalId: string): Promise<ApiResult<{ cur
 
 export async function setGoalStatusAction(input: { goalId: string; status: "ACTIVE" | "PAUSED" | "COMPLETED" | "CANCELLED" }): Promise<ApiResult<{ id: string }>> {
   const user = await requireAuthenticatedUser("/dashboard/learning/goals");
-  const limiter = rateLimit(`learning:goals:${user.id}`, API_RATE_LIMITS.liveMutate);
+  const limiter = await rateLimit(`learning:goals:${user.id}`, API_RATE_LIMITS.liveMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many changes — try again shortly.");
   const result = await setGoalStatus(user, input.goalId, input.status);
   if (!result.ok) return fail(result.code as "VALIDATION", result.message);
@@ -111,7 +111,7 @@ export async function deleteGoalAction(goalId: string): Promise<ApiResult<{ id: 
 
 export async function dismissRecommendationAction(recommendationId: string): Promise<ApiResult<{ ok: boolean }>> {
   const user = await requireAuthenticatedUser("/dashboard/learning");
-  const limiter = rateLimit(`learning:mutate:${user.id}`, API_RATE_LIMITS.liveMutate);
+  const limiter = await rateLimit(`learning:mutate:${user.id}`, API_RATE_LIMITS.liveMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many changes — try again shortly.");
   const result = await setRecommendationStatus(user.id, recommendationId, "DISMISSED");
   if (!result.ok) return fail("NOT_FOUND", result.message ?? "Recommendation not found.");
@@ -129,7 +129,7 @@ export async function completeRecommendationAction(recommendationId: string): Pr
 
 export async function explainRecommendationAction(recommendationId: string): Promise<ApiResult<{ explanation: string; generated: boolean; reason?: string }>> {
   const user = await requireAuthenticatedUser("/dashboard/learning");
-  const limiter = rateLimit(`learning:ai:${user.id}`, API_RATE_LIMITS.aiChat ?? API_RATE_LIMITS.liveMutate);
+  const limiter = await rateLimit(`learning:ai:${user.id}`, API_RATE_LIMITS.aiChat ?? API_RATE_LIMITS.liveMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many requests — try again shortly.");
   const result = await explainRecommendation(user, recommendationId);
   if (!result.ok) return fail(result.code as "NOT_FOUND", result.message);
@@ -138,7 +138,7 @@ export async function explainRecommendationAction(recommendationId: string): Pro
 
 export async function summarizeProgressAction(): Promise<ApiResult<{ explanation: string; generated: boolean; reason?: string }>> {
   const user = await requireAuthenticatedUser("/dashboard/learning");
-  const limiter = rateLimit(`learning:ai:${user.id}`, API_RATE_LIMITS.aiChat ?? API_RATE_LIMITS.liveMutate);
+  const limiter = await rateLimit(`learning:ai:${user.id}`, API_RATE_LIMITS.aiChat ?? API_RATE_LIMITS.liveMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many requests — try again shortly.");
   const [streak, goalList] = await Promise.all([
     getStreak(user.id),

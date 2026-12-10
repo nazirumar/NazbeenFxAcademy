@@ -12,7 +12,7 @@ export async function POST(request: Request, props: RouteContext<"/api/tools/mar
   const { user, response } = await requireApiUser();
   if (!user) return response;
 
-  const limiter = rateLimit(`market-lab:predict:${user.id}`, API_RATE_LIMITS.marketPractice);
+  const limiter = await rateLimit(`market-lab:predict:${user.id}`, API_RATE_LIMITS.marketPractice);
   if (!limiter.allowed) {
     return jsonServiceResult({
       ok: false,

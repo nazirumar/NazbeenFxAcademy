@@ -35,7 +35,7 @@ export async function upsertSpaceAction(input: {
   posting: CommunityPosting;
 }): Promise<ApiResult<{ id: string; slug: string }>> {
   const admin = await requireAuthenticatedUser("/admin/community/spaces");
-  const limiter = rateLimit(`community:admin:${admin.id}`, API_RATE_LIMITS.communityMutate);
+  const limiter = await rateLimit(`community:admin:${admin.id}`, API_RATE_LIMITS.communityMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many admin actions this hour — try again later.");
   const parsed = spaceSchema.safeParse(input);
   if (!parsed.success) {

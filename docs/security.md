@@ -11,8 +11,12 @@
   the identical message ("Invalid email or password."). Registration returns the same redirect
   whether or not the email already existed.
 - **Rate limiting**: login 10/5 min, register 5/30 min per client IP (first `x-forwarded-for`
-  hop), implemented in `src/lib/rate-limit.ts`. In-memory and single-instance — documented
-  limitation; horizontal deployments need a shared store (Redis) before scaling.
+  hop), implemented in `src/lib/rate-limit.ts`. Counters are **shared across instances**:
+  production uses the `rate_limit_buckets` table (atomic `INSERT … ON CONFLICT` upsert over the
+  existing database), Upstash Redis when `UPSTASH_REDIS_REST_URL/TOKEN` (or Vercel KV
+  `KV_REST_API_*`) are set, and the in-memory store only in development/tests. If the shared store
+  is unreachable the limiter degrades to per-instance limits and logs a throttled warning rather
+  than failing closed. Expired rows are pruned opportunistically by the limiter.
 - Login rejects non-`ACTIVE` accounts silently (same error as bad credentials).
 - **Two-factor authentication (optional TOTP)** — `src/modules/auth/two-factor.ts`:
   - Users enrol from Settings → Security; nothing is forced on any role.
@@ -135,7 +139,8 @@ is scheduled for the hardening phase; `'unsafe-eval'` is added in dev only.
 
 ## Residual risks / next steps
 
-1. In-memory rate limiter (documented above) → Redis-backed store in the hardening phase.
+1. ~~In-memory rate limiter~~ — shipped: shared Postgres counters (Upstash when configured).
+   Residual: a shared store outage degrades to per-instance limits (logged, throttled).
 2. Nonce-based CSP + SRI review → hardening phase.
 3. Live email delivery still requires `RESEND_API_KEY`; until then reset/verification flows use
    the honest, dev-only fallback (never available in production).

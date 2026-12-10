@@ -10,7 +10,7 @@ import { resolveResourceForViewer } from "@/modules/live/materials";
 export async function GET(_request: Request, props: RouteContext<"/api/live/resources/[id]/download">): Promise<Response> {
   const { user, response } = await requireApiUser();
   if (!user) return response;
-  const limiter = rateLimit(`live:download:${user.id}`, API_RATE_LIMITS.liveMutate);
+  const limiter = await rateLimit(`live:download:${user.id}`, API_RATE_LIMITS.liveMutate);
   if (!limiter.allowed) {
     return new Response("Too many downloads — try again shortly.", { status: 429 });
   }

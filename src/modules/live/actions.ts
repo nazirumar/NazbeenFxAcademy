@@ -94,7 +94,7 @@ function parseSessionForm(input: Record<string, unknown>): { ok: true; value: Se
 
 export async function createSessionAction(input: Record<string, unknown>): Promise<ApiResult<{ id: string; slug: string }>> {
   const user = await requireAuthenticatedUser("/instructor/live/new");
-  const limiter = rateLimit(`live:mutate:${user.id}`, API_RATE_LIMITS.liveMutate);
+  const limiter = await rateLimit(`live:mutate:${user.id}`, API_RATE_LIMITS.liveMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many changes this hour — try again later.");
   if (!userCanManageLive(user)) return fail("FORBIDDEN", "Instructor access required.");
   const parsed = parseSessionForm(input);
@@ -109,7 +109,7 @@ export async function createSessionAction(input: Record<string, unknown>): Promi
 
 export async function updateSessionAction(input: { id: string } & Record<string, unknown>): Promise<ApiResult<{ id: string }>> {
   const user = await requireAuthenticatedUser("/instructor/live");
-  const limiter = rateLimit(`live:mutate:${user.id}`, API_RATE_LIMITS.liveMutate);
+  const limiter = await rateLimit(`live:mutate:${user.id}`, API_RATE_LIMITS.liveMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many changes this hour — try again later.");
   const { updateSession } = await import("@/modules/live/sessions");
   const parsed = parseSessionForm({ ...input });
@@ -130,7 +130,7 @@ export async function transitionSessionAction(input: {
   newEndsAt?: string;
 }): Promise<ApiResult<{ id: string; status: string }>> {
   const user = await requireAuthenticatedUser("/instructor/live");
-  const limiter = rateLimit(`live:mutate:${user.id}`, API_RATE_LIMITS.liveMutate);
+  const limiter = await rateLimit(`live:mutate:${user.id}`, API_RATE_LIMITS.liveMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many changes this hour — try again later.");
   const result = await transitionSession(user, input.sessionId, input.to, {
     ...(input.reason ? { reason: input.reason } : {}),
@@ -166,7 +166,7 @@ export async function deleteSessionDraftAction(sessionId: string): Promise<ApiRe
 
 export async function registerForSessionAction(sessionId: string): Promise<ApiResult<{ status: string; position: number | null }>> {
   const user = await requireAuthenticatedUser("/dashboard/live");
-  const limiter = rateLimit(`live:register:${user.id}`, API_RATE_LIMITS.liveRegister);
+  const limiter = await rateLimit(`live:register:${user.id}`, API_RATE_LIMITS.liveRegister);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many registration attempts — try again later.");
   const result = await registerForSession(user, sessionId);
   if (!result.ok) return fail(result.code as "VALIDATION", result.message);
@@ -176,7 +176,7 @@ export async function registerForSessionAction(sessionId: string): Promise<ApiRe
 
 export async function cancelRegistrationAction(sessionId: string): Promise<ApiResult<{ cancelled: boolean }>> {
   const user = await requireAuthenticatedUser("/dashboard/live");
-  const limiter = rateLimit(`live:register:${user.id}`, API_RATE_LIMITS.liveRegister);
+  const limiter = await rateLimit(`live:register:${user.id}`, API_RATE_LIMITS.liveRegister);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many changes — try again later.");
   const result = await cancelRegistration(user, sessionId);
   if (!result.ok) return fail(result.code as "VALIDATION", result.message);
@@ -193,7 +193,7 @@ export async function markAttendanceAction(input: {
   notes?: string;
 }): Promise<ApiResult<{ id: string; corrected: boolean }>> {
   const actor = await requireAuthenticatedUser("/instructor/live");
-  const limiter = rateLimit(`live:mutate:${actor.id}`, API_RATE_LIMITS.liveMutate);
+  const limiter = await rateLimit(`live:mutate:${actor.id}`, API_RATE_LIMITS.liveMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many changes this hour — try again later.");
   const result = await markAttendance(actor, input);
   if (!result.ok) return fail(result.code as "VALIDATION", result.message);
@@ -203,7 +203,7 @@ export async function markAttendanceAction(input: {
 
 export async function checkinAction(input: { sessionId: string; code: string }): Promise<ApiResult<{ status: string }>> {
   const user = await requireAuthenticatedUser("/dashboard/live");
-  const limiter = rateLimit(`live:checkin:${user.id}`, API_RATE_LIMITS.liveJoin);
+  const limiter = await rateLimit(`live:checkin:${user.id}`, API_RATE_LIMITS.liveJoin);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many check-in attempts — try again later.");
   const result = await checkinWithCode(user, input.sessionId, input.code);
   if (!result.ok) return fail(result.code as "VALIDATION", result.message);
@@ -213,7 +213,7 @@ export async function checkinAction(input: { sessionId: string; code: string }):
 
 export async function issueCheckinCodeAction(sessionId: string): Promise<ApiResult<{ code: string }>> {
   const actor = await requireAuthenticatedUser("/instructor/live");
-  const limiter = rateLimit(`live:mutate:${actor.id}`, API_RATE_LIMITS.liveMutate);
+  const limiter = await rateLimit(`live:mutate:${actor.id}`, API_RATE_LIMITS.liveMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many changes this hour — try again later.");
   const result = await issueCheckinCode(actor, sessionId);
   if (!result.ok) return fail(result.code as "VALIDATION", result.message);
@@ -241,7 +241,7 @@ export async function upsertRecordingAction(input: {
   accessLevel: LiveReplayAccess;
 }): Promise<ApiResult<{ id: string }>> {
   const actor = await requireAuthenticatedUser("/instructor/live");
-  const limiter = rateLimit(`live:mutate:${actor.id}`, API_RATE_LIMITS.liveMutate);
+  const limiter = await rateLimit(`live:mutate:${actor.id}`, API_RATE_LIMITS.liveMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many changes this hour — try again later.");
   const result = await upsertRecording(actor, {
     sessionId: input.sessionId,
@@ -281,7 +281,7 @@ const feedbackSchema = z.object({
 
 export async function submitFeedbackAction(input: z.infer<typeof feedbackSchema>): Promise<ApiResult<{ id: string }>> {
   const user = await requireAuthenticatedUser("/dashboard/live");
-  const limiter = rateLimit(`live:feedback:${user.id}`, API_RATE_LIMITS.liveFeedback);
+  const limiter = await rateLimit(`live:feedback:${user.id}`, API_RATE_LIMITS.liveFeedback);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many submissions — try again later.");
   const parsed = feedbackSchema.safeParse(input);
   if (!parsed.success) return fail("VALIDATION", "Feedback needs a 1-5 overall rating.");

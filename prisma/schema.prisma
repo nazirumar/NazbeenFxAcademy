@@ -428,6 +428,22 @@ model PushSubscription {
   @@map("push_subscriptions")
 }
 
+/// Shared fixed-window rate-limit counters (Phase 18).
+///
+/// One row per limiter key + window start. The limiter increments `count` with
+/// a single atomic upsert so every server instance sees the same value; expired
+/// rows are pruned opportunistically by the limiter.
+model RateLimitBucket {
+  key         String
+  windowStart BigInt
+  count       Int      @default(0)
+  expiresAt   DateTime
+
+  @@id([key, windowStart])
+  @@index([expiresAt])
+  @@map("rate_limit_buckets")
+}
+
 /// Per-user workspace settings. Created lazily on first access.
 model UserPreference {
   userId                  String   @id

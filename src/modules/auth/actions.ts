@@ -42,7 +42,7 @@ export async function registerAction(
   _prevState: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const limit = rateLimit(await clientKey("register"), AUTH_RATE_LIMITS.register);
+  const limit = await rateLimit(await clientKey("register"), AUTH_RATE_LIMITS.register);
   if (!limit.allowed) {
     return {
       status: "error",
@@ -190,7 +190,7 @@ export async function loginAction(
   _prevState: LoginFormState,
   formData: FormData,
 ): Promise<LoginFormState> {
-  const limit = rateLimit(await clientKey("login"), AUTH_RATE_LIMITS.login);
+  const limit = await rateLimit(await clientKey("login"), AUTH_RATE_LIMITS.login);
   if (!limit.allowed) {
     return {
       status: "error",
@@ -301,7 +301,7 @@ export async function twoFactorLoginAction(
   _prevState: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const limit = rateLimit(await clientKey("two-factor-login"), AUTH_RATE_LIMITS.twoFactorLogin);
+  const limit = await rateLimit(await clientKey("two-factor-login"), AUTH_RATE_LIMITS.twoFactorLogin);
   if (!limit.allowed) {
     return {
       status: "error",
@@ -355,7 +355,7 @@ export async function googleSignInAction(formData: FormData): Promise<void> {
   if (!googleOAuthEnabled) {
     redirect("/login?error=OAuthNotConfigured");
   }
-  const limit = rateLimit(await clientKey("google-login"), AUTH_RATE_LIMITS.login);
+  const limit = await rateLimit(await clientKey("google-login"), AUTH_RATE_LIMITS.login);
   if (!limit.allowed) {
     redirect(`/login?error=RateLimited`);
   }
@@ -375,7 +375,7 @@ export async function forgotPasswordAction(
   _prevState: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const ipLimit = rateLimit(await clientKey("forgot-password"), AUTH_RATE_LIMITS.forgotPassword);
+  const ipLimit = await rateLimit(await clientKey("forgot-password"), AUTH_RATE_LIMITS.forgotPassword);
   if (!ipLimit.allowed) {
     return {
       status: "error",
@@ -456,7 +456,7 @@ export async function resetPasswordAction(
   _prevState: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const limit = rateLimit(await clientKey("reset-password"), AUTH_RATE_LIMITS.resetPassword);
+  const limit = await rateLimit(await clientKey("reset-password"), AUTH_RATE_LIMITS.resetPassword);
   if (!limit.allowed) {
     return {
       status: "error",
@@ -547,7 +547,7 @@ export async function verifyEmailAction(
   _prevState: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const limit = rateLimit(await clientKey("verify-email"), AUTH_RATE_LIMITS.verifyEmail);
+  const limit = await rateLimit(await clientKey("verify-email"), AUTH_RATE_LIMITS.verifyEmail);
   if (!limit.allowed) {
     return {
       status: "error",

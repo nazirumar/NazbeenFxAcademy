@@ -18,7 +18,7 @@ export async function GET(_request: Request, props: RouteContext<"/api/tools/pre
 export async function PATCH(request: Request, props: RouteContext<"/api/tools/presets/[id]">): Promise<Response> {
   const { user, response } = await requireApiUser();
   if (!user) return response;
-  const limiter = rateLimit(`presets:update:${user.id}`, API_RATE_LIMITS.toolsPresets);
+  const limiter = await rateLimit(`presets:update:${user.id}`, API_RATE_LIMITS.toolsPresets);
   if (!limiter.allowed) {
     return jsonResult({ ok: false as const, error: { code: "RATE_LIMITED" as const, message: "Too many requests — try again shortly." } });
   }

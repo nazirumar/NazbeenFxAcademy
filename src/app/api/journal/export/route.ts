@@ -14,7 +14,7 @@ export async function GET(request: Request): Promise<Response> {
   const { user, response } = await requireApiUser();
   if (!user) return response;
 
-  const limiter = rateLimit(`journal:export:${user.id}`, API_RATE_LIMITS.journalExport);
+  const limiter = await rateLimit(`journal:export:${user.id}`, API_RATE_LIMITS.journalExport);
   if (!limiter.allowed) {
     return Response.json({ ok: false, error: { code: "RATE_LIMITED", message: "Export limit reached — try again shortly." } }, { status: 429 });
   }

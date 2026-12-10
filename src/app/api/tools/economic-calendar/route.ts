@@ -8,7 +8,7 @@ import { CALENDAR_TERMS_NOTE, filterEvents, getCalendarProvider, isValidDateStri
  * provider terms) and rate-limited. Errors are generic — no stack traces.
  */
 export async function GET(request: Request): Promise<Response> {
-  const limiter = rateLimit("calendar:fetch", API_RATE_LIMITS.toolsCalendar);
+  const limiter = await rateLimit("calendar:fetch", API_RATE_LIMITS.toolsCalendar);
   if (!limiter.allowed) {
     return NextResponse.json(
       { ok: false, error: { code: "RATE_LIMITED", message: "Calendar requests are rate-limited — try again shortly." } },

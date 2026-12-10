@@ -304,7 +304,9 @@ support; `/courses` → `/academy` permanent redirect. Test suites extended (89 
 ## Phase 08 — Hardening & scale
 
 - Nonce-based strict CSP (removing `unsafe-inline`)
-- Distributed rate limiting (Redis) + abuse monitoring
+- Distributed rate limiting — **shipped** as shared Postgres counters with an optional Upstash
+  Redis driver (`src/lib/rate-limit.ts`, `rate_limit_buckets`); remaining work is abuse monitoring
+  and alerting
 - Legal copy review completion; audit dashboards, retention policy, backups
 - Load testing, cache components for public pages, observability dashboards
 

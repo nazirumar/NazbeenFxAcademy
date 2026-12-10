@@ -37,7 +37,7 @@ async function guard(): Promise<{ ok: true; userId: string } | { ok: false; mess
   const user = await getCurrentUser();
   if (!user) return { ok: false, message: "Your session ended. Sign in again." };
 
-  const limit = rateLimit(await clientKey("two-factor-manage"), AUTH_RATE_LIMITS.twoFactorManage);
+  const limit = await rateLimit(await clientKey("two-factor-manage"), AUTH_RATE_LIMITS.twoFactorManage);
   if (!limit.allowed) {
     return {
       ok: false,

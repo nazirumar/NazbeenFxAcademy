@@ -35,7 +35,7 @@ export async function recordStudySession(
   userId: string,
   raw: unknown,
 ): Promise<ApiResult<{ durationSeconds: number; clamped: boolean; dailyTotalSeconds: number }>> {
-  const limit = rateLimit(`study:${userId}`, API_RATE_LIMITS.studySession);
+  const limit = await rateLimit(`study:${userId}`, API_RATE_LIMITS.studySession);
   if (!limit.allowed) {
     return fail("RATE_LIMITED", `Too many study reports. Try again in ${limit.retryAfterSeconds} seconds.`);
   }

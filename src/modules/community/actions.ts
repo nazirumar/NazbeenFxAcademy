@@ -91,7 +91,7 @@ export async function createDiscussionAction(input: {
   lessonId?: string | null;
 }): Promise<ApiResult<{ id: string }>> {
   const user = await requireAuthenticatedUser("/community/new");
-  const limiter = rateLimit(`community:thread:${user.id}`, API_RATE_LIMITS.communityThread);
+  const limiter = await rateLimit(`community:thread:${user.id}`, API_RATE_LIMITS.communityThread);
   if (!limiter.allowed) return fail("RATE_LIMITED", "You are creating discussions too quickly — try again later.");
 
   const settings = await ensureCommunitySettings();
@@ -131,7 +131,7 @@ export async function editDiscussionAction(input: {
   tags?: string[];
 }): Promise<ApiResult<{ id: string }>> {
   const user = await requireAuthenticatedUser("/community");
-  const limiter = rateLimit(`community:mutate:${user.id}`, API_RATE_LIMITS.communityMutate);
+  const limiter = await rateLimit(`community:mutate:${user.id}`, API_RATE_LIMITS.communityMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many changes this hour — try again later.");
   if (input.title !== undefined && !validateDiscussionTitle(input.title)) {
     return fail("VALIDATION", "Title must be 8-140 characters.");
@@ -185,7 +185,7 @@ export async function createReplyAction(input: {
   parentPostId?: string | null;
 }): Promise<ApiResult<{ id: string }>> {
   const user = await requireAuthenticatedUser("/community");
-  const limiter = rateLimit(`community:post:${user.id}`, API_RATE_LIMITS.communityPost);
+  const limiter = await rateLimit(`community:post:${user.id}`, API_RATE_LIMITS.communityPost);
   if (!limiter.allowed) return fail("RATE_LIMITED", "You are posting too quickly — try again later.");
 
   const settings = await ensureCommunitySettings();
@@ -207,7 +207,7 @@ export async function createReplyAction(input: {
 
 export async function editReplyAction(input: { postId: string; body: string; threadId: string }): Promise<ApiResult<{ id: string }>> {
   const user = await requireAuthenticatedUser("/community");
-  const limiter = rateLimit(`community:mutate:${user.id}`, API_RATE_LIMITS.communityMutate);
+  const limiter = await rateLimit(`community:mutate:${user.id}`, API_RATE_LIMITS.communityMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many changes this hour — try again later.");
   const parsed = z.string().trim().min(10).max(8000).safeParse(input.body);
   if (!parsed.success) return fail("VALIDATION", "Reply must be 10-8000 characters.");
@@ -245,7 +245,7 @@ export async function setReactionAction(input: {
   threadId: string;
 }): Promise<ApiResult<{ count: number; reaction: string | null }>> {
   const user = await requireAuthenticatedUser("/community");
-  const limiter = rateLimit(`community:react:${user.id}`, API_RATE_LIMITS.communityReact);
+  const limiter = await rateLimit(`community:react:${user.id}`, API_RATE_LIMITS.communityReact);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many reactions this hour — try again later.");
   const parsed = reactionSchema.safeParse(input);
   if (!parsed.success) return fail("VALIDATION", "Invalid reaction.");
@@ -296,7 +296,7 @@ export async function createReportAction(input: {
   details?: string;
 }): Promise<ApiResult<{ id: string }>> {
   const user = await requireAuthenticatedUser("/community");
-  const limiter = rateLimit(`community:report:${user.id}`, API_RATE_LIMITS.communityReport);
+  const limiter = await rateLimit(`community:report:${user.id}`, API_RATE_LIMITS.communityReport);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many reports this hour — try again later.");
   const parsed = reportSchema.safeParse(input);
   if (!parsed.success) return fail("VALIDATION", "Invalid report.");
@@ -314,7 +314,7 @@ export async function createReportAction(input: {
 
 export async function blockUserAction(userId: string): Promise<ApiResult<{ blocked: boolean }>> {
   const user = await requireAuthenticatedUser("/community");
-  const limiter = rateLimit(`community:block:${user.id}`, API_RATE_LIMITS.communityMutate);
+  const limiter = await rateLimit(`community:block:${user.id}`, API_RATE_LIMITS.communityMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many changes this hour — try again later.");
   const result = await blockUser(user, userId);
   if (!result.ok) return fail(result.code as "VALIDATION", result.message);
@@ -334,7 +334,7 @@ export async function unblockUserAction(userId: string): Promise<ApiResult<{ blo
 
 export async function saveCommunityProfileAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireAuthenticatedUser("/dashboard/profile");
-  const limiter = rateLimit(`community:profile:${user.id}`, API_RATE_LIMITS.communityProfile);
+  const limiter = await rateLimit(`community:profile:${user.id}`, API_RATE_LIMITS.communityProfile);
   if (!limiter.allowed) {
     return { status: "error", message: "Too many updates this hour — try again later." };
   }
@@ -378,7 +378,7 @@ export async function resolveReportAction(input: {
   reason?: string;
 }): Promise<ApiResult<{ reportId: string; actionKind: string }>> {
   const moderator = await requireAuthenticatedUser("/admin/community/reports");
-  const limiter = rateLimit(`community:moderate:${moderator.id}`, API_RATE_LIMITS.communityMutate);
+  const limiter = await rateLimit(`community:moderate:${moderator.id}`, API_RATE_LIMITS.communityMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many moderation actions this hour — try again later.");
   const result = await resolveReport(moderator, {
     reportId: input.reportId,
@@ -400,7 +400,7 @@ export async function moderateMemberAction(input: {
   reason?: string;
 }): Promise<ApiResult<{ id: string }>> {
   const moderator = await requireAuthenticatedUser("/admin/community/members");
-  const limiter = rateLimit(`community:moderate:${moderator.id}`, API_RATE_LIMITS.communityMutate);
+  const limiter = await rateLimit(`community:moderate:${moderator.id}`, API_RATE_LIMITS.communityMutate);
   if (!limiter.allowed) return fail("RATE_LIMITED", "Too many moderation actions this hour — try again later.");
   const result = await performModerationAction(moderator, {
     kind: input.kind as ModerationActionKind,

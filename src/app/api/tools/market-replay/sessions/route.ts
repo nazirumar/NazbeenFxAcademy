@@ -15,7 +15,7 @@ export async function POST(): Promise<Response> {
   const { user, response } = await requireApiUser();
   if (!user) return response;
 
-  const limiter = rateLimit(`market-replay:create:${user.id}`, API_RATE_LIMITS.marketPractice);
+  const limiter = await rateLimit(`market-replay:create:${user.id}`, API_RATE_LIMITS.marketPractice);
   if (!limiter.allowed) {
     return jsonServiceResult({
       ok: false,

@@ -27,6 +27,8 @@ Validated at runtime by `src/lib/env.ts` (Zod). Server-only values are never sen
 |---|---|---|
 | `AUTH_TRUST_HOST` | true in dev | set `true` in production only behind a trusted proxy |
 | `AUTH_LOGIN_RATE_LIMIT` / `AUTH_REGISTER_RATE_LIMIT` | 10 / 5 per 5 min | brute-force protection |
+| `RATE_LIMIT_DRIVER` | `postgres` in production, `memory` elsewhere | `memory` \| `postgres` \| `upstash`; Upstash is also selected automatically when its REST URL/token are set |
+| `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` | unset | optional shared store (Vercel KV `KV_REST_API_*` names also work); never required |
 | `LOG_LEVEL` | `info` | structured logging |
 | `E2E_WITH_DB`, `E2E_ADMIN_EMAIL`, `E2E_ADMIN_PASSWORD` | unset | Playwright harness only — never set in production |
 

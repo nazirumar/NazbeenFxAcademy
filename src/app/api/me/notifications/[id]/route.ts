@@ -14,7 +14,7 @@ export async function PATCH(request: Request, context: Context): Promise<Respons
   const { user, response } = await requireApiUser();
   if (!user) return response;
 
-  const limit = rateLimit(`notif:${user.id}`, API_RATE_LIMITS.notificationMutate);
+  const limit = await rateLimit(`notif:${user.id}`, API_RATE_LIMITS.notificationMutate);
   if (!limit.allowed) {
     return jsonResult({
       ok: false as const,

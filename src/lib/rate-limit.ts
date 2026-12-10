@@ -1,9 +1,26 @@
+import { logger } from "@/lib/logger";
+
 /**
- * In-memory fixed-window rate limiting for auth and other sensitive endpoints.
+ * Fixed-window rate limiting shared across server instances.
  *
- * Scope: single server instance, in-memory. This protects the dev environment
- * and small single-node deployments. Horizontal deployments must back this
- * with a shared store (e.g. Redis) — tracked in docs/roadmap.md.
+ * Why this exists: an in-memory Map only limits the process that happens to
+ * receive the request. On a serverless deployment (Vercel) every instance has
+ * its own buckets, so a client can multiply the effective limit and a cold
+ * start clears it entirely.
+ *
+ * Drivers (chosen per deployment, never guessed silently):
+ *  - `postgres` — default in production. Fixed-window counters live in the
+ *    `rate_limit_buckets` table, incremented with a single atomic upsert, so
+ *    every instance sees the same count. Uses the existing DATABASE_URL; no
+ *    extra service.
+ *  - `upstash` — used when UPSTASH_REDIS_REST_URL/TOKEN (or Vercel KV
+ *    KV_REST_API_URL/TOKEN) are set. Lowest latency and no database writes.
+ *  - `memory` — default in development and tests; single process only.
+ *
+ * If the shared store is unreachable the limiter falls back to the in-memory
+ * driver and logs a warning: the alternative (fail closed) would turn a
+ * transient database hiccup into a login outage. While degraded, limits are
+ * per-instance again — the log line says so.
  */
 
 export interface RateLimitOptions {
@@ -25,6 +42,10 @@ interface Bucket {
   resetAt: number;
 }
 
+export type RateLimitDriver = "memory" | "postgres" | "upstash";
+
+const log = logger.child("rate-limit");
+
 const buckets = new Map<string, Bucket>();
 
 function sweep(now: number): void {
@@ -33,8 +54,33 @@ function sweep(now: number): void {
   }
 }
 
-export function rateLimit(key: string, { limit, windowMs }: RateLimitOptions): RateLimitResult {
-  const now = Date.now();
+/**
+ * Resolves the driver from the environment. Read per call (not cached) so tests
+ * and admin tooling can observe a deployment change without a restart; reading
+ * process.env is cheap.
+ *
+ * Tests keep the zero-dependency memory driver because NODE_ENV is "test";
+ * production and preview deployments default to Postgres, which needs no new
+ * account. Set RATE_LIMIT_DRIVER explicitly to override (documented in
+ * .env.example).
+ */
+export function resolveRateLimitDriver(): RateLimitDriver {
+  const explicit = process.env.RATE_LIMIT_DRIVER?.trim().toLowerCase();
+  if (explicit === "memory" || explicit === "postgres" || explicit === "upstash") {
+    return explicit;
+  }
+  if (upstashConfig()) return "upstash";
+  return process.env.NODE_ENV === "production" ? "postgres" : "memory";
+}
+
+function upstashConfig(): { url: string; token: string } | null {
+  const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
+  if (!url || !token) return null;
+  return { url: url.replace(/\/+$/, ""), token };
+}
+
+function memoryLimit(key: string, { limit, windowMs }: RateLimitOptions, now: number): RateLimitResult {
   if (buckets.size > 10_000) sweep(now);
 
   const existing = buckets.get(key);
@@ -59,9 +105,129 @@ export function rateLimit(key: string, { limit, windowMs }: RateLimitOptions): R
   };
 }
 
-/** Test utility: clears all buckets. */
+function fixedWindow(now: number, windowMs: number): { windowStart: number; resetAt: number } {
+  const windowStart = Math.floor(now / windowMs) * windowMs;
+  return { windowStart, resetAt: windowStart + windowMs };
+}
+
+function fromCount(
+  count: number,
+  { limit }: RateLimitOptions,
+  resetAt: number,
+  now: number,
+): RateLimitResult {
+  const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - now) / 1000));
+  if (count > limit) {
+    return { allowed: false, remaining: 0, retryAfterSeconds };
+  }
+  return { allowed: true, remaining: Math.max(0, limit - count), retryAfterSeconds: 0 };
+}
+
+/** Clears expired counter rows on roughly 1 in 200 calls. */
+let postgresCalls = 0;
+
+async function postgresLimit(
+  key: string,
+  options: RateLimitOptions,
+  now: number,
+): Promise<RateLimitResult> {
+  const { windowStart, resetAt } = fixedWindow(now, options.windowMs);
+  const { db } = await import("@/lib/db");
+
+  const rows = await db.$queryRaw<{ count: number }[]>`
+    INSERT INTO "rate_limit_buckets" ("key", "windowStart", "count", "expiresAt")
+    VALUES (${key}, ${BigInt(windowStart)}, 1, ${new Date(resetAt)})
+    ON CONFLICT ("key", "windowStart")
+    DO UPDATE SET "count" = "rate_limit_buckets"."count" + 1
+    RETURNING "count"
+  `;
+
+  const count = Number(rows[0]?.count);
+  if (!Number.isFinite(count) || count < 1) throw new Error("rate_limit_increment_failed");
+
+  postgresCalls += 1;
+  if (postgresCalls % 200 === 0) {
+    await db.rateLimitBucket
+      .deleteMany({ where: { expiresAt: { lt: new Date(now) } } })
+      .catch(() => undefined);
+  }
+
+  return fromCount(count, options, resetAt, now);
+}
+
+async function upstashLimit(
+  key: string,
+  options: RateLimitOptions,
+  now: number,
+  config: { url: string; token: string },
+): Promise<RateLimitResult> {
+  const { windowStart, resetAt } = fixedWindow(now, options.windowMs);
+  const redisKey = `nazbeen:ratelimit:${key}:${windowStart}`;
+
+  // Pipeline: increment, then set the TTL only if it does not exist yet.
+  const response = await fetch(`${config.url}/pipeline`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${config.token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify([
+      ["INCR", redisKey],
+      ["PEXPIRE", redisKey, String(options.windowMs + 60_000), "NX"],
+    ]),
+    cache: "no-store",
+    signal: AbortSignal.timeout(2_500),
+  });
+
+  if (!response.ok) throw new Error(`rate_limit_upstash_${response.status}`);
+
+  const payload = (await response.json()) as Array<{ result?: number; error?: string }>;
+  if (payload[0]?.error) throw new Error("rate_limit_upstash_error");
+
+  const count = Number(payload[0]?.result);
+  if (!Number.isFinite(count) || count < 1) throw new Error("rate_limit_upstash_invalid");
+
+  return fromCount(count, options, resetAt, now);
+}
+
+/** Throttles the degradation warning so a database blip cannot flood logs. */
+let lastFallbackLogAt = 0;
+
+/**
+ * Records one event for `key` and reports whether it is allowed.
+ *
+ * Async because the shared drivers perform I/O. Call sites must `await` it.
+ */
+export async function rateLimit(key: string, options: RateLimitOptions): Promise<RateLimitResult> {
+  const now = Date.now();
+  const driver = resolveRateLimitDriver();
+
+  try {
+    if (driver === "postgres") return await postgresLimit(key, options, now);
+    if (driver === "upstash") {
+      const config = upstashConfig();
+      if (!config) return memoryLimit(key, options, now);
+      return await upstashLimit(key, options, now, config);
+    }
+    return memoryLimit(key, options, now);
+  } catch (error) {
+    const nowMs = Date.now();
+    if (nowMs - lastFallbackLogAt > 60_000) {
+      lastFallbackLogAt = nowMs;
+      log.warn("shared rate-limit store unavailable; falling back to per-instance limits", {
+        driver,
+        error: String(error),
+      });
+    }
+    return memoryLimit(key, options, now);
+  }
+}
+
+/** Test utility: clears in-memory buckets (shared-store rows are not touched). */
 export function resetRateLimits(): void {
   buckets.clear();
+  postgresCalls = 0;
+  lastFallbackLogAt = 0;
 }
 
 /** Preconfigured policies used by auth server actions.
