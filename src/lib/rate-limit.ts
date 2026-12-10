@@ -135,6 +135,9 @@ const apiLimitSpecs = {
   liveJoin: 30,
   liveFeedback: 20,
   liveUpload: 30,
+  // Phase 17 — PWA web push
+  pushSubscribe: 20,
+  pushTest: 5,
 } as const;
 
 export const API_RATE_LIMITS = Object.fromEntries(

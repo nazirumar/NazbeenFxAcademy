@@ -49,8 +49,11 @@ status board and per-phase details live in [docs/roadmap.md](docs/roadmap.md).
 - **Trading tools** — position/risk calculators, session clock, economic calendar
   (Finnhub-backed, truthful "not connected" state without a key).
 - **Trading journal** — trade entries, screenshots (ownership-checked attachments route),
-  CSV import/export, deterministic performance analytics, AI journal assistant (provider
-  adapter: OpenAI-compatible / Groq / local).
+  CSV import/export (including column mapping from broker/platform exports), deterministic
+  performance analytics, AI journal assistant (provider adapter: OpenAI-compatible / Groq / local).
+- **Installable PWA** — web app manifest, installable standalone window, offline notice page,
+  and optional browser web push that mirrors in-app notifications (VAPID-gated; honest
+  "not configured" state without keys).
 - **AI tutor** — personalized learning assistant with knowledge retrieval (pg_trgm +
   full-text GIN indexes), topic library, quizzes; shows a truthful "not configured" state
   without a provider.
@@ -149,6 +152,7 @@ misbehaving later. Secrets are never exposed to the client bundle; `src/lib/env.
 | `AI_PROVIDER`, `AI_API_KEY`, … | optional | AI journal assistant + tutor |
 | `FINNHUB_API_KEY` | optional | Economic calendar |
 | `JOURNAL_UPLOAD_DIR`, `LIVE_RESOURCE_DIR` | optional | Server-side upload roots (dev default `.data/`) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | optional | Browser web push (generate with `npx web-push generate-vapid-keys`) |
 | `LIVE_REMINDER_CRON_SECRET` | optional | Legacy alias for the reminder sweep endpoint |
 | `STORAGE_*` | optional | Future object-storage provider |
 | `SEED_DEMO_DATA` | dev flag | Only when `true` does the seed create demo data |

@@ -11,9 +11,12 @@ import { ChangeEmailForm } from "@/components/dashboard/change-email-form";
 import { ChangePasswordForm } from "@/components/dashboard/change-password-form";
 import { DeleteAccountForm } from "@/components/dashboard/delete-account-form";
 import { PreferencesForm } from "@/components/dashboard/preferences-form";
+import { PushNotifications } from "@/components/dashboard/push-notifications";
 import { RevokeSessionsButton } from "@/components/dashboard/revoke-sessions-button";
 import { SettingsSection } from "@/components/dashboard/settings-section";
 import { TwoFactorSettings } from "@/components/dashboard/two-factor-settings";
+import { db } from "@/lib/db";
+import { getPushConfiguration } from "@/lib/push";
 import { getOrCreatePreferences } from "@/modules/users/service";
 import { getTwoFactorSummary } from "@/modules/auth/two-factor";
 import { ROLE_LABELS } from "@/modules/auth/roles";
@@ -22,9 +25,11 @@ export const metadata = { title: "Settings — Nazbeen Academy" };
 
 export default async function SettingsPage() {
   const user = await requireAuthenticatedUser("/dashboard/settings");
-  const [preferences, twoFactor] = await Promise.all([
+  const pushConfig = getPushConfiguration();
+  const [preferences, twoFactor, pushDevices] = await Promise.all([
     getOrCreatePreferences(user.id),
     getTwoFactorSummary(user.id),
+    pushConfig.configured ? db.pushSubscription.count({ where: { userId: user.id } }) : Promise.resolve(0),
   ]);
 
   const prefValues = {
@@ -117,6 +122,12 @@ export default async function SettingsPage() {
       {/* Notifications */}
       <SettingsSection title="Notifications" description="What the platform may notify you about. Preferences persist immediately.">
         <PreferencesForm section="notifications" values={prefValues} />
+        <Separator className="my-5" />
+        <PushNotifications
+          configured={pushConfig.configured}
+          publicKey={pushConfig.publicKey}
+          deviceCount={pushDevices}
+        />
       </SettingsSection>
 
       {/* Security */}

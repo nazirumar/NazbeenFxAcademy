@@ -67,6 +67,22 @@ const serverEnvSchema = z.object({
   // and readable in Admin -> Messages; only the email alert is skipped.
   CONTACT_INBOX_EMAIL: z.preprocess(blankToUndefined, z.string().email().optional()),
 
+  // Web push (VAPID). All three are required to send browser notifications;
+  // without them the app reports push as not configured and in-app
+  // notifications keep working. Generate with `npx web-push generate-vapid-keys`.
+  VAPID_PUBLIC_KEY: z.preprocess(blankToUndefined, z.string().min(20).optional()),
+  VAPID_PRIVATE_KEY: z.preprocess(blankToUndefined, z.string().min(20).optional()),
+  VAPID_SUBJECT: z.preprocess(
+    blankToUndefined,
+    z
+      .string()
+      .refine(
+        (value) => value.startsWith("mailto:") || value.startsWith("https://"),
+        "VAPID_SUBJECT must be a mailto: address or an https:// URL",
+      )
+      .optional(),
+  ),
+
   // Public origin. Used for links in outbound email and for the URLs an
   // external scheduler has to reach. NEXT_PUBLIC_* is safe to expose.
   NEXT_PUBLIC_APP_URL: z.string().url().optional(),

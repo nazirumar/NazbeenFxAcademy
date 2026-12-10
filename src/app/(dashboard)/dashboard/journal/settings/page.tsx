@@ -67,7 +67,9 @@ export default async function JournalSettingsPage() {
         <CardContent className="p-6">
           <h2 className="text-sm font-semibold text-foreground">CSV export &amp; import</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Exports are formula-injection-safe CSVs of your own trades; imports use the documented Nazbeen Academy template with per-row validation and a preview before anything is written.
+            Exports are formula-injection-safe CSVs of your own trades. Imports accept the documented Nazbeen
+            template or a broker/platform export whose columns you map once, with per-row validation and a preview
+            before anything is written. No broker account is connected.
           </p>
           <div className="mt-4">
             <ExportPanel accounts={accountList} entitled={entitled} templateColumns={[...CSV_TEMPLATE_COLUMNS]} />

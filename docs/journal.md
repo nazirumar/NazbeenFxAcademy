@@ -130,15 +130,24 @@ exposed. Without a configured storage directory the UI shows a truthful
 filters. Every cell beginning with `=`, `+`, `-`, `@`, TAB or CR is
 prefixed with `'` to prevent spreadsheet formula execution.
 
-**Import** (`/api/journal/import`, 5/hour, 512 KB / 500 rows): the documented
-Nazbeen Academy template (headers validated order-independently; every row
-validated with the same schemas as the form). Flow: **preview** → per-row
-report (invalid rows listed with errors, never silently dropped; duplicates
-detected in-file and against the journal by symbol+direction+open+entry) →
-**confirm** inserts only valid rows in one transaction with a full import
-report. Closed rows without `netResult` are computed by the same engine as the
-manual form. We do not claim compatibility with broker-specific exports —
-only the documented template.
+**Import** (`/api/journal/import`, 5/hour, 512 KB / 500 rows): either the
+documented Nazbeen Academy template or a broker/platform export converted in the
+browser first. The settings page detects columns by header name (MetaTrader-style
+`Open Time / Type / Size / Item / Price / Profit`, cTrader-style
+`Entry Time / Trade Type / Volume / Closing Price`, and so on), shows the mapping
+for review, and normalizes dates (`YYYY.MM.DD`, `DD/MM/YYYY`, `MM/DD/YYYY` — with
+an explicit date-order choice and a visible note when a slash date is ambiguous),
+direction wording, instrument categories (derived from the symbol when absent) and
+signed commissions/swaps (stored as positive costs; the net result keeps its sign).
+An optional "net = Profit + Commission + Swap" switch covers MetaTrader's profit
+convention. This is a file converter only — no broker account is connected.
+
+Headers are validated order-independently and every row is validated with the same
+schemas as the form. Flow: **preview** → per-row report (invalid rows listed with
+errors, never silently dropped; duplicates detected in-file and against the journal
+by symbol+direction+open+entry) → **confirm** inserts only valid rows in one
+transaction with a full import report. Closed rows without `netResult` are computed
+by the same engine as the manual form.
 
 ## Privacy & ownership
 

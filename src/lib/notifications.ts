@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
+import { getPushConfiguration, sendPushToUser } from "@/lib/push";
 import type { NotificationType } from "@prisma/client";
 
 /**
@@ -36,5 +37,22 @@ export async function createNotification(input: NotificationInput): Promise<void
     });
   } catch (error) {
     log.error("failed to create notification", { error: String(error) });
+    return;
+  }
+
+  // Push mirrors the notification that was just stored. It is awaited so the
+  // delivery attempt completes before a serverless function returns (a
+  // fire-and-forget promise can be frozen with the response); failures are
+  // logged and never surface to the user. The in-app row remains the record.
+  if (getPushConfiguration().configured) {
+    try {
+      await sendPushToUser(
+        input.userId,
+        { title: input.title, body: input.message, url: input.actionUrl },
+        input.type,
+      );
+    } catch (error) {
+      log.warn("push dispatch failed", { error: String(error) });
+    }
   }
 }

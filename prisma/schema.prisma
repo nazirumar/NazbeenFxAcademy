@@ -164,6 +164,8 @@ model User {
   feedbackAuthored                 InstructorFeedback[]              @relation("FeedbackAuthor")
   feedbackReceived                 InstructorFeedback[]              @relation("FeedbackInstructor")
   compensationAgreements           InstructorCompensationAgreement[] @relation("CompensationAgreements")
+  // Phase 17 - PWA web push (one row per browser/device subscription)
+  pushSubscriptions                PushSubscription[]
   compensationApprovals            InstructorCompensationAgreement[] @relation("CompensationApprovers")
   courseInstructorAssignments      CourseInstructor[]                @relation("CourseInstructorAssigners")
   platformSettingEdits             PlatformSetting[]                 @relation("PlatformSettingEditors")
@@ -404,6 +406,26 @@ model Notification {
   @@index([userId, readAt])
   @@index([userId, createdAt(sort: Desc)])
   @@map("notifications")
+}
+
+/// Web Push subscription for one browser/device. Endpoints are issued by the
+/// browser's push service; the keys encrypt the payload so the push service
+/// cannot read it. Rows are deleted when the push service reports 404/410.
+model PushSubscription {
+  id           String    @id @default(cuid())
+  userId       String
+  endpoint     String    @unique
+  p256dh       String
+  auth         String
+  userAgent    String?
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+  failureCount Int       @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
 }
 
 /// Per-user workspace settings. Created lazily on first access.

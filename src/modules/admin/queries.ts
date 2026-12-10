@@ -3,6 +3,7 @@ import { cache } from "react";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { getProviderStatus } from "@/lib/ai/provider";
+import { getPushConfiguration } from "@/lib/push";
 import { getProvider } from "@/modules/billing/service";
 import type { FeatureStatus } from "@/config/feature-status";
 
@@ -49,6 +50,7 @@ export function getFeatureStatuses(): FeatureStatusRow[] {
   const paymentsConfigured = getProvider().isConfigured();
   const ai = getProviderStatus();
   const emailConfigured = Boolean(env.RESEND_API_KEY);
+  const push = getPushConfiguration();
 
   return [
     {
@@ -79,6 +81,19 @@ export function getFeatureStatuses(): FeatureStatusRow[] {
       name: "Community & moderation tools",
       status: "live",
       detail: "Spaces, threads, reports and the moderation queue are database-backed.",
+    },
+    {
+      name: "Installable app & offline shell",
+      status: "live",
+      detail:
+        "Web app manifest, icons and a service worker with an offline notice page. Authenticated pages are never cached, so a shared device cannot leak a session offline.",
+    },
+    {
+      name: "Browser web push (VAPID)",
+      status: push.configured ? "live" : "needs-configuration",
+      detail: push.configured
+        ? "VAPID keys are present; subscribed devices receive a push mirror of in-app notifications and delivery failures are pruned."
+        : "VAPID keys are not set - Settings reports push as not configured and in-app notifications keep working. Generate keys with `npx web-push generate-vapid-keys`.",
     },
     {
       name: "AI tutor configuration",
