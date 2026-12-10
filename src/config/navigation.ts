@@ -204,6 +204,11 @@ export const WORKSPACE_NAV: readonly NavSection[] = [
       { label: "My courses", href: "/instructor/courses" },
       { label: "Live sessions", href: "/instructor/live" },
       { label: "Assessments", href: "/instructor/assessments" },
+      {
+        label: "Earnings",
+        href: "/instructor/earnings",
+        title: "Your calculated compensation statements",
+      },
     ],
   },
 ] as const;
@@ -225,7 +230,6 @@ export const ADMIN_NAV: readonly NavItem[] = [
   { label: "Skills", href: "/admin/learning/skills" },
   { label: "Community", href: "/admin/community" },
   { label: "Learning", href: "/admin/learning" },
-  { label: "Instructors", href: "/admin/instructors" },
   { label: "Mentorship", href: "/admin/mentorship" },
   { label: "Live Learning", href: "/admin/live" },
   { label: "AI Settings", href: "/admin/ai-settings" },

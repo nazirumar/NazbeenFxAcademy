@@ -83,7 +83,7 @@ Mentors configure weekly rules (weekday, HH:MM window, slot minutes, buffer, min
 
 ## 13. Compensation agreements
 
-Configuration + calculation records only (`compensation:manage`, ADMIN+; instructors have no access — tested). Types: FIXED_PER_COURSE/SESSION/PROGRAM, REVENUE_SHARE (1-100 integer %), CUSTOM (documented terms). Money in integer minor units. Activation requires a financial admin different from the instructor. `recomputeCompensationRecords` derives records **only from SUCCEEDED Phase 05 payments** within the effective window (PENDING/FAILED/ABANDONED never count; REFUND records are negative; unique per source). **No payout execution, no bank credential storage.**
+Configuration + calculation records only (`compensation:manage`, ADMIN+; instructors have no management access — they can read their own derived monthly earnings statement only). Types: FIXED_PER_COURSE/SESSION/PROGRAM, REVENUE_SHARE (1-100 integer %), CUSTOM (documented terms). Money in integer minor units. Activation requires a financial admin different from the instructor. `recomputeCompensationRecords` derives records **only from SUCCEEDED Phase 05 payments** within the effective window (PENDING/FAILED/ABANDONED never count; REFUND records are negative; unique per source). **No payout execution, no bank credential storage.**
 
 ## 14. Notifications
 
@@ -101,7 +101,7 @@ None required beyond the existing set (`DATABASE_URL`, `AUTH_SECRET`, optional e
 
 ## 17. Known limitations (honest)
 
-- Compensation is configuration + records only — no payout execution, no invoice generation, no bank details.
+- Compensation is configuration + records only — no payout execution, no invoice generation, no bank details. Instructors can read their own derived monthly statement (`/instructor/earnings`); a statement is not an invoice and never moves funds.
 - Fixed-type agreements do not auto-create records per completion (revenue-share recomputation is implemented; fixed amounts are held on the agreement).
 - Availability supports weekly templates + single-date exceptions; recurring multi-week exception patterns are future work.
 - Instructor analytics surface is a fixed 30-day window (date-range filters listed as future polish).

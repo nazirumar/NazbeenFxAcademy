@@ -21,7 +21,9 @@ The platform serves three audiences from one Next.js application:
 - **Students** — public marketing site, course academy, personal workspace
   (`/dashboard`) with journal, AI assistants, learning progress, live sessions and community.
 - **Instructors & mentors** — application-gated workspaces for teaching, assessment,
-  mentorship programs and appointments (`/dashboard/teaching`, `/dashboard/mentorship`).
+  mentorship programs and appointments (`/dashboard/teaching`, `/dashboard/mentorship`),
+  including calculated monthly earnings statements from verified payments (statements only —
+  the platform never executes payouts).
 - **Administrators** — content, billing, moderation, permissions, health and audit
   tooling under `/admin`, with every privileged change audited.
 

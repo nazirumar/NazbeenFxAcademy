@@ -141,6 +141,27 @@ Local development without keys: checkout is closed with an honest message on
 - Gift: `PENDING → PAID → REDEEMED | EXPIRED | REFUNDED`. Only `PAID` gifts
   are redeemable, and redemption is a single atomic claim.
 
+## Instructor earnings statements
+
+Compensation agreements (created under `/admin/mentorship/agreements`) produce
+calculation records from verified payments only. Those records feed read-only
+monthly statements:
+
+- Instructors open `/instructor/earnings` and see **their own** statement only,
+  with per-currency totals (gross, adjustments, net) and a CSV export at
+  `/api/instructor/earnings/[YYYY-MM]`. Identity comes from the session; an
+  instructor cannot request another instructor's statement.
+- Administrators with `compensation:manage` can open
+  `/admin/instructors/earnings` for an all-instructor overview and
+  `/admin/instructors/earnings/[instructorId]` for a statement, and may pass
+  `?instructorId=` to the CSV endpoint.
+- Statements are informational: **no payouts are executed, no bank details are
+  stored**. Periods are UTC calendar months. Payment-based records are
+  attributed to the verified payment date; refund/chargeback/adjustment records
+  use their recording date. Amounts in different currencies are never combined.
+- Revenue-share records derive from platform-wide membership payments inside the
+  agreement window; they are not attributed to individual courses.
+
 ## Admin surfaces
 
 `/admin/memberships` (subscriptions + audited entitlement grants),

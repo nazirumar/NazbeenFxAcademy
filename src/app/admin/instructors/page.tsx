@@ -18,24 +18,67 @@ export default async function AdminInstructorsPage() {
         crumbs={[{ label: "Admin", href: "/admin" }, { label: "Instructors" }]}
       />
       <nav className="flex flex-wrap gap-2 text-sm">
-        <Link href="/admin/instructors/applications" className="rounded-lg border border-border bg-surface px-3 py-1.5 hover:text-primary hover:underline">Applications →</Link>
-        <Link href="/admin/instructors/assignments" className="rounded-lg border border-border bg-surface px-3 py-1.5 hover:text-primary hover:underline">Assignments →</Link>
-        <Link href="/admin/instructors/analytics" className="rounded-lg border border-border bg-surface px-3 py-1.5 hover:text-primary hover:underline">Analytics →</Link>
-        <Link href="/admin/instructors/settings" className="rounded-lg border border-border bg-surface px-3 py-1.5 hover:text-primary hover:underline">Settings →</Link>
-        <Link href="/admin/mentorship" className="rounded-lg border border-border bg-surface px-3 py-1.5 hover:text-primary hover:underline">Mentorship →</Link>
+        <Link
+          href="/admin/instructors/applications"
+          className="bg-surface rounded-lg border border-border px-3 py-1.5 hover:text-primary hover:underline"
+        >
+          Applications →
+        </Link>
+        <Link
+          href="/admin/instructors/assignments"
+          className="bg-surface rounded-lg border border-border px-3 py-1.5 hover:text-primary hover:underline"
+        >
+          Assignments →
+        </Link>
+        <Link
+          href="/admin/instructors/analytics"
+          className="bg-surface rounded-lg border border-border px-3 py-1.5 hover:text-primary hover:underline"
+        >
+          Analytics →
+        </Link>
+        <Link
+          href="/admin/instructors/earnings"
+          className="bg-surface rounded-lg border border-border px-3 py-1.5 hover:text-primary hover:underline"
+        >
+          Earnings →
+        </Link>
+        <Link
+          href="/admin/instructors/settings"
+          className="bg-surface rounded-lg border border-border px-3 py-1.5 hover:text-primary hover:underline"
+        >
+          Settings →
+        </Link>
+        <Link
+          href="/admin/mentorship"
+          className="bg-surface rounded-lg border border-border px-3 py-1.5 hover:text-primary hover:underline"
+        >
+          Mentorship →
+        </Link>
       </nav>
       {result.ok && result.data.length > 0 ? (
         <ul className="space-y-2">
           {result.data.map((instructor) => (
-            <li key={instructor.id} className="rounded-xl border border-border bg-surface p-4">
+            <li key={instructor.id} className="bg-surface rounded-xl border border-border p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{instructor.displayName}</span>
-                    {instructor.verified ? <Badge className="font-normal">Verified</Badge> : <Badge variant="outline" className="font-normal">Unverified</Badge>}
-                    <Badge variant="secondary" className="font-normal">{instructor.status.toLowerCase()}</Badge>
+                    {instructor.verified ? (
+                      <Badge className="font-normal">Verified</Badge>
+                    ) : (
+                      <Badge variant="outline" className="font-normal">
+                        Unverified
+                      </Badge>
+                    )}
+                    <Badge variant="secondary" className="font-normal">
+                      {instructor.status.toLowerCase()}
+                    </Badge>
                   </div>
-                  <p className="text-xs text-muted-foreground">{instructor.email} · /dashboard/instructors/{instructor.slug} · {instructor.courseCount} course(s) · {instructor.studentCount} enrolled student(s)</p>
+                  <p className="text-xs text-muted-foreground">
+                    {instructor.email} · /dashboard/instructors/{instructor.slug} ·{" "}
+                    {instructor.courseCount} course(s) · {instructor.studentCount} enrolled
+                    student(s)
+                  </p>
                 </div>
                 <VerificationControls profileId={instructor.id} verified={instructor.verified} />
               </div>
@@ -43,7 +86,9 @@ export default async function AdminInstructorsPage() {
           ))}
         </ul>
       ) : (
-        <p className="rounded-xl border border-border bg-surface p-4 text-sm text-muted-foreground">No instructor profiles yet — approve an application to create the first one.</p>
+        <p className="bg-surface rounded-xl border border-border p-4 text-sm text-muted-foreground">
+          No instructor profiles yet — approve an application to create the first one.
+        </p>
       )}
     </div>
   );
