@@ -310,6 +310,13 @@ support; `/courses` → `/academy` permanent redirect. Test suites extended (89 
 - Legal copy review completion; audit dashboards, retention policy, backups
 - Load testing, cache components for public pages, observability dashboards
 
+## Operational additions (shipped after Phase 08)
+
+- **Telegram owner bot** — contact-form alerts plus read-only `/status`, `/stats`, `/messages`,
+  `/activity` in one configured chat. Signed webhook (`X-Telegram-Bot-Api-Secret-Token`,
+  constant-time compare), single-chat allowlist, per-chat command rate limit, audited test sends;
+  reports Telegram's own delivery errors instead of faking success. Setup: `docs/setup.md` §7d.
+
 ## Standing principles
 
 1. Education, never financial advice; no profit promises anywhere in the product.

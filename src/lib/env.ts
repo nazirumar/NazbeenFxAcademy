@@ -67,6 +67,35 @@ const serverEnvSchema = z.object({
   // and readable in Admin -> Messages; only the email alert is skipped.
   CONTACT_INBOX_EMAIL: z.preprocess(blankToUndefined, z.string().email().optional()),
 
+  // Telegram owner bot (optional). Token from @BotFather, numeric owner chat
+  // id, and the secret Telegram echoes back in X-Telegram-Bot-Api-Secret-Token.
+  // Without the secret the webhook refuses updates rather than trusting an
+  // unsigned caller; without token + chat id the feature reports itself off.
+  TELEGRAM_BOT_TOKEN: z.preprocess(
+    blankToUndefined,
+    z
+      .string()
+      .regex(/^\d{5,15}:[A-Za-z0-9_-]{20,}$/, "TELEGRAM_BOT_TOKEN must look like 123456789:AA...")
+      .optional(),
+  ),
+  TELEGRAM_SUPERUSER_CHAT_ID: z.preprocess(
+    blankToUndefined,
+    z
+      .string()
+      .regex(/^-?\d{5,20}$/, "TELEGRAM_SUPERUSER_CHAT_ID must be a numeric chat id")
+      .optional(),
+  ),
+  TELEGRAM_WEBHOOK_SECRET: z.preprocess(
+    blankToUndefined,
+    z
+      .string()
+      .regex(
+        /^[A-Za-z0-9_-]{16,256}$/,
+        "TELEGRAM_WEBHOOK_SECRET must be 16-256 characters of A-Z, a-z, 0-9, _ or -",
+      )
+      .optional(),
+  ),
+
   // Web push (VAPID). All three are required to send browser notifications;
   // without them the app reports push as not configured and in-app
   // notifications keep working. Generate with `npx web-push generate-vapid-keys`.

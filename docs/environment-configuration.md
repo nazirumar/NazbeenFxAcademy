@@ -20,6 +20,8 @@ Validated at runtime by `src/lib/env.ts` (Zod). Server-only values are never sen
 | `PAYSTACK_SECRET_KEY` + `PAYSTACK_PUBLIC_KEY` | Billing/webhooks | billing init/verify unavailable |
 | AI provider key (`ZAI_API_KEY`/`OPENAI_API_KEY` per provider docs) | AI tutor/journal generation | AI features show truthful "no provider configured" |
 | `STORAGE_BUCKET` (+ keys) | Object storage | local storage fallback |
+| `TELEGRAM_BOT_TOKEN` + `TELEGRAM_SUPERUSER_CHAT_ID` | Owner bot: contact alerts + read-only `/status`, `/stats`, `/messages`, `/activity` | no messages sent; the health page reports "not configured" |
+| `TELEGRAM_WEBHOOK_SECRET` | Authenticates Telegram's webhook (`X-Telegram-Bot-Api-Secret-Token`) | webhook refuses every update with 503; outbound alerts still work |
 
 ## Optional tuning
 

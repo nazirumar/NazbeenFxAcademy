@@ -117,4 +117,24 @@ describe("parseEnv", () => {
     expect(env.GOOGLE_CLIENT_ID).toBe("123.apps.googleusercontent.com");
     expect(env.GOOGLE_CLIENT_SECRET).toBe("GOCSPX-test");
   });
+
+  it("validates the Telegram owner-bot variables when present", () => {
+    const env = parseEnv({
+      ...baseEnv,
+      TELEGRAM_BOT_TOKEN: "123456789:AA-token-value-with-enough-length",
+      TELEGRAM_SUPERUSER_CHAT_ID: "6906755958",
+      TELEGRAM_WEBHOOK_SECRET: "a".repeat(32),
+    });
+    expect(env.TELEGRAM_SUPERUSER_CHAT_ID).toBe("6906755958");
+
+    expect(() => parseEnv({ ...baseEnv, TELEGRAM_SUPERUSER_CHAT_ID: "not-a-chat-id" })).toThrow(
+      EnvValidationError,
+    );
+    expect(() => parseEnv({ ...baseEnv, TELEGRAM_BOT_TOKEN: "missing-colon" })).toThrow(
+      EnvValidationError,
+    );
+    expect(() => parseEnv({ ...baseEnv, TELEGRAM_WEBHOOK_SECRET: "short secret!" })).toThrow(
+      EnvValidationError,
+    );
+  });
 });

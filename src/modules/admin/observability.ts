@@ -8,6 +8,12 @@ import { getCronStatuses } from "@/lib/cron";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import {
+  escapeTelegramHtml,
+  formatUtc,
+  getTelegramConfiguration,
+  sendSuperuserMessage,
+} from "@/lib/telegram";
 import type { SessionUser } from "@/types/auth";
 import type { Prisma } from "@prisma/client";
 
@@ -241,6 +247,23 @@ export async function getSystemHealth(actor: SessionUser): Promise<
         : `Resend configured — sending as ${emailFrom ?? ""} · delivery verified by "Send test email"`,
   });
 
+  // Telegram owner bot — configuration presence; delivery is verified on
+  // demand with the "Send test message" action below.
+  const telegram = getTelegramConfiguration();
+  components.push({
+    name: "Telegram bot",
+    status: !telegram.configured
+      ? "NOT_CONFIGURED"
+      : telegram.webhookSecretConfigured
+        ? "HEALTHY"
+        : "DEGRADED",
+    detail: !telegram.configured
+      ? "TELEGRAM_BOT_TOKEN and TELEGRAM_SUPERUSER_CHAT_ID are not set - owner alerts and the bot are disabled"
+      : !telegram.webhookSecretConfigured
+        ? "Bot and owner chat configured, but TELEGRAM_WEBHOOK_SECRET is unset - the webhook refuses commands until it is set"
+        : `Owner chat ${telegram.chatId} with a signed webhook; delivery verified by "Send test message"`,
+  });
+
   // Paystack — configuration presence; connectivity is verified by webhooks, not probed here.
   components.push({
     name: "Paystack",
@@ -426,6 +449,81 @@ export async function sendTestEmail(
     ok: true,
     data: { delivered: result.delivered, provider: result.provider, reason: result.reason },
   };
+}
+
+// --- Telegram delivery check ---------------------------------------------------
+
+export interface TelegramTestOutcome {
+  delivered: boolean;
+  /** Telegram's own description when delivery failed (never the token). */
+  reason?: string;
+}
+
+/**
+ * Sends a real message to the configured owner chat so an admin can verify the
+ * bot token, chat id and webhook secret in one step. Telegram requires the
+ * owner to have started the bot; its error is reported unchanged.
+ */
+export async function sendTelegramTest(
+  actor: SessionUser,
+): Promise<ObsResult<TelegramTestOutcome>> {
+  if (!hasPermission(actor, "notifications:admin")) {
+    return { ok: false, code: "FORBIDDEN", message: "Notification administration required." };
+  }
+  const telegram = getTelegramConfiguration();
+  if (!telegram.configured) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      message:
+        "Telegram is not configured (TELEGRAM_BOT_TOKEN / TELEGRAM_SUPERUSER_CHAT_ID unset). Nothing was sent.",
+    };
+  }
+  if (!telegram.webhookSecretConfigured) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      message:
+        "TELEGRAM_WEBHOOK_SECRET is not set, so the bot cannot receive commands. Set it and re-register the webhook first.",
+    };
+  }
+  // Abuse safeguard: one test per admin per minute.
+  const recent = await db.auditLog.findFirst({
+    where: {
+      actorId: actor.id,
+      action: "telegram.test_sent",
+      createdAt: { gte: new Date(Date.now() - 60_000) },
+    },
+    select: { id: true },
+  });
+  if (recent) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      message: "Wait a minute before sending another test message.",
+    };
+  }
+
+  const result = await sendSuperuserMessage(
+    [
+      "<b>Nazbeen Academy — test message</b>",
+      "",
+      `Sent by ${escapeTelegramHtml(actor.email ?? "an admin")} at ${formatUtc(new Date())}.`,
+      "If you can read this, owner alerts and the bot webhook are configured.",
+    ].join("\n"),
+  );
+
+  await writeAudit({
+    actorId: actor.id,
+    actorEmail: actor.email,
+    action: "telegram.test_sent",
+    targetType: "telegram",
+    outcome: result.delivered ? "SUCCESS" : "FAILURE",
+    reason: result.reason?.slice(0, 300),
+    metadata: { skipped: result.skipped },
+  });
+
+  return { ok: true, data: { delivered: result.delivered, reason: result.reason } };
 }
 
 // --- Notification administration ---------------------------------------------------

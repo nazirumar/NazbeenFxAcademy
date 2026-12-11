@@ -130,6 +130,10 @@ is scheduled for the hardening phase; `'unsafe-eval'` is added in dev only.
   `password|secret|token|authorization|cookie|credential` patterns.
 - Error boundaries (`error.tsx`, `global-error.tsx`) show generic messages + a digest reference;
   stack traces never reach end users.
+- The Telegram webhook requires `TELEGRAM_WEBHOOK_SECRET` and compares Telegram's
+  `X-Telegram-Bot-Api-Secret-Token` header in constant time; unsigned or mismatched updates get
+  401/503 and updates from any chat other than `TELEGRAM_SUPERUSER_CHAT_ID` are ignored. The bot
+  token is never logged, returned or included in errors.
 
 ## Audited dependency posture
 

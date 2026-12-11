@@ -1,10 +1,12 @@
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/shared/page-header";
 import { TestEmailForm } from "@/components/admin/email-test-form";
+import { TestTelegramForm } from "@/components/admin/telegram-test-form";
 import { getAppBaseUrl } from "@/lib/app-url";
 import { requireMinimumRole } from "@/lib/authorization";
 import { getCronStatuses } from "@/lib/cron";
 import { env } from "@/lib/env";
+import { getTelegramConfiguration } from "@/lib/telegram";
 import { getSystemHealth } from "@/modules/admin/observability";
 
 export const metadata = { title: "System health — Admin" };
@@ -29,6 +31,7 @@ export default async function AdminSystemHealthPage() {
   const { components, version, uptimeSeconds, checkedAt } = result.data;
   const jobs = await getCronStatuses();
   const schedulerConfigured = Boolean(env.CRON_SECRET ?? env.LIVE_REMINDER_CRON_SECRET);
+  const telegram = getTelegramConfiguration();
   return (
     <div className="space-y-6">
       <PageHeader
@@ -110,6 +113,25 @@ export default async function AdminSystemHealthPage() {
           </p>
         </div>
         <TestEmailForm defaultAddress={admin.email ?? ""} enabled={Boolean(env.RESEND_API_KEY)} />
+      </section>
+
+      <section className="bg-surface space-y-3 rounded-xl border border-border p-4">
+        <div>
+          <h2 className="text-sm font-medium">Telegram owner bot</h2>
+          <p className="text-xs text-muted-foreground">
+            The configured owner chat can run <code className="font-mono">/status</code>,{" "}
+            <code className="font-mono">/stats</code>, <code className="font-mono">/messages</code>,{" "}
+            <code className="font-mono">/activity</code> and{" "}
+            <code className="font-mono">/help</code>. Replies are aggregates and links — no member
+            emails or message bodies. The webhook refuses calls without the secret header, and new
+            contact messages are forwarded to the same chat. A bot cannot start a conversation:
+            press Start in Telegram once before the first alert.
+          </p>
+        </div>
+        <TestTelegramForm
+          configured={telegram.configured}
+          webhookSecretConfigured={telegram.webhookSecretConfigured}
+        />
       </section>
 
       <p className="text-xs text-muted-foreground">

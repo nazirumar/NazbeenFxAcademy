@@ -83,6 +83,7 @@ import {
   sendAnnouncement,
   estimateAudience,
   sendTestEmail,
+  sendTelegramTest,
 } from "@/modules/admin/observability";
 import { setSetting, upsertFlag, createExportJob, type ExportKind } from "@/modules/admin/platform";
 
@@ -160,6 +161,16 @@ export async function sendTestEmailAction(input: {
 }): Promise<ApiResult<{ delivered: boolean; provider: string; reason?: string }>> {
   const admin = await requireAuthenticatedUser("/admin/system/health");
   const result = await sendTestEmail(admin, input);
+  if (!result.ok) return fail(result.code as "VALIDATION", result.message);
+  revalidatePath("/admin/system/health");
+  return ok(result.data);
+}
+
+export async function sendTelegramTestAction(): Promise<
+  ApiResult<{ delivered: boolean; reason?: string }>
+> {
+  const admin = await requireAuthenticatedUser("/admin/system/health");
+  const result = await sendTelegramTest(admin);
   if (!result.ok) return fail(result.code as "VALIDATION", result.message);
   revalidatePath("/admin/system/health");
   return ok(result.data);

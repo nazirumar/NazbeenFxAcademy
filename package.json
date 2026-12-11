@@ -29,7 +29,8 @@
     "news:scrape": "tsx scripts/scrape-economic-news.ts",
     "cron:setup": "tsx scripts/setup-cron-jobs.ts",
     "postinstall": "prisma generate",
-    "prebuild": "prisma generate"
+    "prebuild": "prisma generate",
+    "telegram:setup": "tsx scripts/telegram-setup.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",

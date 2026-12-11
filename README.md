@@ -67,7 +67,9 @@ status board and per-phase details live in [docs/roadmap.md](docs/roadmap.md).
   DST-safe appointments, moderated feedback.
 - **Admin operations** — student management, role changes with last-super-admin lockout,
   permissions matrix, health monitoring (`/admin/system/health`), audit log, webhook event
-  monitor, backup tooling with an executed restore verification.
+  monitor, backup tooling with an executed restore verification, and an optional Telegram owner
+  bot (`/status`, `/stats`, `/messages`, `/activity` plus contact alerts; signed webhook,
+  single-chat allowlist).
 
 ## Technology stack
 
@@ -153,6 +155,7 @@ misbehaving later. Secrets are never exposed to the client bundle; `src/lib/env.
 | `FINNHUB_API_KEY` | optional | Economic calendar |
 | `JOURNAL_UPLOAD_DIR`, `LIVE_RESOURCE_DIR` | optional | Server-side upload roots (dev default `.data/`) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | optional | Browser web push (generate with `npx web-push generate-vapid-keys`) |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_SUPERUSER_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET` | optional | Owner bot: contact alerts + `/status`, `/stats`, `/messages`, `/activity` in one chat (`npm run telegram:setup -- --set-webhook`) |
 | `LIVE_REMINDER_CRON_SECRET` | optional | Legacy alias for the reminder sweep endpoint |
 | `STORAGE_*` | optional | Future object-storage provider |
 | `SEED_DEMO_DATA` | dev flag | Only when `true` does the seed create demo data |

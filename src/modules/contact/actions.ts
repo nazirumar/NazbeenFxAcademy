@@ -6,8 +6,10 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
+import { getAppBaseUrl } from "@/lib/app-url";
 import { logger } from "@/lib/logger";
 import { rateLimit } from "@/lib/rate-limit";
+import { contactMessageAlert, sendSuperuserMessage } from "@/lib/telegram";
 import { SITE } from "@/config/site";
 import { getSettingValue } from "@/modules/admin/platform";
 import {
@@ -114,6 +116,16 @@ export async function submitContactAction(
         "Your message could not be saved right now, so it was not sent. Please try again in a moment.",
     };
   }
+
+  // Owner alert over Telegram. Independent of the email transport: failures
+  // are logged by the Telegram module and never affect the visitor's result.
+  await sendSuperuserMessage(
+    contactMessageAlert({
+      name,
+      subject,
+      inboxUrl: `${getAppBaseUrl()}/admin/messages`,
+    }),
+  );
 
   // Notify the operator at a real, routable inbox. `EMAIL_FROM` is the sender
   // identity and must never be used as the recipient.

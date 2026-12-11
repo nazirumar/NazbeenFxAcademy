@@ -242,6 +242,55 @@ Without a scheduler, live reminders still sweep opportunistically when members o
 pages; subscription expiry likewise runs per user on read. The weekly digest only runs when
 scheduled.
 
+## 7d. Telegram owner bot (optional)
+
+A private bot for the operator. New contact-form submissions are forwarded to one Telegram chat, and
+that same chat can ask the bot for live platform information. Nothing is simulated: without
+configuration the feature reports itself off, and Telegram's own error is shown when delivery fails.
+
+- Create a bot with **@BotFather** and copy the token.
+- Open the bot in Telegram and press **Start** (a bot cannot message a chat that never started it).
+  Find your numeric chat id in `https://api.telegram.org/bot<token>/getUpdates` under
+  `message.chat.id`.
+- Generate a webhook secret (letters, digits, `_` and `-` only) and add all three to `.env` /
+  your deployment environment:
+
+```dotenv
+TELEGRAM_BOT_TOKEN="123456789:AA..."
+TELEGRAM_SUPERUSER_CHAT_ID="123456789"
+TELEGRAM_WEBHOOK_SECRET="<32+ random characters>"
+APP_URL="https://your-domain.com"
+```
+
+- Register the webhook (idempotent; run again after changing the domain or secret):
+
+```bash
+npm run telegram:setup -- --info          # token check + current webhook state
+npm run telegram:setup -- --set-webhook   # POST /api/telegram/webhook via setWebhook
+npm run telegram:setup -- --test          # send one real message to the owner chat
+```
+
+**Commands** (answered only in the configured chat; every number is queried at reply time):
+
+| Command | Answer |
+| --- | --- |
+| `/status` | Database health, process uptime, users, latest signup, unpublished work queues |
+| `/stats` | 30-day signups, lessons completed, quiz attempts, journal trades, study time, revenue, active subscriptions |
+| `/messages` | Newest unanswered contact messages (subject, sender name, age) and the inbox link |
+| `/activity` | Latest security events and the security page link |
+| `/help` | Command list and the admin link |
+
+Replies contain aggregates and links only — no member emails, message bodies, tokens or secrets.
+
+**Security:** the webhook refuses updates with a 503 unless `TELEGRAM_WEBHOOK_SECRET` is set, and
+verifies Telegram's `X-Telegram-Bot-Api-Secret-Token` header in constant time (401 on mismatch, 503
+while unconfigured). Updates from any chat other than `TELEGRAM_SUPERUSER_CHAT_ID` are ignored, and
+commands are limited to 30 per 10 minutes per chat. Test messages are limited to one per admin per
+minute and audited (`telegram.test_sent`).
+
+**Verifying:** Admin → System → Health shows the Telegram component (configured / missing secret) and
+a **Send test message** button that reports Telegram's actual answer.
+
 ## 8. Tests
 
 ```bash
