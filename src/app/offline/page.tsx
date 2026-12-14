@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Button } from "@/components/ui/button";
 import { SITE } from "@/config/site";
 
@@ -13,7 +14,9 @@ export const metadata: Metadata = {
  * It lives outside the marketing shell so it has no dependency on the
  * database or the session — the precache copy keeps working with no network.
  */
-export default function OfflinePage() {
+export default async function OfflinePage() {
+  // Nonce-based CSP (proxy) requires per-request rendering.
+  await connection();
   return (
     <main className="flex min-h-svh items-center justify-center px-6 py-16">
       <div className="w-full max-w-md space-y-4 rounded-xl border border-border bg-card p-8 text-center">

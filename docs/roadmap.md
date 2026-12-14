@@ -303,12 +303,19 @@ support; `/courses` → `/academy` permanent redirect. Test suites extended (89 
 
 ## Phase 08 — Hardening & scale
 
-- Nonce-based strict CSP (removing `unsafe-inline`)
-- Distributed rate limiting — **shipped** as shared Postgres counters with an optional Upstash
-  Redis driver (`src/lib/rate-limit.ts`, `rate_limit_buckets`); remaining work is abuse monitoring
-  and alerting
-- Legal copy review completion; audit dashboards, retention policy, backups
-- Load testing, cache components for public pages, observability dashboards
+- **Shipped:** nonce-based strict CSP for scripts (`'strict-dynamic'`, no `unsafe-inline`) built
+  per request in `src/proxy.ts` / `src/lib/csp.ts`; inline style attributes remain allowed because
+  React style attributes cannot carry a nonce.
+- **Shipped:** distributed rate limiting — shared Postgres counters with an optional Upstash Redis
+  driver (`src/lib/rate-limit.ts`, `rate_limit_buckets`).
+- **Shipped:** abuse monitoring and alerting — refused requests are deduplicated into
+  `RATE_LIMIT_HIT` security events and forwarded to the owner Telegram chat, throttled per
+  policy+subject with a global budget (`src/lib/abuse-monitor.ts`).
+- **Shipped:** retention policy via the daily `retention` cron job (reviewed security events older
+  than 180 days, expired limiter counters); backups and the monthly verified-restore runbook are in
+  `docs/backup-strategy.md`.
+- Remaining: legal copy review completion, load testing, cache components for public pages,
+  observability dashboards.
 
 ## Operational additions (shipped after Phase 08)
 

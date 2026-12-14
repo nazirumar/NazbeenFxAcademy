@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
+import { connection } from "next/server";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -9,7 +10,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function AccessDeniedPage() {
+export default async function AccessDeniedPage() {
+  // Nonce-based CSP (proxy) requires per-request rendering so Next can stamp
+  // the nonce onto this page's inline/bootstrap output.
+  await connection();
   return (
     <div className="flex min-h-svh items-center justify-center px-4 py-10">
       <Card className="w-full max-w-md">

@@ -202,14 +202,18 @@ export async function rateLimit(key: string, options: RateLimitOptions): Promise
   const now = Date.now();
   const driver = resolveRateLimitDriver();
 
+  let result: RateLimitResult;
   try {
-    if (driver === "postgres") return await postgresLimit(key, options, now);
-    if (driver === "upstash") {
+    if (driver === "postgres") {
+      result = await postgresLimit(key, options, now);
+    } else if (driver === "upstash") {
       const config = upstashConfig();
-      if (!config) return memoryLimit(key, options, now);
-      return await upstashLimit(key, options, now, config);
+      result = config
+        ? await upstashLimit(key, options, now, config)
+        : memoryLimit(key, options, now);
+    } else {
+      result = memoryLimit(key, options, now);
     }
-    return memoryLimit(key, options, now);
   } catch (error) {
     const nowMs = Date.now();
     if (nowMs - lastFallbackLogAt > 60_000) {
@@ -219,8 +223,27 @@ export async function rateLimit(key: string, options: RateLimitOptions): Promise
         error: String(error),
       });
     }
-    return memoryLimit(key, options, now);
+    result = memoryLimit(key, options, now);
   }
+
+  if (!result.allowed) {
+    // Abuse monitoring is fire-and-forget: a slow database or Telegram outage
+    // must never change the rate-limit decision or delay the refusal. It is
+    // throttled per policy+subject and budgets global alerts internally.
+    try {
+      const { reportRateLimitExceeded } = await import("@/lib/abuse-monitor");
+      void reportRateLimitExceeded({
+        key,
+        limit: options.limit,
+        windowMs: options.windowMs,
+        retryAfterSeconds: result.retryAfterSeconds,
+      });
+    } catch {
+      // Monitoring is best-effort by design.
+    }
+  }
+
+  return result;
 }
 
 /** Test utility: clears in-memory buckets (shared-store rows are not touched). */

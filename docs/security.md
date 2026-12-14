@@ -16,7 +16,15 @@
   existing database), Upstash Redis when `UPSTASH_REDIS_REST_URL/TOKEN` (or Vercel KV
   `KV_REST_API_*`) are set, and the in-memory store only in development/tests. If the shared store
   is unreachable the limiter degrades to per-instance limits and logs a throttled warning rather
-  than failing closed. Expired rows are pruned opportunistically by the limiter.
+  than failing closed. Expired rows are pruned opportunistically by the limiter and by the daily
+  `retention` cron job.
+- **Abuse monitoring & alerts** — `src/lib/abuse-monitor.ts`. A refused request records a
+  `RATE_LIMIT_HIT` security event (severity `WARNING`) and, when configured, messages the owner
+  Telegram chat. Deduplication is per policy+subject for 15 minutes with a global budget of six
+  alerts per window; excess breaches are still recorded but do not send more messages. The raw
+  limiter key never leaves the process — only a truncated SHA-256 subject hash is stored/sent.
+  Alerting is fire-and-forget: a database or Telegram failure never changes the refusal.
+  Admin → System → Health shows the active limiter driver and 24h counts.
 - Login rejects non-`ACTIVE` accounts silently (same error as bad credentials).
 - **Two-factor authentication (optional TOTP)** — `src/modules/auth/two-factor.ts`:
   - Users enrol from Settings → Security; nothing is forced on any role.
@@ -110,16 +118,29 @@ Zod validates every boundary:
 
 `next.config.ts` sets on every response:
 
-- `Content-Security-Policy` (`default-src 'self'`, no framing, no objects, `form-action 'self'`)
 - `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`
 - `Referrer-Policy: strict-origin-when-cross-origin`
 - `Permissions-Policy` (camera/microphone/geolocation/payment/usb denied)
 - `Cross-Origin-Opener-Policy: same-origin`, `X-DNS-Prefetch-Control: off`
 - `Strict-Transport-Security` in production builds
 
-**Known trade-off:** CSP script/style directives include `'unsafe-inline'` because Next.js
-injects inline bootstrap code and the app does not yet produce nonces. A nonce-based strict CSP
-is scheduled for the hardening phase; `'unsafe-eval'` is added in dev only.
+`src/proxy.ts` sets a nonce-based `Content-Security-Policy` on every page request
+(`src/lib/csp.ts` builds the policy; it is not in `next.config.ts` to avoid two policies
+intersecting):
+
+- `script-src 'self' 'nonce-<per-request>' 'strict-dynamic'` — no `'unsafe-inline'` in
+  production; Next.js stamps the nonce onto its inline bootstrap and the browser refuses any
+  other inline script. `'unsafe-eval'` is added in development only.
+- `style-src-elem` requires the nonce in production; `style-src-attr 'unsafe-inline'` remains
+  because React style attributes cannot carry a nonce. This is the documented trade-off — script
+  execution is strict, inline style attributes are not an HTML-injection vector.
+- `frame-src` allows only the lesson embed hosts (`youtube-nocookie.com`, `youtube.com`,
+  `player.vimeo.com`); framing your own origin remains forbidden via `frame-ancestors 'none'`.
+- `connect-src 'self'` plus `NEXT_PUBLIC_NEON_REALTIME_URL` when configured; `upgrade-insecure-requests`
+  is production-only so local HTTP development keeps working.
+
+Because nonces require request-time rendering, the root layout reads `x-nonce` (for the
+`next-themes` bootstrap script) and all HTML routes render dynamically.
 
 ## Secrets
 
@@ -145,9 +166,15 @@ is scheduled for the hardening phase; `'unsafe-eval'` is added in dev only.
 
 1. ~~In-memory rate limiter~~ — shipped: shared Postgres counters (Upstash when configured).
    Residual: a shared store outage degrades to per-instance limits (logged, throttled).
-2. Nonce-based CSP + SRI review → hardening phase.
-3. Live email delivery still requires `RESEND_API_KEY`; until then reset/verification flows use
+2. ~~Nonce-based CSP~~ — shipped for scripts (`strict-dynamic`); SRI remains an optional
+   alternative for static routes.
+3. ~~Abuse monitoring~~ — shipped: refused requests are deduplicated into `RATE_LIMIT_HIT`
+   security events and forwarded to the owner Telegram chat (15-minute per-policy window, global
+   alert budget). Alerts contain a truncated SHA-256 subject, never the raw IP/user key.
+4. ~~Retention policy~~ — shipped for reviewed security events (180 days) and expired rate-limit
+   counters via the `retention` cron job. Audit log, payments, journal and certificates are
+   deliberately not auto-pruned.
+5. Live email delivery still requires `RESEND_API_KEY`; until then reset/verification flows use
    the honest, dev-only fallback (never available in production).
-4. JWT sessions cannot list per-device sessions — "sign out everywhere" is the supported
+6. JWT sessions cannot list per-device sessions — "sign out everywhere" is the supported
    revocation primitive; a Redis session registry would enable per-device revocation.
-5. Audit log is append-only in-table; export/retention policy comes with the hardening phase.

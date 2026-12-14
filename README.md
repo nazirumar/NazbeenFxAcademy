@@ -229,9 +229,12 @@ npm run start            # serve the production build (expects migrations applie
 
 ## Security notes
 
-- Security headers on every response (CSP, HSTS in production, frame-ancestors none, etc.);
-  the CSP currently allows `unsafe-inline` for scripts/styles — a nonce-based strict CSP is
-  the next hardening step (docs/security.md).
+- Security headers on every response (HSTS in production, frame-ancestors none, etc.) and a
+  nonce-based Content-Security-Policy set per page request by `src/proxy.ts` — no
+  `unsafe-inline` for scripts in production (docs/security.md).
+- Rate-limit breaches are recorded as `RATE_LIMIT_HIT` security events and forwarded to the
+  owner Telegram chat, throttled per policy and subject. Reviewed events older than 180 days
+  and expired limiter counters are pruned by the daily `retention` cron job.
 - Rate limiting on authenticated APIs with per-deployment overrides (`RATE_LIMIT_*`); counters are
   shared across instances via the `rate_limit_buckets` table (or Upstash when configured), so a
   serverless deployment cannot multiply limits per instance.

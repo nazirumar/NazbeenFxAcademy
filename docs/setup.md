@@ -162,15 +162,16 @@ The weekly progress digest and subscription notices are only emailed to members 
 
 ## 7c. Scheduled jobs (cron-job.org)
 
-The app never schedules itself. Three idempotent endpoints do the recurring work:
+The app never schedules itself. Four idempotent endpoints do the recurring work:
 
 | Endpoint | Cadence (Africa/Lagos) | What it does |
 | --- | --- | --- |
 | `GET/POST /api/cron/live-reminders` | every 10 minutes | delivers due live-session reminders (24h/1h/15m) in-app and by email |
 | `GET/POST /api/cron/subscriptions` | daily 06:00 | marks paid-through periods EXPIRED and sends renewal/expiry notices |
 | `GET/POST /api/cron/weekly-digest` | Mondays 07:00 | one digest per active member per week, from real activity rows |
+| `GET/POST /api/cron/retention` | daily 03:30 | deletes reviewed security events older than 180 days and expired rate-limit counters |
 
-All three require:
+All four require:
 
 ```
 Authorization: Bearer $CRON_SECRET
@@ -196,7 +197,7 @@ APP_URL="https://your-domain.com"
 
 ```bash
 npm run cron:setup -- --dry-run   # show what would change
-npm run cron:setup                # create/update the three jobs
+npm run cron:setup                # create/update the four jobs
 ```
 
 The script matches jobs by title, so re-running updates instead of duplicating. It refuses to run
@@ -221,7 +222,7 @@ verified domain; Admin → System → Health reports the sandbox sender as `DEGR
 
 ### Manual setup
 
-Create three jobs at <https://console.cron-job.org/jobs> with request method `GET`, the URLs
+Create four jobs at <https://console.cron-job.org/jobs> with request method `GET`, the URLs
 `<APP_URL>/api/cron/<job>`, the schedules above, timezone `Africa/Lagos`, and an extra request
 header `Authorization: Bearer <CRON_SECRET>`.
 

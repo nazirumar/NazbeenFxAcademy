@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
 import { PageHeader } from "@/components/shared/page-header";
 import { TestEmailForm } from "@/components/admin/email-test-form";
 import { TestTelegramForm } from "@/components/admin/telegram-test-form";
@@ -62,6 +63,16 @@ export default async function AdminSystemHealthPage() {
           </li>
         ))}
       </ul>
+
+      <p className="text-xs text-muted-foreground">
+        Rate-limit breaches are recorded as <code className="font-mono">RATE_LIMIT_HIT</code>{" "}
+        security events and forwarded to the owner Telegram chat when configured — at most one per
+        policy+subject per 15 minutes, with a global alert budget. Review and escalate them in{" "}
+        <Link href="/admin/security" className="text-primary underline">
+          Security events
+        </Link>
+        .
+      </p>
 
       <section className="bg-surface space-y-3 rounded-xl border border-border p-4">
         <div>

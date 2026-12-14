@@ -8,6 +8,7 @@ import { getCronStatuses } from "@/lib/cron";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { resolveRateLimitDriver } from "@/lib/rate-limit";
 import {
   escapeTelegramHtml,
   formatUtc,
@@ -353,6 +354,51 @@ export async function getSystemHealth(actor: SessionUser): Promise<
       recentFailures < 0
         ? "Could not read audit log"
         : `${recentFailures} audited failure event(s) in the last 24h`,
+  });
+
+  // Abuse protection — which limiter is actually in force, plus recent
+  // security signals. Rate-limit events are deduplicated per policy+subject,
+  // so the count is recorded breaches, not every refused request.
+  const limiterDriver = resolveRateLimitDriver();
+  let rateLimitHits = -1;
+  let unreviewedSecurity = -1;
+  let highUnreviewed = -1;
+  try {
+    const since = new Date(Date.now() - 86_400_000);
+    const [hits, unreviewed, high] = await Promise.all([
+      db.securityEvent.count({ where: { kind: "RATE_LIMIT_HIT", createdAt: { gte: since } } }),
+      db.securityEvent.count({ where: { reviewed: false, createdAt: { gte: since } } }),
+      db.securityEvent.count({
+        where: { reviewed: false, severity: "HIGH", createdAt: { gte: since } },
+      }),
+    ]);
+    rateLimitHits = hits;
+    unreviewedSecurity = unreviewed;
+    highUnreviewed = high;
+  } catch {
+    // Reported as UNKNOWN below; the rest of the health view still renders.
+  }
+  const memoryLimiterInProduction =
+    limiterDriver === "memory" && process.env.NODE_ENV === "production";
+  components.push({
+    name: "Abuse protection",
+    status:
+      rateLimitHits < 0
+        ? "UNKNOWN"
+        : highUnreviewed > 0 || memoryLimiterInProduction || rateLimitHits > 25
+          ? "DEGRADED"
+          : "HEALTHY",
+    detail:
+      rateLimitHits < 0
+        ? "Could not read security events"
+        : [
+            `Limiter: ${limiterDriver}`,
+            `${rateLimitHits} rate-limit event(s) in 24h`,
+            `${unreviewedSecurity} unreviewed security event(s) (${highUnreviewed} high)`,
+            memoryLimiterInProduction
+              ? "per-instance limits: shared store unavailable"
+              : "owner alerts throttled per policy",
+          ].join(" · "),
   });
 
   const memory = process.memoryUsage();

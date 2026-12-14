@@ -2,27 +2,13 @@ import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV === "development";
 
-// Neon Realtime is a browser WebSocket (wss://). Only the public URL is exposed
-// to the client; the sealing secret stays server-side.
-function realtimeConnectSource(): string | null {
-  const raw = process.env.NEXT_PUBLIC_NEON_REALTIME_URL;
-  if (!raw) return null;
-  try {
-    return new URL(raw).origin;
-  } catch {
-    return null;
-  }
-}
-
-const realtimeOrigin = realtimeConnectSource();
-
 /**
  * Security headers applied to every response.
  *
- * CSP note: scripts/styles currently allow 'unsafe-inline' because Next.js
- * injects inline bootstrap scripts and the app does not yet produce nonces.
- * A nonce-based strict CSP is planned for the security-hardening phase —
- * see docs/security.md.
+ * Content-Security-Policy is intentionally NOT set here: it needs a fresh
+ * nonce per page request, so src/proxy.ts builds it (see src/lib/csp.ts).
+ * Setting a second CSP in two places would make browsers intersect both
+ * policies, and the header below has no nonce.
  */
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -34,21 +20,6 @@ const securityHeaders = [
   },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "X-DNS-Prefetch-Control", value: "off" },
-  {
-    key: "Content-Security-Policy",
-    value: [
-      "default-src 'self'",
-      `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob:",
-      "font-src 'self' data:",
-      "connect-src 'self'" + (realtimeOrigin ? ` ${realtimeOrigin}` : ""),
-      "frame-ancestors 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-      "object-src 'none'",
-    ].join("; "),
-  },
 ];
 
 if (!isDev) {

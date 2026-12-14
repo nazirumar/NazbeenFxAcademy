@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { FAQAccordion } from "@/components/marketing/faq-accordion";
 import { PageHeader } from "@/components/shared/page-header";
 import { FAQ_CATEGORIES, FAQ_ITEMS, faqByCategory } from "@/config/faq-data";
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/faq" },
 };
 
-export default function FaqPage() {
+export default async function FaqPage() {
   // Accurate Q&A structured data — every answer states what is true today.
   const jsonLd = {
     "@context": "https://schema.org",
@@ -22,11 +23,13 @@ export default function FaqPage() {
       acceptedAnswer: { "@type": "Answer", text: item.answer },
     })),
   };
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-12 sm:px-6 sm:py-16">
       <script
         type="application/ld+json"
+        nonce={nonce}
         // Structured data is static and generated from reviewed content.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />

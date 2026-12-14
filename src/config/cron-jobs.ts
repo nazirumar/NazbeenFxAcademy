@@ -25,7 +25,7 @@ export interface CronSchedule {
   wdays: number[];
 }
 
-export type CronJobName = "live-reminders" | "subscriptions" | "weekly-digest";
+export type CronJobName = "live-reminders" | "subscriptions" | "weekly-digest" | "retention";
 
 export interface CronJobDefinition {
   name: CronJobName;
@@ -81,6 +81,20 @@ export const CRON_JOBS: readonly CronJobDefinition[] = [
       minutes: [0],
       ...everyDay,
       wdays: [1],
+    },
+  },
+  {
+    name: "retention",
+    title: "Nazbeen Academy - data retention sweep",
+    path: "/api/cron/retention",
+    cadence: "Daily at 03:30 (Africa/Lagos)",
+    schedule: {
+      timezone: CRON_TIMEZONE,
+      expiresAt: 0,
+      hours: [3],
+      minutes: [30],
+      ...everyDay,
+      wdays: [-1],
     },
   },
 ];

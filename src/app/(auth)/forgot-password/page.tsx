@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { ForgotPasswordForm } from "@/components/forms/forgot-password-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -8,7 +9,10 @@ export const metadata: Metadata = {
   description: "Reset your Nazbeen Academy account password.",
 };
 
-export default function ForgotPasswordPage() {
+export default async function ForgotPasswordPage() {
+  // Nonce-based CSP (proxy) requires per-request rendering so Next can stamp
+  // the nonce onto this page's inline/bootstrap output.
+  await connection();
   return (
     <Card>
       <CardHeader>
