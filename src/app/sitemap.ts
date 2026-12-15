@@ -2,12 +2,14 @@ import type { MetadataRoute } from "next";
 import { COURSES } from "@/config/academy-data";
 import { RESOURCES } from "@/config/resources-data";
 import { SITE } from "@/config/site";
+import { isCmsEnabled, listPublishedCmsPages } from "@/modules/cms/service";
 
 /**
  * Marketing-site sitemap. Public content routes only — auth, dashboard and
- * admin areas are deliberately excluded.
+ * admin areas are deliberately excluded. Published CMS pages are included
+ * only when the feature is enabled on this deployment.
  */
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
   const staticRoutes: MetadataRoute.Sitemap = [
@@ -43,5 +45,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.6,
   }));
 
-  return [...staticRoutes, ...courseRoutes, ...resourceRoutes];
+  let cmsRoutes: MetadataRoute.Sitemap = [];
+  if (await isCmsEnabled()) {
+    const pages = await listPublishedCmsPages();
+    cmsRoutes = pages.map((page) => ({
+      url: `${SITE.url}/pages/${page.key}`,
+      lastModified: page.updatedAt,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    }));
+  }
+
+  return [...staticRoutes, ...courseRoutes, ...resourceRoutes, ...cmsRoutes];
 }

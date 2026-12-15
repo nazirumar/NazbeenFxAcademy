@@ -236,6 +236,8 @@ export const ADMIN_NAV: readonly NavItem[] = [
   { label: "AI Tutor", href: "/admin/tutor" },
   { label: "AI Knowledge", href: "/admin/tutor/knowledge" },
   { label: "Platform Settings", href: "/admin/platform-settings" },
+  { label: "CMS pages", href: "/admin/cms" },
+  { label: "Media library", href: "/admin/media" },
   { label: "Users", href: "/admin/users" },
   { label: "Roles & approvals", href: "/admin/roles" },
   { label: "Content governance", href: "/admin/content" },

@@ -43,6 +43,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   { key: "platform.default_currency", label: "Default currency", description: "ISO code applied to new mentorship programs when none is chosen.", valueType: "text", defaultValue: "USD" },
   { key: "platform.registration_open", label: "Registration open", description: "When false, new sign-ups are disabled.", valueType: "bool", defaultValue: "true" },
   { key: "platform.maintenance_notice", label: "Maintenance notice", description: "Shown on the platform when non-empty.", valueType: "text", defaultValue: "" },
+  { key: "platform.cms_enabled", label: "CMS enabled", description: "Enables DB-backed CMS pages and the media library. Deploy the additive CMS migration first; until then this stays safely off.", valueType: "bool", defaultValue: "false" },
 ];
 
 export async function getSettings(actor: SessionUser): Promise<PlatformResult<{ key: string; value: string; valueType: string; label: string; description: string; updatedAt: Date }[]>> {

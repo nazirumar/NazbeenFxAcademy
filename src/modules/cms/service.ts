@@ -6,6 +6,7 @@ import { writeAudit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { getStorageDriver } from "@/lib/storage";
 import { hasPermission } from "@/modules/auth/roles";
+import { getSettingValue } from "@/modules/admin/platform";
 import {
   cmsPageKeySchema,
   cmsPageSchema,
@@ -83,6 +84,19 @@ function deny(code: "VALIDATION" | "NOT_FOUND" | "CONFLICT", message: string): C
 
 function validationMessage(error: ZodError): string {
   return error.issues[0]?.message ?? "Invalid CMS content.";
+}
+
+/**
+ * Runtime gate. All CMS routes/pages call this before touching CMS tables so a
+ * deployment that has not applied the additive migration stays functional and
+ * shows a truthful "not configured" state instead of failing a query.
+ */
+export async function isCmsEnabled(): Promise<boolean> {
+  try {
+    return (await getSettingValue("platform.cms_enabled")) === "true";
+  } catch {
+    return false;
+  }
 }
 
 function canRead(actor: SessionUser): boolean {
