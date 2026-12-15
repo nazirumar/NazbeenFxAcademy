@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cmsPageSchema, mediaAssetSchema, parseCmsBlocks } from "@/modules/cms/schemas";
+import type { CmsPageInput } from "@/modules/cms/schemas";
 import type { SessionUser } from "@/types/auth";
 
 const mocks = vi.hoisted(() => ({
@@ -62,10 +63,10 @@ const superAdmin: SessionUser = {
 };
 const admin: SessionUser = { ...superAdmin, id: "user_admin", role: "ADMIN" };
 
-const blocks = [
+const blocks: CmsPageInput["blocks"] = [
   { type: "HERO", heading: "Learn the market", description: "Structured Forex education for disciplined practice." },
 ];
-const seo = { title: "Practice page", description: "A factual description of this page for search engines." };
+const seo = { title: "Practice page", description: "A factual description of this page for search engines.", noIndex: false };
 
 beforeEach(() => {
   vi.clearAllMocks();

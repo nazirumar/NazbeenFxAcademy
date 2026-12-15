@@ -16,6 +16,7 @@ import {
   saveCmsPageAction,
   submitCmsPageForReviewAction,
 } from "@/modules/cms/actions";
+import type { CmsPageInput } from "@/modules/cms/schemas";
 
 function err(result: { ok: boolean; error?: { message?: string } }): string | null {
   return result.ok ? null : (result.error?.message ?? "Something went wrong.");
@@ -148,7 +149,7 @@ export function CmsPageEditor({
     noIndex !== initialNoIndex ||
     blocks !== initialBlocks;
 
-  const payload = (): { title: string; seo: { title?: string; description?: string; canonicalPath?: string; ogImageAssetId?: string; noIndex: boolean }; blocks: unknown[] } | null => {
+  const payload = (): Omit<CmsPageInput, "status"> | null => {
     let parsed: unknown;
     try {
       parsed = JSON.parse(blocks);
@@ -169,7 +170,7 @@ export function CmsPageEditor({
         ...(ogImageAssetId ? { ogImageAssetId } : {}),
         noIndex,
       },
-      blocks: parsed,
+      blocks: parsed as CmsPageInput["blocks"],
     };
   };
 
