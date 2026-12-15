@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     "test-results/**",
     "playwright-report/**",
     "blob-report/**",
+    // Local scratch/data scripts (gitignored):
+    ".data/**",
   ]),
 ]);
 
