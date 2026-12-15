@@ -148,12 +148,16 @@ export function CmsPageEditor({
     noIndex !== initialNoIndex ||
     blocks !== initialBlocks;
 
-  const payload = () => {
+  const payload = (): { title: string; seo: { title?: string; description?: string; canonicalPath?: string; ogImageAssetId?: string; noIndex: boolean }; blocks: unknown[] } | null => {
     let parsed: unknown;
     try {
       parsed = JSON.parse(blocks);
     } catch {
       toast.error("Blocks must be valid JSON.");
+      return null;
+    }
+    if (!Array.isArray(parsed)) {
+      toast.error("Blocks must be a JSON array.");
       return null;
     }
     return {

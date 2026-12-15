@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   pageCreate: vi.fn(),
   pageUpdate: vi.fn(),
   revisionCreate: vi.fn(),
+  revisionFindMany: vi.fn(),
   mediaFindUnique: vi.fn(),
   mediaFindMany: vi.fn(),
   mediaCreate: vi.fn(),
@@ -24,7 +25,7 @@ vi.mock("@/lib/db", () => ({
       create: mocks.pageCreate,
       update: mocks.pageUpdate,
     },
-    cmsPageRevision: { create: mocks.revisionCreate },
+    cmsPageRevision: { create: mocks.revisionCreate, findMany: mocks.revisionFindMany },
     mediaAsset: {
       findUnique: mocks.mediaFindUnique,
       findMany: mocks.mediaFindMany,
@@ -43,6 +44,7 @@ const {
   getPublicMediaAsset,
   getPublishedCmsPage,
   importStaticFaqPage,
+  listCmsPageRevisions,
   publishCmsPage,
   registerMediaAsset,
   submitCmsPageForReview,
@@ -72,6 +74,7 @@ beforeEach(() => {
   mocks.pageCreate.mockResolvedValue({ id: "page_1" });
   mocks.pageUpdate.mockResolvedValue({ id: "page_1" });
   mocks.revisionCreate.mockResolvedValue({ id: "rev_1" });
+  mocks.revisionFindMany.mockResolvedValue([]);
   mocks.mediaFindUnique.mockResolvedValue(null);
   mocks.mediaCreate.mockResolvedValue({ id: "media_1" });
   mocks.mediaDelete.mockResolvedValue({ id: "media_1" });
@@ -181,5 +184,18 @@ describe("CMS service authorization and publish workflow", () => {
 
     mocks.mediaFindUnique.mockResolvedValueOnce({ id: "cm_2", storageKey: "2026/x.png", mimeType: "image/png", width: 800, height: 600, altText: "Chart" });
     expect(await getPublicMediaAsset("cm_2")).toEqual(expect.objectContaining({ id: "cm_2", mimeType: "image/png" }));
+  });
+
+  it("lists revision history for authorized admins without exposing content", async () => {
+    mocks.pageFindUnique.mockResolvedValueOnce({ id: "page_1" });
+    mocks.revisionFindMany.mockResolvedValueOnce([
+      { id: "rev_2", status: "PUBLISHED", note: "Published", createdAt: new Date("2026-01-01T00:00:00Z"), createdBy: { email: "owner@academy.example" } },
+    ]);
+    const result = await listCmsPageRevisions(admin, "practice");
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data[0]).toMatchObject({ id: "rev_2", status: "PUBLISHED", actorEmail: "owner@academy.example" });
+      expect(result.data[0]).not.toHaveProperty("blocks");
+    }
   });
 });

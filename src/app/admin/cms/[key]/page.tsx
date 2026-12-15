@@ -5,7 +5,7 @@ import { CmsPageEditor } from "@/components/cms/cms-controls";
 import { PageHeader } from "@/components/shared/page-header";
 import { requireMinimumRole } from "@/lib/authorization";
 import { hasPermission } from "@/modules/auth/roles";
-import { getCmsPage, isCmsEnabled } from "@/modules/cms/service";
+import { getCmsPage, isCmsEnabled, listCmsPageRevisions } from "@/modules/cms/service";
 
 export default async function AdminCmsDetailPage({ params }: PageProps<"/admin/cms/[key]">) {
   const admin = await requireMinimumRole("ADMIN", "/admin/cms");
@@ -20,12 +20,13 @@ export default async function AdminCmsDetailPage({ params }: PageProps<"/admin/c
     );
   }
 
-  const result = await getCmsPage(admin, key);
+  const [result, revisionsResult] = await Promise.all([getCmsPage(admin, key), listCmsPageRevisions(admin, key)]);
   if (!result.ok) {
     if (result.code === "NOT_FOUND") notFound();
     return <p className="text-sm text-muted-foreground">{result.message}</p>;
   }
   const page = result.data;
+  const revisions = revisionsResult.ok ? revisionsResult.data : [];
   const canManage = hasPermission(admin, "settings:manage");
 
   return (
@@ -57,6 +58,29 @@ export default async function AdminCmsDetailPage({ params }: PageProps<"/admin/c
       ) : (
         <p className="text-xs text-muted-foreground">settings:manage (SUPER_ADMIN) is required to edit or publish — you have read-only access.</p>
       )}
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-foreground">Revision history</h2>
+        <div className="rounded-xl border border-border">
+          {revisions.length === 0 ? (
+            <p className="px-4 py-6 text-sm text-muted-foreground">No revisions recorded yet.</p>
+          ) : (
+            <ul>
+              {revisions.map((rev) => (
+                <li key={rev.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-3 last:border-b-0">
+                  <div>
+                    <p className="text-sm text-foreground">{rev.note ?? "Revision"}</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {rev.actorEmail ?? "Unknown actor"} · {rev.status}
+                    </p>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{rev.createdAt.toLocaleString("en-US", { timeZone: "UTC" })} UTC</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

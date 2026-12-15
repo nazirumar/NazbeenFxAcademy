@@ -60,6 +60,14 @@ export interface CmsPageDetail {
   updatedAt: Date;
 }
 
+export interface CmsRevisionSummary {
+  id: string;
+  status: CmsStatus;
+  note: string | null;
+  createdAt: Date;
+  actorEmail: string | null;
+}
+
 export interface MediaAssetSummary {
   id: string;
   storageKey: string;
@@ -90,7 +98,7 @@ const FORBIDDEN: CmsResult<never> = {
   message: "CMS management requires settings:manage (SUPER_ADMIN).",
 };
 
-function deny(code: "VALIDATION" | "NOT_FOUND" | "CONFLICT", message: string): CmsResult<never> {
+function deny(code: "VALIDATION" | "NOT_FOUND" | "CONFLICT" | "FORBIDDEN", message: string): CmsResult<never> {
   return { ok: false, code, message };
 }
 
@@ -166,6 +174,39 @@ function toDetail(row: {
 }
 
 // --- Pages (admin) ----------------------------------------------------------------
+
+export async function listCmsPageRevisions(
+  actor: SessionUser,
+  key: string,
+): Promise<CmsResult<CmsRevisionSummary[]>> {
+  if (!canRead(actor)) return deny("FORBIDDEN", "Settings access required.");
+  const parsedKey = cmsPageKeySchema.safeParse(key);
+  if (!parsedKey.success) return deny("VALIDATION", "Invalid page key.");
+  const page = await db.cmsPage.findUnique({ where: { key: parsedKey.data }, select: { id: true } });
+  if (!page) return deny("NOT_FOUND", "CMS page not found.");
+  const rows = await db.cmsPageRevision.findMany({
+    where: { pageId: page.id },
+    select: {
+      id: true,
+      status: true,
+      note: true,
+      createdAt: true,
+      createdBy: { select: { email: true } },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 30,
+  });
+  return {
+    ok: true,
+    data: rows.map((row) => ({
+      id: row.id,
+      status: row.status as CmsStatus,
+      note: row.note,
+      createdAt: row.createdAt,
+      actorEmail: row.createdBy?.email ?? null,
+    })),
+  };
+}
 
 export async function listCmsPages(actor: SessionUser): Promise<CmsResult<CmsPageSummary[]>> {
   if (!canRead(actor)) return deny("FORBIDDEN", "Settings access required.");
@@ -346,7 +387,7 @@ export async function submitCmsPageForReview(
   if (!parsedKey.success) return deny("VALIDATION", "Invalid page key.");
   const row = await db.cmsPage.findUnique({
     where: { key: parsedKey.data },
-    select: { id: true, title: true, seo: true, blocks: true, status: true },
+    select: { id: true, key: true, title: true, seo: true, blocks: true, status: true },
   });
   if (!row) return deny("NOT_FOUND", "CMS page not found.");
   if (row.status !== "DRAFT") return deny("CONFLICT", "Only draft pages can be submitted for review.");
@@ -383,7 +424,7 @@ export async function publishCmsPage(
   if (!parsedKey.success) return deny("VALIDATION", "Invalid page key.");
   const row = await db.cmsPage.findUnique({
     where: { key: parsedKey.data },
-    select: { id: true, title: true, seo: true, blocks: true, status: true },
+    select: { id: true, key: true, title: true, seo: true, blocks: true, status: true },
   });
   if (!row) return deny("NOT_FOUND", "CMS page not found.");
   if (row.status === "ARCHIVED") return deny("CONFLICT", "Archived pages cannot be published.");
@@ -427,7 +468,7 @@ export async function archiveCmsPage(
   if (!parsedKey.success) return deny("VALIDATION", "Invalid page key.");
   const row = await db.cmsPage.findUnique({
     where: { key: parsedKey.data },
-    select: { id: true, title: true, seo: true, blocks: true, status: true },
+    select: { id: true, key: true, title: true, seo: true, blocks: true, status: true },
   });
   if (!row) return deny("NOT_FOUND", "CMS page not found.");
   const detail = toDetail({ ...row, publishedAt: null, updatedAt: new Date(0) });

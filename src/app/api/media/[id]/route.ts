@@ -17,7 +17,7 @@ export async function GET(
   const bytes = await getStorageDriver().get(asset.storageKey).catch(() => null);
   if (!bytes) return new Response(null, { status: 404 });
 
-  return new Response(bytes, {
+  return new Response(Buffer.from(bytes), {
     headers: {
       "Content-Type": asset.mimeType,
       "Content-Length": String(bytes.byteLength),
