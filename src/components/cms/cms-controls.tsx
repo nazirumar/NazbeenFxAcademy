@@ -162,6 +162,7 @@ export function CmsPageEditor({
       return null;
     }
     return {
+      key: pageKey,
       title,
       seo: {
         ...(seoTitle ? { title: seoTitle } : {}),
