@@ -72,6 +72,17 @@ export interface MediaAssetSummary {
   createdAt: Date;
 }
 
+export interface PublicMediaAsset {
+  id: string;
+  storageKey: string;
+  mimeType: string;
+  width: number | null;
+  height: number | null;
+  altText: string;
+}
+
+const PUBLIC_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+
 const FORBIDDEN: CmsResult<never> = {
   ok: false,
   code: "FORBIDDEN",
@@ -457,6 +468,33 @@ export async function listMediaAssets(actor: SessionUser): Promise<CmsResult<Med
     take: 300,
   });
   return { ok: true, data: rows };
+}
+
+/**
+ * Public read of a registered image. The id is an opaque registry key — no user
+ * input ever becomes a storage path. Scriptable/undeclared formats are refused.
+ */
+export async function getPublicMediaAsset(id: string): Promise<PublicMediaAsset | null> {
+  if (!id || id.length > 64 || !/^[a-zA-Z0-9_-]+$/.test(id)) return null;
+  const row = await db.mediaAsset.findUnique({
+    where: { id },
+    select: { id: true, storageKey: true, mimeType: true, width: true, height: true, altText: true },
+  });
+  if (!row || !PUBLIC_IMAGE_TYPES.has(row.mimeType)) return null;
+  return row;
+}
+
+/** Batch lookup for renderer blocks; missing/deleted assets are simply omitted. */
+export async function getPublicMediaAssets(ids: string[]): Promise<Map<string, PublicMediaAsset>> {
+  const unique = [...new Set(ids.filter((id) => id.length > 0 && id.length <= 64))];
+  if (unique.length === 0) return new Map();
+  const rows = await db.mediaAsset.findMany({
+    where: { id: { in: unique } },
+    select: { id: true, storageKey: true, mimeType: true, width: true, height: true, altText: true },
+  });
+  return new Map(
+    rows.filter((row) => PUBLIC_IMAGE_TYPES.has(row.mimeType)).map((row) => [row.id, row]),
+  );
 }
 
 /** Called after bytes are stored through the existing private storage adapter. */

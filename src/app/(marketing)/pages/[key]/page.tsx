@@ -2,17 +2,19 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CmsBlockRenderer } from "@/components/cms/cms-blocks";
 import { PageHeader } from "@/components/shared/page-header";
-import { getPublishedCmsPage, isCmsEnabled } from "@/modules/cms/service";
+import { getPublicMediaAsset, getPublishedCmsPage, isCmsEnabled } from "@/modules/cms/service";
 
 export async function generateMetadata({ params }: PageProps<"/pages/[key]">): Promise<Metadata> {
   if (!(await isCmsEnabled())) return {};
   const { key } = await params;
   const page = await getPublishedCmsPage(key);
   if (!page) return {};
+  const ogAsset = page.seo.ogImageAssetId ? await getPublicMediaAsset(page.seo.ogImageAssetId) : null;
   return {
     title: page.seo.title ?? page.title,
     description: page.seo.description,
     alternates: { canonical: page.seo.canonicalPath ?? `/pages/${page.key}` },
+    ...(ogAsset ? { openGraph: { images: [`/api/media/${ogAsset.id}`] } } : {}),
     ...(page.seo.noIndex ? { robots: { index: false, follow: false } } : {}),
   };
 }

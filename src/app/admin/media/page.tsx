@@ -60,6 +60,7 @@ export default async function AdminMediaPage() {
                     <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
                       {asset.mimeType} · {formatBytes(asset.byteSize)} · {asset.provider}
                     </p>
+                    <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">id: {asset.id}</p>
                   </div>
                   {canManage ? <MediaRemoveButton id={asset.id} /> : null}
                 </li>

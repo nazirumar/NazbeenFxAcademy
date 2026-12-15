@@ -87,6 +87,7 @@ export function CmsPageEditor({
   initialSeoTitle,
   initialSeoDescription,
   initialCanonicalPath,
+  initialOgImageAssetId,
   initialNoIndex,
   initialBlocks,
   status,
@@ -96,6 +97,7 @@ export function CmsPageEditor({
   initialSeoTitle: string;
   initialSeoDescription: string;
   initialCanonicalPath: string;
+  initialOgImageAssetId: string;
   initialNoIndex: boolean;
   initialBlocks: string;
   status: string;
@@ -106,6 +108,7 @@ export function CmsPageEditor({
   const [seoTitle, setSeoTitle] = useState(initialSeoTitle);
   const [seoDescription, setSeoDescription] = useState(initialSeoDescription);
   const [canonicalPath, setCanonicalPath] = useState(initialCanonicalPath);
+  const [ogImageAssetId, setOgImageAssetId] = useState(initialOgImageAssetId);
   const [noIndex, setNoIndex] = useState(initialNoIndex);
   const [blocks, setBlocks] = useState(initialBlocks);
   const isDirty =
@@ -113,6 +116,7 @@ export function CmsPageEditor({
     seoTitle !== initialSeoTitle ||
     seoDescription !== initialSeoDescription ||
     canonicalPath !== initialCanonicalPath ||
+    ogImageAssetId !== initialOgImageAssetId ||
     noIndex !== initialNoIndex ||
     blocks !== initialBlocks;
 
@@ -130,6 +134,7 @@ export function CmsPageEditor({
         ...(seoTitle ? { title: seoTitle } : {}),
         ...(seoDescription ? { description: seoDescription } : {}),
         ...(canonicalPath ? { canonicalPath } : {}),
+        ...(ogImageAssetId ? { ogImageAssetId } : {}),
         noIndex,
       },
       blocks: parsed,
@@ -171,6 +176,11 @@ export function CmsPageEditor({
         <div className="space-y-1">
           <Label htmlFor="cms-canonical">Canonical path (optional)</Label>
           <Input id="cms-canonical" value={canonicalPath} onChange={(event) => setCanonicalPath(event.target.value)} placeholder={`/pages/${pageKey}`} />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="cms-og-image">Open Graph image asset id (optional)</Label>
+          <Input id="cms-og-image" value={ogImageAssetId} onChange={(event) => setOgImageAssetId(event.target.value)} placeholder="cm…" />
+          <p className="text-[11px] text-muted-foreground">Copy an id from the media library.</p>
         </div>
       </div>
       <div className="space-y-1">

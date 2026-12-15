@@ -39,6 +39,7 @@ vi.mock("@/lib/storage", () => ({ getStorageDriver: () => ({ remove: mocks.stora
 
 const {
   createCmsPage,
+  getPublicMediaAsset,
   getPublishedCmsPage,
   publishCmsPage,
   registerMediaAsset,
@@ -146,5 +147,16 @@ describe("CMS service authorization and publish workflow", () => {
     expect((await registerMediaAsset(superAdmin, valid)).ok).toBe(true);
     expect(mocks.mediaCreate).toHaveBeenCalledOnce();
     expect(mocks.writeAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "cms.media_registered" }));
+  });
+
+  it("serves only registered raster images by opaque id", async () => {
+    expect(await getPublicMediaAsset("../etc/passwd")).toBeNull();
+    expect(mocks.mediaFindUnique).not.toHaveBeenCalled();
+
+    mocks.mediaFindUnique.mockResolvedValueOnce({ id: "cm_1", storageKey: "2026/x.svg", mimeType: "image/svg+xml", width: null, height: null, altText: "Unsafe" });
+    expect(await getPublicMediaAsset("cm_1")).toBeNull();
+
+    mocks.mediaFindUnique.mockResolvedValueOnce({ id: "cm_2", storageKey: "2026/x.png", mimeType: "image/png", width: 800, height: 600, altText: "Chart" });
+    expect(await getPublicMediaAsset("cm_2")).toEqual(expect.objectContaining({ id: "cm_2", mimeType: "image/png" }));
   });
 });

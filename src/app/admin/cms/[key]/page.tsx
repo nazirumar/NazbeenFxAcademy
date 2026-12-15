@@ -48,6 +48,7 @@ export default async function AdminCmsDetailPage({ params }: PageProps<"/admin/c
             initialSeoTitle={page.seo.title ?? ""}
             initialSeoDescription={page.seo.description ?? ""}
             initialCanonicalPath={page.seo.canonicalPath ?? ""}
+            initialOgImageAssetId={page.seo.ogImageAssetId ?? ""}
             initialNoIndex={page.seo.noIndex}
             initialBlocks={JSON.stringify(page.blocks, null, 2)}
             status={page.status}
