@@ -31,7 +31,14 @@ export interface SettingDefinition {
 
 export const SETTING_DEFINITIONS: SettingDefinition[] = [
   { key: "platform.display_name", label: "Platform display name", description: "Shown in the public site footer and its copyright line.", valueType: "text", defaultValue: "Nazbeen Academy" },
-  { key: "platform.support_email", label: "Support contact", description: "Support address shown to visitors in the public site footer.", valueType: "text", defaultValue: "support@nazbeen.example" },
+  { key: "platform.tagline", label: "Tagline", description: "Short brand tagline used in public marketing copy where configured.", valueType: "text", defaultValue: "Learn the market. Master your process." },
+  { key: "platform.description", label: "Site description", description: "Default public description used for marketing/SEO fallbacks. Keep it factual and education-only.", valueType: "text", defaultValue: "Nazbeen Academy is a structured Forex education platform — courses, learning paths, market analysis practice, a trading simulator, journaling and risk-management tools. Built for discipline, not hype." },
+  { key: "platform.support_email", label: "Support contact", description: "Support address shown to visitors in the public site footer and used as a contact inbox fallback when configured.", valueType: "text", defaultValue: "" },
+  { key: "platform.contact_email", label: "Contact inbox override", description: "Optional inbox address for contact-form alerts. Leave empty to use the configured environment inbox or support contact.", valueType: "text", defaultValue: "" },
+  { key: "platform.social_x_url", label: "X (Twitter) URL", description: "Public X profile URL. Leave empty to hide the social link.", valueType: "text", defaultValue: "" },
+  { key: "platform.social_youtube_url", label: "YouTube URL", description: "Public YouTube channel URL. Leave empty to hide the social link.", valueType: "text", defaultValue: "" },
+  { key: "platform.social_instagram_url", label: "Instagram URL", description: "Public Instagram profile URL. Leave empty to hide the social link.", valueType: "text", defaultValue: "" },
+  { key: "platform.social_telegram_url", label: "Telegram URL", description: "Public Telegram channel/group URL. Leave empty to hide the social link.", valueType: "text", defaultValue: "" },
   { key: "platform.default_timezone", label: "Default timezone", description: "IANA timezone used when none is specified.", valueType: "text", defaultValue: "UTC" },
   { key: "platform.default_currency", label: "Default currency", description: "ISO code applied to new mentorship programs when none is chosen.", valueType: "text", defaultValue: "USD" },
   { key: "platform.registration_open", label: "Registration open", description: "When false, new sign-ups are disabled.", valueType: "bool", defaultValue: "true" },
@@ -64,6 +71,15 @@ export async function getSettingValue(key: string): Promise<string | null> {
   return SETTING_DEFINITIONS.find((definition) => definition.key === key)?.defaultValue ?? null;
 }
 
+function isValidHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 export async function setSetting(actor: SessionUser, input: { key: string; value: string; criticalConfirmation?: string }): Promise<PlatformResult<{ key: string }>> {
   if (!hasPermission(actor, "settings:manage")) return { ok: false, code: "FORBIDDEN", message: "Settings management required (SUPER_ADMIN)." };
   const definition = SETTING_DEFINITIONS.find((row) => row.key === input.key);
@@ -71,19 +87,26 @@ export async function setSetting(actor: SessionUser, input: { key: string; value
   if (definition.valueType === "bool" && !["true", "false"].includes(input.value)) return { ok: false, code: "VALIDATION", message: "Boolean settings accept true or false." };
   if (definition.valueType === "int" && !/^-?\d+$/.test(input.value)) return { ok: false, code: "VALIDATION", message: "Integer settings accept whole numbers." };
   if (definition.valueType === "text" && input.value.length > 500) return { ok: false, code: "VALIDATION", message: "Text settings accept up to 500 characters." };
-  if (definition.key === "platform.default_timezone" && input.value) {
-    try { new Intl.DateTimeFormat("en", { timeZone: input.value }); } catch { return { ok: false, code: "VALIDATION", message: "Provide a valid IANA timezone." }; }
+  const value = input.value.trim();
+  if (definition.key === "platform.default_timezone" && value) {
+    try { new Intl.DateTimeFormat("en", { timeZone: value }); } catch { return { ok: false, code: "VALIDATION", message: "Provide a valid IANA timezone." }; }
+  }
+  if ((definition.key === "platform.support_email" || definition.key === "platform.contact_email") && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+    return { ok: false, code: "VALIDATION", message: "Provide a valid email address, or leave it empty." };
+  }
+  if (definition.key.startsWith("platform.social_") && value && !isValidHttpUrl(value)) {
+    return { ok: false, code: "VALIDATION", message: "Provide a valid http(s) URL, or leave it empty." };
   }
   if (definition.critical && (input.criticalConfirmation ?? "") !== "CONFIRM") {
     return { ok: false, code: "VALIDATION", message: "Critical settings require typing CONFIRM to apply." };
   }
   await db.platformSetting.upsert({
     where: { key: definition.key },
-    create: { key: definition.key, value: input.value, valueType: definition.valueType, updatedById: actor.id },
-    update: { value: input.value, valueType: definition.valueType, updatedById: actor.id },
+    create: { key: definition.key, value, valueType: definition.valueType, updatedById: actor.id },
+    update: { value, valueType: definition.valueType, updatedById: actor.id },
     select: { key: true },
   });
-  await writeAudit({ actorId: actor.id, actorEmail: actor.email, action: "settings.updated", targetType: "platformSetting", targetId: definition.key, metadata: { value: definition.key === "platform.maintenance_notice" ? input.value.slice(0, 120) : input.value } });
+  await writeAudit({ actorId: actor.id, actorEmail: actor.email, action: "settings.updated", targetType: "platformSetting", targetId: definition.key, metadata: { value: definition.key === "platform.maintenance_notice" ? value.slice(0, 120) : value } });
   return { ok: true, data: { key: definition.key } };
 }
 

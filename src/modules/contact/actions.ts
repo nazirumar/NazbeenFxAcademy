@@ -129,8 +129,11 @@ export async function submitContactAction(
 
   // Notify the operator at a real, routable inbox. `EMAIL_FROM` is the sender
   // identity and must never be used as the recipient.
-  const setting = await getSettingValue("platform.support_email").catch(() => null);
-  const inbox = resolveContactInbox([env.CONTACT_INBOX_EMAIL, setting]);
+  const [contactEmailSetting, supportEmailSetting] = await Promise.all([
+    getSettingValue("platform.contact_email").catch(() => null),
+    getSettingValue("platform.support_email").catch(() => null),
+  ]);
+  const inbox = resolveContactInbox([env.CONTACT_INBOX_EMAIL, contactEmailSetting, supportEmailSetting]);
 
   if (!inbox) {
     log.warn("contact message stored without email alert (no routable inbox configured)", {
