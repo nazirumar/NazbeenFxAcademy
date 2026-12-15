@@ -180,6 +180,12 @@ model User {
   // Phase 16 — market practice (historical replay)
   marketLabDrills                  MarketLabDrill[]                  @relation("MarketLabDrills")
   marketReplaySessions             MarketReplaySession[]             @relation("MarketReplaySessions")
+  // Phase 16 (CMS) — admin-managed pages and private media library
+  cmsPagesCreated                  CmsPage[]                         @relation("CmsPagesCreatedBy")
+  cmsPagesUpdated                  CmsPage[]                         @relation("CmsPagesUpdatedBy")
+  cmsPagesPublished                CmsPage[]                         @relation("CmsPagesPublishedBy")
+  cmsRevisionsAuthored             CmsPageRevision[]                 @relation("CmsRevisionsAuthoredBy")
+  mediaAssetsUploaded              MediaAsset[]                      @relation("MediaAssetsUploadedBy")
 
   @@index([role])
   @@index([status])
@@ -4240,4 +4246,92 @@ model MarketReplayTrade {
 
   @@index([sessionId])
   @@map("market_replay_trades")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 16 (CMS) — admin-managed content, revisions and private media library.
+// Content is stored as validated structured JSON (typed blocks + SEO); raw
+// HTML/CSS/JS is never accepted. Drafts are previewable and only PUBLISHED rows
+// are readable by the public. Prepared as an additive migration; it is applied
+// deliberately through `npm run db:deploy`, never by application code.
+// ---------------------------------------------------------------------------
+
+enum CmsPageStatus {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+enum MediaStorageProvider {
+  LOCAL
+  OBJECT_STORAGE
+}
+
+/// One admin-managed public page. `key` is the stable public identifier;
+/// `seo` and `blocks` are re-validated with the CMS Zod schemas on every read.
+model CmsPage {
+  id            String        @id @default(cuid())
+  key           String        @unique
+  title         String
+  status        CmsPageStatus @default(DRAFT)
+  seo           Json
+  blocks        Json
+  publishedAt   DateTime?
+  createdById   String
+  updatedById   String
+  publishedById String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  createdBy   User              @relation("CmsPagesCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy   User              @relation("CmsPagesUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  publishedBy User?             @relation("CmsPagesPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+  revisions   CmsPageRevision[]
+
+  @@index([status, updatedAt(sort: Desc)])
+  @@map("cms_pages")
+}
+
+/// Immutable snapshot written on every content-changing action. Gives the
+/// audit trail a viewable before/after without storing rendered HTML.
+model CmsPageRevision {
+  id          String        @id @default(cuid())
+  pageId      String
+  title       String
+  seo         Json
+  blocks      Json
+  status      CmsPageStatus
+  note        String?
+  createdById String
+  createdAt   DateTime      @default(now())
+
+  page      CmsPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("CmsRevisionsAuthoredBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([pageId, createdAt(sort: Desc)])
+  @@map("cms_page_revisions")
+}
+
+/// Registry row for bytes held by the private storage adapter. The storage key
+/// is opaque (random UUID + extension); the bytes are never served from public/.
+model MediaAsset {
+  id           String               @id @default(cuid())
+  storageKey   String               @unique
+  provider     MediaStorageProvider @default(LOCAL)
+  mimeType     String
+  byteSize     Int
+  width        Int?
+  height       Int?
+  sha256       String
+  altText      String
+  caption      String?
+  uploadedById String
+  createdAt    DateTime             @default(now())
+
+  uploadedBy User @relation("MediaAssetsUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([mimeType])
+  @@index([uploadedById])
+  @@map("media_assets")
 }

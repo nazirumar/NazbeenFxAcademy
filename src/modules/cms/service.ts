@@ -1,0 +1,508 @@
+import "server-only";
+import type { Prisma } from "@prisma/client";
+import type { ZodError } from "zod";
+import { db } from "@/lib/db";
+import { writeAudit } from "@/lib/audit";
+import { logger } from "@/lib/logger";
+import { getStorageDriver } from "@/lib/storage";
+import { hasPermission } from "@/modules/auth/roles";
+import {
+  cmsPageKeySchema,
+  cmsPageSchema,
+  mediaAssetSchema,
+  parseCmsBlocks,
+  parseSeoMeta,
+  type CmsBlock,
+  type CmsPageInput,
+  type SeoMeta,
+} from "@/modules/cms/schemas";
+import type { SessionUser } from "@/types/auth";
+
+/**
+ * Phase 16 (CMS) — DB-backed pages, publish workflow and media registry.
+ *
+ * Read access requires `platform:settings`; every write requires
+ * `settings:manage` (SUPER_ADMIN) and is audited. Content is accepted only as
+ * the typed block/SEO shapes from `cms/schemas.ts` — never raw HTML/CSS/JS.
+ * Stored JSON is re-validated on every read so corrupt rows cannot reach the UI.
+ *
+ * This module is a prepared service layer: it is intentionally not yet exposed
+ * through routes or admin pages, and its tables are created only when the
+ * additive migration is deliberately deployed.
+ */
+
+const log = logger.child("cms:service");
+
+export type CmsResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; code: "VALIDATION" | "NOT_FOUND" | "FORBIDDEN" | "CONFLICT"; message: string };
+
+export type CmsStatus = "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
+
+export interface CmsPageSummary {
+  key: string;
+  title: string;
+  status: CmsStatus;
+  blockCount: number;
+  publishedAt: Date | null;
+  updatedAt: Date;
+}
+
+export interface CmsPageDetail {
+  key: string;
+  title: string;
+  status: CmsStatus;
+  seo: SeoMeta;
+  blocks: CmsBlock[];
+  publishedAt: Date | null;
+  updatedAt: Date;
+}
+
+export interface MediaAssetSummary {
+  id: string;
+  storageKey: string;
+  provider: "LOCAL" | "OBJECT_STORAGE";
+  mimeType: string;
+  byteSize: number;
+  width: number | null;
+  height: number | null;
+  altText: string;
+  caption: string | null;
+  createdAt: Date;
+}
+
+const FORBIDDEN: CmsResult<never> = {
+  ok: false,
+  code: "FORBIDDEN",
+  message: "CMS management requires settings:manage (SUPER_ADMIN).",
+};
+
+function deny(code: "VALIDATION" | "NOT_FOUND" | "CONFLICT", message: string): CmsResult<never> {
+  return { ok: false, code, message };
+}
+
+function validationMessage(error: ZodError): string {
+  return error.issues[0]?.message ?? "Invalid CMS content.";
+}
+
+function canRead(actor: SessionUser): boolean {
+  return hasPermission(actor, "platform:settings");
+}
+
+function canWrite(actor: SessionUser): boolean {
+  return hasPermission(actor, "settings:manage");
+}
+
+type StoredContent = Pick<CmsPageInput, "title" | "status"> & { seo: SeoMeta; blocks: CmsBlock[] };
+
+async function writeRevision(
+  pageId: string,
+  content: StoredContent,
+  actor: SessionUser,
+  note: string,
+): Promise<void> {
+  await db.cmsPageRevision.create({
+    data: {
+      pageId,
+      title: content.title,
+      seo: content.seo as unknown as Prisma.InputJsonValue,
+      blocks: content.blocks as unknown as Prisma.InputJsonValue,
+      status: content.status,
+      note,
+      createdById: actor.id,
+    },
+    select: { id: true },
+  });
+}
+
+function toDetail(row: {
+  id?: string;
+  key: string;
+  title: string;
+  status: string;
+  seo: unknown;
+  blocks: unknown;
+  publishedAt: Date | null;
+  updatedAt: Date;
+}): CmsPageDetail | null {
+  const seo = parseSeoMeta(row.seo);
+  const blocks = parseCmsBlocks(row.blocks);
+  if (!seo || !blocks) return null;
+  return {
+    key: row.key,
+    title: row.title,
+    status: row.status as CmsStatus,
+    seo,
+    blocks,
+    publishedAt: row.publishedAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+// --- Pages (admin) ----------------------------------------------------------------
+
+export async function listCmsPages(actor: SessionUser): Promise<CmsResult<CmsPageSummary[]>> {
+  if (!canRead(actor)) return deny("FORBIDDEN", "Settings access required.");
+  const rows = await db.cmsPage.findMany({
+    select: {
+      key: true,
+      title: true,
+      status: true,
+      blocks: true,
+      publishedAt: true,
+      updatedAt: true,
+    },
+    orderBy: { updatedAt: "desc" },
+    take: 200,
+  });
+  return {
+    ok: true,
+    data: rows.map((row) => {
+      const blocks = parseCmsBlocks(row.blocks) ?? [];
+      return {
+        key: row.key,
+        title: row.title,
+        status: row.status as CmsStatus,
+        blockCount: blocks.length,
+        publishedAt: row.publishedAt,
+        updatedAt: row.updatedAt,
+      };
+    }),
+  };
+}
+
+export async function getCmsPage(
+  actor: SessionUser,
+  key: string,
+): Promise<CmsResult<CmsPageDetail>> {
+  if (!canRead(actor)) return deny("FORBIDDEN", "Settings access required.");
+  const parsedKey = cmsPageKeySchema.safeParse(key);
+  if (!parsedKey.success) return deny("VALIDATION", "Invalid page key.");
+  const row = await db.cmsPage.findUnique({
+    where: { key: parsedKey.data },
+    select: { key: true, title: true, status: true, seo: true, blocks: true, publishedAt: true, updatedAt: true },
+  });
+  if (!row) return deny("NOT_FOUND", "CMS page not found.");
+  const detail = toDetail(row);
+  if (!detail) return deny("CONFLICT", "Stored page content is invalid and was not rendered.");
+  return { ok: true, data: detail };
+}
+
+/** New pages always start as DRAFT; publishing is a separate, audited action. */
+export async function createCmsPage(
+  actor: SessionUser,
+  input: Omit<CmsPageInput, "status">,
+): Promise<CmsResult<{ key: string }>> {
+  if (!canWrite(actor)) return FORBIDDEN;
+  const parsed = cmsPageSchema.safeParse({ ...input, status: "DRAFT" });
+  if (!parsed.success) return deny("VALIDATION", validationMessage(parsed.error));
+  const content = { ...parsed.data, status: "DRAFT" as const };
+
+  const existing = await db.cmsPage.findUnique({ where: { key: content.key }, select: { id: true } });
+  if (existing) return deny("CONFLICT", "A page with that key already exists.");
+
+  const created = await db.cmsPage.create({
+    data: {
+      key: content.key,
+      title: content.title,
+      status: "DRAFT",
+      seo: content.seo as unknown as Prisma.InputJsonValue,
+      blocks: content.blocks as unknown as Prisma.InputJsonValue,
+      createdById: actor.id,
+      updatedById: actor.id,
+    },
+    select: { id: true },
+  });
+  await writeRevision(
+    created.id,
+    { title: content.title, status: "DRAFT", seo: content.seo, blocks: content.blocks },
+    actor,
+    "Created draft",
+  );
+  await writeAudit({
+    actorId: actor.id,
+    actorEmail: actor.email,
+    action: "cms.page_created",
+    targetType: "cmsPage",
+    targetId: content.key,
+    metadata: { status: "DRAFT", blocks: content.blocks.length },
+  });
+  return { ok: true, data: { key: content.key } };
+}
+
+/** Editing a published page returns it to DRAFT so changes cannot bypass review. */
+export async function saveCmsPage(
+  actor: SessionUser,
+  key: string,
+  input: Omit<CmsPageInput, "status">,
+): Promise<CmsResult<{ key: string; status: CmsStatus }>> {
+  if (!canWrite(actor)) return FORBIDDEN;
+  const parsedKey = cmsPageKeySchema.safeParse(key);
+  if (!parsedKey.success) return deny("VALIDATION", "Invalid page key.");
+  const parsed = cmsPageSchema.safeParse({ ...input, status: "DRAFT" });
+  if (!parsed.success) return deny("VALIDATION", validationMessage(parsed.error));
+  const content = { ...parsed.data, status: "DRAFT" as const };
+
+  const current = await db.cmsPage.findUnique({
+    where: { key: parsedKey.data },
+    select: { id: true, status: true },
+  });
+  if (!current) return deny("NOT_FOUND", "CMS page not found.");
+  if (current.status === "ARCHIVED") return deny("CONFLICT", "Archived pages cannot be edited.");
+
+  await db.cmsPage.update({
+    where: { id: current.id },
+    data: {
+      title: content.title,
+      seo: content.seo as unknown as Prisma.InputJsonValue,
+      blocks: content.blocks as unknown as Prisma.InputJsonValue,
+      status: "DRAFT",
+      publishedAt: null,
+      publishedById: null,
+      updatedById: actor.id,
+    },
+    select: { id: true },
+  });
+  await writeRevision(
+    current.id,
+    { title: content.title, status: "DRAFT", seo: content.seo, blocks: content.blocks },
+    actor,
+    "Saved draft",
+  );
+  await writeAudit({
+    actorId: actor.id,
+    actorEmail: actor.email,
+    action: "cms.page_updated",
+    targetType: "cmsPage",
+    targetId: content.key,
+    metadata: { status: "DRAFT", blocks: content.blocks.length },
+  });
+  return { ok: true, data: { key: content.key, status: "DRAFT" } };
+}
+
+export async function submitCmsPageForReview(
+  actor: SessionUser,
+  key: string,
+): Promise<CmsResult<{ key: string; status: CmsStatus }>> {
+  if (!canWrite(actor)) return FORBIDDEN;
+  const parsedKey = cmsPageKeySchema.safeParse(key);
+  if (!parsedKey.success) return deny("VALIDATION", "Invalid page key.");
+  const row = await db.cmsPage.findUnique({
+    where: { key: parsedKey.data },
+    select: { id: true, title: true, seo: true, blocks: true, status: true },
+  });
+  if (!row) return deny("NOT_FOUND", "CMS page not found.");
+  if (row.status !== "DRAFT") return deny("CONFLICT", "Only draft pages can be submitted for review.");
+  const detail = toDetail({ ...row, publishedAt: null, updatedAt: new Date(0) });
+  if (!detail) return deny("CONFLICT", "Stored page content is invalid.");
+
+  await db.cmsPage.update({
+    where: { id: row.id },
+    data: { status: "IN_REVIEW", updatedById: actor.id },
+    select: { id: true },
+  });
+  await writeRevision(
+    row.id,
+    { title: detail.title, status: "IN_REVIEW", seo: detail.seo, blocks: detail.blocks },
+    actor,
+    "Submitted for review",
+  );
+  await writeAudit({
+    actorId: actor.id,
+    actorEmail: actor.email,
+    action: "cms.page_submitted",
+    targetType: "cmsPage",
+    targetId: detail.key,
+  });
+  return { ok: true, data: { key: detail.key, status: "IN_REVIEW" } };
+}
+
+export async function publishCmsPage(
+  actor: SessionUser,
+  key: string,
+): Promise<CmsResult<{ key: string; publishedAt: Date }>> {
+  if (!canWrite(actor)) return FORBIDDEN;
+  const parsedKey = cmsPageKeySchema.safeParse(key);
+  if (!parsedKey.success) return deny("VALIDATION", "Invalid page key.");
+  const row = await db.cmsPage.findUnique({
+    where: { key: parsedKey.data },
+    select: { id: true, title: true, seo: true, blocks: true, status: true },
+  });
+  if (!row) return deny("NOT_FOUND", "CMS page not found.");
+  if (row.status === "ARCHIVED") return deny("CONFLICT", "Archived pages cannot be published.");
+  const detail = toDetail({ ...row, publishedAt: null, updatedAt: new Date(0) });
+  if (!detail) return deny("CONFLICT", "Stored page content is invalid and was not published.");
+
+  const publishedAt = new Date();
+  await db.cmsPage.update({
+    where: { id: row.id },
+    data: {
+      status: "PUBLISHED",
+      publishedAt,
+      publishedById: actor.id,
+      updatedById: actor.id,
+    },
+    select: { id: true },
+  });
+  await writeRevision(
+    row.id,
+    { title: detail.title, status: "PUBLISHED", seo: detail.seo, blocks: detail.blocks },
+    actor,
+    "Published",
+  );
+  await writeAudit({
+    actorId: actor.id,
+    actorEmail: actor.email,
+    action: "cms.page_published",
+    targetType: "cmsPage",
+    targetId: detail.key,
+    metadata: { blocks: detail.blocks.length, title: detail.title },
+  });
+  return { ok: true, data: { key: detail.key, publishedAt } };
+}
+
+export async function archiveCmsPage(
+  actor: SessionUser,
+  key: string,
+): Promise<CmsResult<{ key: string }>> {
+  if (!canWrite(actor)) return FORBIDDEN;
+  const parsedKey = cmsPageKeySchema.safeParse(key);
+  if (!parsedKey.success) return deny("VALIDATION", "Invalid page key.");
+  const row = await db.cmsPage.findUnique({
+    where: { key: parsedKey.data },
+    select: { id: true, title: true, seo: true, blocks: true, status: true },
+  });
+  if (!row) return deny("NOT_FOUND", "CMS page not found.");
+  const detail = toDetail({ ...row, publishedAt: null, updatedAt: new Date(0) });
+  if (!detail) return deny("CONFLICT", "Stored page content is invalid.");
+
+  await db.cmsPage.update({
+    where: { id: row.id },
+    data: { status: "ARCHIVED", publishedAt: null, publishedById: null, updatedById: actor.id },
+    select: { id: true },
+  });
+  await writeRevision(
+    row.id,
+    { title: detail.title, status: "ARCHIVED", seo: detail.seo, blocks: detail.blocks },
+    actor,
+    "Archived",
+  );
+  await writeAudit({
+    actorId: actor.id,
+    actorEmail: actor.email,
+    action: "cms.page_archived",
+    targetType: "cmsPage",
+    targetId: detail.key,
+  });
+  return { ok: true, data: { key: detail.key } };
+}
+
+// --- Public reads (no session required) --------------------------------------------
+
+/** Only validated, PUBLISHED content is ever returned to the public. */
+export async function getPublishedCmsPage(key: string): Promise<CmsPageDetail | null> {
+  const parsedKey = cmsPageKeySchema.safeParse(key);
+  if (!parsedKey.success) return null;
+  const row = await db.cmsPage.findUnique({
+    where: { key: parsedKey.data },
+    select: { key: true, title: true, status: true, seo: true, blocks: true, publishedAt: true, updatedAt: true },
+  });
+  if (!row || row.status !== "PUBLISHED") return null;
+  return toDetail(row);
+}
+
+/** Feed for a future DB-backed sitemap; drafts/revisions never leak here. */
+export async function listPublishedCmsPages(): Promise<Pick<CmsPageSummary, "key" | "title" | "updatedAt">[]> {
+  const rows = await db.cmsPage.findMany({
+    where: { status: "PUBLISHED" },
+    select: { key: true, title: true, updatedAt: true },
+    orderBy: { updatedAt: "desc" },
+    take: 200,
+  });
+  return rows;
+}
+
+// --- Media library ------------------------------------------------------------------
+
+export async function listMediaAssets(actor: SessionUser): Promise<CmsResult<MediaAssetSummary[]>> {
+  if (!canRead(actor)) return deny("FORBIDDEN", "Settings access required.");
+  const rows = await db.mediaAsset.findMany({
+    select: {
+      id: true,
+      storageKey: true,
+      provider: true,
+      mimeType: true,
+      byteSize: true,
+      width: true,
+      height: true,
+      altText: true,
+      caption: true,
+      createdAt: true,
+    },
+    orderBy: { createdAt: "desc" },
+    take: 300,
+  });
+  return { ok: true, data: rows };
+}
+
+/** Called after bytes are stored through the existing private storage adapter. */
+export async function registerMediaAsset(
+  actor: SessionUser,
+  input: unknown,
+): Promise<CmsResult<{ id: string }>> {
+  if (!canWrite(actor)) return FORBIDDEN;
+  const parsed = mediaAssetSchema.safeParse(input);
+  if (!parsed.success) return deny("VALIDATION", validationMessage(parsed.error));
+  const existing = await db.mediaAsset.findUnique({
+    where: { storageKey: parsed.data.storageKey },
+    select: { id: true },
+  });
+  if (existing) return deny("CONFLICT", "That storage key is already registered.");
+
+  const created = await db.mediaAsset.create({
+    data: { ...parsed.data, uploadedById: actor.id },
+    select: { id: true },
+  });
+  await writeAudit({
+    actorId: actor.id,
+    actorEmail: actor.email,
+    action: "cms.media_registered",
+    targetType: "mediaAsset",
+    targetId: created.id,
+    metadata: {
+      provider: parsed.data.provider,
+      mimeType: parsed.data.mimeType,
+      byteSize: parsed.data.byteSize,
+    },
+  });
+  return { ok: true, data: { id: created.id } };
+}
+
+/** Removes the registry row and best-effort removes the stored bytes. */
+export async function removeMediaAsset(
+  actor: SessionUser,
+  id: string,
+): Promise<CmsResult<{ id: string }>> {
+  if (!canWrite(actor)) return FORBIDDEN;
+  if (!id || id.length > 64) return deny("VALIDATION", "Invalid media asset id.");
+  const row = await db.mediaAsset.findUnique({
+    where: { id },
+    select: { id: true, storageKey: true },
+  });
+  if (!row) return deny("NOT_FOUND", "Media asset not found.");
+
+  await db.mediaAsset.delete({ where: { id }, select: { id: true } });
+  try {
+    await getStorageDriver().remove(row.storageKey);
+  } catch (error) {
+    log.warn("media byte removal failed after registry delete", { id, error: String(error) });
+  }
+  await writeAudit({
+    actorId: actor.id,
+    actorEmail: actor.email,
+    action: "cms.media_removed",
+    targetType: "mediaAsset",
+    targetId: row.id,
+  });
+  return { ok: true, data: { id: row.id } };
+}

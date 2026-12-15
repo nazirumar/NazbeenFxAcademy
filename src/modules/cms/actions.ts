@@ -1,0 +1,96 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireAuthenticatedUser } from "@/lib/authorization";
+import { fail, ok, type ApiResult } from "@/types/api";
+import {
+  archiveCmsPage,
+  createCmsPage,
+  publishCmsPage,
+  registerMediaAsset,
+  removeMediaAsset,
+  saveCmsPage,
+  submitCmsPageForReview,
+  type CmsResult,
+  type CmsStatus,
+} from "@/modules/cms/service";
+import type { CmsPageInput } from "@/modules/cms/schemas";
+
+/**
+ * CMS server actions. The session is resolved here and authorization is
+ * re-checked inside every service call — client input never decides access.
+ * These actions are a prepared API surface; routes/pages are added in a later
+ * slice after the additive migration is deployed.
+ */
+
+type CmsActionInput = Omit<CmsPageInput, "status">;
+
+function toApiResult<T>(result: CmsResult<T>): ApiResult<T> {
+  if (result.ok) return ok(result.data);
+  return fail(result.code, result.message);
+}
+
+function revalidateCms(): void {
+  revalidatePath("/admin/cms");
+  revalidatePath("/admin/media");
+}
+
+export async function createCmsPageAction(input: CmsActionInput): Promise<ApiResult<{ key: string }>> {
+  const actor = await requireAuthenticatedUser("/admin/settings");
+  const result = await createCmsPage(actor, input);
+  if (result.ok) revalidateCms();
+  return toApiResult(result);
+}
+
+export async function saveCmsPageAction(
+  key: string,
+  input: CmsActionInput,
+): Promise<ApiResult<{ key: string; status: CmsStatus }>> {
+  const actor = await requireAuthenticatedUser("/admin/settings");
+  const result = await saveCmsPage(actor, key, input);
+  if (result.ok) revalidateCms();
+  return toApiResult(result);
+}
+
+export async function submitCmsPageForReviewAction(
+  key: string,
+): Promise<ApiResult<{ key: string; status: CmsStatus }>> {
+  const actor = await requireAuthenticatedUser("/admin/settings");
+  const result = await submitCmsPageForReview(actor, key);
+  if (result.ok) revalidateCms();
+  return toApiResult(result);
+}
+
+export async function publishCmsPageAction(key: string): Promise<ApiResult<{ key: string; publishedAt: Date }>> {
+  const actor = await requireAuthenticatedUser("/admin/settings");
+  const result = await publishCmsPage(actor, key);
+  if (result.ok) {
+    revalidateCms();
+    revalidatePath(`/pages/${result.data.key}`);
+  }
+  return toApiResult(result);
+}
+
+export async function archiveCmsPageAction(key: string): Promise<ApiResult<{ key: string }>> {
+  const actor = await requireAuthenticatedUser("/admin/settings");
+  const result = await archiveCmsPage(actor, key);
+  if (result.ok) {
+    revalidateCms();
+    revalidatePath(`/pages/${result.data.key}`);
+  }
+  return toApiResult(result);
+}
+
+export async function registerMediaAssetAction(input: unknown): Promise<ApiResult<{ id: string }>> {
+  const actor = await requireAuthenticatedUser("/admin/settings");
+  const result = await registerMediaAsset(actor, input);
+  if (result.ok) revalidateCms();
+  return toApiResult(result);
+}
+
+export async function removeMediaAssetAction(id: string): Promise<ApiResult<{ id: string }>> {
+  const actor = await requireAuthenticatedUser("/admin/settings");
+  const result = await removeMediaAsset(actor, id);
+  if (result.ok) revalidateCms();
+  return toApiResult(result);
+}
