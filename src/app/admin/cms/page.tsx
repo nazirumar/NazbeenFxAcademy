@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CmsNotConfigured } from "@/components/cms/cms-not-configured";
-import { CreateCmsPageForm } from "@/components/cms/cms-controls";
+import { CreateCmsPageForm, ImportFaqButton } from "@/components/cms/cms-controls";
 import { PageHeader } from "@/components/shared/page-header";
 import { requireMinimumRole } from "@/lib/authorization";
 import { hasPermission } from "@/modules/auth/roles";
@@ -38,9 +38,18 @@ export default async function AdminCmsPage() {
   }
 
   const canManage = hasPermission(admin, "settings:manage");
+  const hasFaqPage = result.data.some((page) => page.key === "faq");
   return (
     <div className="space-y-6">
       {header}
+      {canManage && !hasFaqPage ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4">
+          <p className="text-xs text-muted-foreground">
+            Bring the reviewed static FAQ into CMS as an editable draft — the existing copy is imported verbatim. Publishing the draft will replace the static /faq content.
+          </p>
+          <ImportFaqButton />
+        </div>
+      ) : null}
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="rounded-xl border border-border">
           {result.data.length === 0 ? (

@@ -36,11 +36,13 @@ vi.mock("@/lib/db", () => ({
 
 vi.mock("@/lib/audit", () => ({ writeAudit: mocks.writeAudit }));
 vi.mock("@/lib/storage", () => ({ getStorageDriver: () => ({ remove: mocks.storageRemove }) }));
+vi.mock("@/modules/admin/platform", () => ({ getSettingValue: vi.fn().mockResolvedValue("true") }));
 
 const {
   createCmsPage,
   getPublicMediaAsset,
   getPublishedCmsPage,
+  importStaticFaqPage,
   publishCmsPage,
   registerMediaAsset,
   submitCmsPageForReview,
@@ -147,6 +149,27 @@ describe("CMS service authorization and publish workflow", () => {
     expect((await registerMediaAsset(superAdmin, valid)).ok).toBe(true);
     expect(mocks.mediaCreate).toHaveBeenCalledOnce();
     expect(mocks.writeAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "cms.media_registered" }));
+  });
+
+  it("imports the static FAQ content verbatim as a draft and refuses overwrite", async () => {
+    const result = await importStaticFaqPage(superAdmin);
+    expect(result).toEqual({ ok: true, data: { key: "faq" } });
+    expect(mocks.pageCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          key: "faq",
+          status: "DRAFT",
+          blocks: expect.arrayContaining([expect.objectContaining({ type: "FAQ", heading: "Forex education" })]),
+        }),
+      }),
+    );
+    expect(mocks.writeAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "cms.page_imported", targetId: "faq" }),
+    );
+
+    mocks.pageFindUnique.mockResolvedValueOnce({ id: "page_existing" });
+    const duplicate = await importStaticFaqPage(superAdmin);
+    expect(duplicate.ok).toBe(false);
   });
 
   it("serves only registered raster images by opaque id", async () => {

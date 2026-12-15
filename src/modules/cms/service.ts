@@ -7,6 +7,7 @@ import { logger } from "@/lib/logger";
 import { getStorageDriver } from "@/lib/storage";
 import { hasPermission } from "@/modules/auth/roles";
 import { getSettingValue } from "@/modules/admin/platform";
+import { buildFaqCmsInput, FAQ_CMS_KEY } from "@/modules/cms/faq-parity";
 import {
   cmsPageKeySchema,
   cmsPageSchema,
@@ -253,6 +254,37 @@ export async function createCmsPage(
     metadata: { status: "DRAFT", blocks: content.blocks.length },
   });
   return { ok: true, data: { key: content.key } };
+}
+
+/** One-time, parity-only import of the reviewed static FAQ content as a DRAFT. */
+export async function importStaticFaqPage(
+  actor: SessionUser,
+): Promise<CmsResult<{ key: string }>> {
+  if (!canWrite(actor)) return FORBIDDEN;
+  if (!(await isCmsEnabled())) return deny("CONFLICT", "CMS is not enabled on this deployment.");
+  const existing = await db.cmsPage.findUnique({
+    where: { key: FAQ_CMS_KEY },
+    select: { id: true },
+  });
+  if (existing) return deny("CONFLICT", "A CMS FAQ page already exists — import is one-time only.");
+
+  const input = buildFaqCmsInput();
+  const created = await createCmsPage(actor, {
+    key: input.key,
+    title: input.title,
+    seo: input.seo,
+    blocks: input.blocks,
+  });
+  if (!created.ok) return created;
+  await writeAudit({
+    actorId: actor.id,
+    actorEmail: actor.email,
+    action: "cms.page_imported",
+    targetType: "cmsPage",
+    targetId: created.data.key,
+    metadata: { source: "config/faq-data", blocks: input.blocks.length },
+  });
+  return created;
 }
 
 /** Editing a published page returns it to DRAFT so changes cannot bypass review. */

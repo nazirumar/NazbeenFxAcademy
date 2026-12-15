@@ -6,6 +6,7 @@ import { fail, ok, type ApiResult } from "@/types/api";
 import {
   archiveCmsPage,
   createCmsPage,
+  importStaticFaqPage,
   publishCmsPage,
   registerMediaAsset,
   removeMediaAsset,
@@ -33,11 +34,20 @@ function toApiResult<T>(result: CmsResult<T>): ApiResult<T> {
 function revalidateCms(): void {
   revalidatePath("/admin/cms");
   revalidatePath("/admin/media");
+  revalidatePath("/faq");
+  revalidatePath("/sitemap.xml");
 }
 
 export async function createCmsPageAction(input: CmsActionInput): Promise<ApiResult<{ key: string }>> {
   const actor = await requireAuthenticatedUser("/admin/settings");
   const result = await createCmsPage(actor, input);
+  if (result.ok) revalidateCms();
+  return toApiResult(result);
+}
+
+export async function importFaqPageAction(): Promise<ApiResult<{ key: string }>> {
+  const actor = await requireAuthenticatedUser("/admin/settings");
+  const result = await importStaticFaqPage(actor);
   if (result.ok) revalidateCms();
   return toApiResult(result);
 }

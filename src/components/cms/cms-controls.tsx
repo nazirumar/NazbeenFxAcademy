@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   archiveCmsPageAction,
   createCmsPageAction,
+  importFaqPageAction,
   publishCmsPageAction,
   removeMediaAssetAction,
   saveCmsPageAction,
@@ -78,6 +79,33 @@ export function CreateCmsPageForm() {
       </div>
       <Button type="submit" size="sm" disabled={pending || !valid}>Create draft</Button>
     </form>
+  );
+}
+
+export function ImportFaqButton() {
+  const [pending, startTransition] = useTransition();
+  const router = useRouter();
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      disabled={pending}
+      onClick={() =>
+        startTransition(async () => {
+          const result = await importFaqPageAction();
+          const error = err(result);
+          if (error) toast.error(error);
+          else {
+            toast.success("Static FAQ imported as a draft (audited). Review it before publishing.");
+            router.push(`/admin/cms/faq`);
+            router.refresh();
+          }
+        })
+      }
+    >
+      Import static FAQ as draft
+    </Button>
   );
 }
 
