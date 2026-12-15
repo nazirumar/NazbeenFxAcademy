@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ComponentType } from "react";
 import { ArrowRight, Check, CircleDashed, Eye } from "lucide-react";
@@ -5,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { ToolAvailability, ToolFeature } from "@/config/tools-data";
+import { TOOL_IMAGES } from "@/config/visual-assets";
 import { cn } from "@/lib/utils";
 
 const stateConfig: Record<
@@ -36,10 +38,22 @@ export function ToolFeatureCard({
   icon: ComponentType<{ className?: string }>;
 }) {
   const state = stateConfig[tool.availability];
+  const image = TOOL_IMAGES[tool.slug];
 
   return (
     <Card className="bg-card">
       <CardContent className="flex h-full flex-col gap-4 p-6">
+        {image ? (
+          <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-border">
+            <Image
+              src={image}
+              alt="Abstract product illustration — not a screenshot or performance claim"
+              fill
+              sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 30vw"
+              className="object-cover"
+            />
+          </div>
+        ) : null}
         <div className="flex items-start justify-between gap-3">
           <span className="flex size-10 items-center justify-center rounded-lg bg-primary/12 text-primary">
             <Icon className="size-5" aria-hidden="true" />

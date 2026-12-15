@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="500" viewBox="0 0 1600 500">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B0D10"/>
+      <stop offset="1" stop-color="#141920"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#65D6AC" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#65D6AC" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vignette">
+      <stop offset="0.55" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.42"/>
+    </radialGradient>
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse">
+      <path d="M64 0H0V64" fill="none" stroke="#28313B" stroke-width="1" stroke-opacity="0.38"/>
+      <circle cx="0" cy="0" r="1.25" fill="#65D6AC" fill-opacity="0.18"/>
+    </pattern>
+  </defs>
+  <rect width="1600" height="500" fill="url(#bg)"/>
+  <circle cx="320" cy="250" r="352" fill="url(#glow)"/>
+  
+  <rect width="1600" height="500" fill="url(#vignette)"/>
+    <rect x="96" y="110" width="280" height="280" rx="64" fill="#141920" stroke="#28313B"/>
+    <g transform="translate(236 250) scale(1.9)" opacity="1">
+    <line x1="-30" y1="-38" x2="-30" y2="-18" stroke="#65D6AC" stroke-width="6" stroke-opacity="1" stroke-linecap="round"/>
+    <line x1="-30" y1="18" x2="-30" y2="38" stroke="#65D6AC" stroke-width="6" stroke-opacity="1" stroke-linecap="round"/>
+    <line x1="30" y1="-38" x2="30" y2="-14" stroke="#65D6AC" stroke-width="6" stroke-opacity="1" stroke-linecap="round"/>
+    <line x1="30" y1="20" x2="30" y2="38" stroke="#65D6AC" stroke-width="6" stroke-opacity="1" stroke-linecap="round"/>
+    <rect x="-39" y="-18" width="18" height="36" rx="3" fill="#65D6AC"/>
+    <rect x="21" y="-14" width="18" height="34" rx="3" fill="#65D6AC" opacity="0.92"/>
+    <line x1="-21" y1="30" x2="21" y2="-30" stroke="#65D6AC" stroke-width="7" stroke-opacity="1" stroke-linecap="round"/>
+  </g>
+    <text x="450" y="222" font-family="Arial, Helvetica, sans-serif" font-size="96" font-weight="700" fill="#F3F5F7" letter-spacing="4" text-anchor="start" opacity="1">NAZBEEN</text>
+    <text x="452" y="306" font-family="Arial, Helvetica, sans-serif" font-size="52" font-weight="600" fill="#65D6AC" letter-spacing="16" text-anchor="start" opacity="1">ACADEMY</text>
+    <text x="454" y="372" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="500" fill="#98A4B3" letter-spacing="5" text-anchor="start" opacity="1">LEARN THE MARKET. MASTER YOUR PROCESS.</text>
+  </svg>

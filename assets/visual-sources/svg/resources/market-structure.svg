@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B0D10"/>
+      <stop offset="1" stop-color="#141920"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#65D6AC" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#65D6AC" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vignette">
+      <stop offset="0.55" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.42"/>
+    </radialGradient>
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse">
+      <path d="M64 0H0V64" fill="none" stroke="#28313B" stroke-width="1" stroke-opacity="0.38"/>
+      <circle cx="0" cy="0" r="1.25" fill="#65D6AC" fill-opacity="0.18"/>
+    </pattern>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <circle cx="593.92" cy="450.56" r="491.52" fill="url(#glow)"/>
+  <rect width="1024" height="1024" fill="url(#grid)" opacity="0.62"/>
+  <rect width="1024" height="1024" fill="url(#vignette)"/>
+    <g><g opacity="1"><line x1="239.04" y1="368.35" x2="239.04" y2="409.82" stroke="#65D6AC" stroke-width="1.9496960000000003" stroke-opacity="0.95" stroke-linecap="round"/><rect x="229.29" y="395.46" width="19.5" height="17.55" rx="3.12" fill="#65D6AC" opacity="0.92"/><line x1="278.04" y1="372.95" x2="278.04" y2="425.21" stroke="#65D6AC" stroke-width="1.9496960000000003" stroke-opacity="0.95" stroke-linecap="round"/><rect x="268.29" y="373.41" width="19.5" height="22.05" rx="3.12" fill="#65D6AC" opacity="0.92"/><line x1="317.03" y1="341.15" x2="317.03" y2="385.51" stroke="#65D6AC" stroke-width="1.9496960000000003" stroke-opacity="0.95" stroke-linecap="round"/><rect x="307.28" y="372.87" width="19.5" height="17.55" rx="3.12" fill="#65D6AC" opacity="0.92"/><line x1="356.02" y1="333.85" x2="356.02" y2="376.01" stroke="#65D6AC" stroke-width="1.9496960000000003" stroke-opacity="0.95" stroke-linecap="round"/><rect x="346.28" y="354.13" width="19.5" height="18.74" rx="3.12" fill="#65D6AC" opacity="0.92"/><line x1="395.02" y1="347.26" x2="395.02" y2="401.63" stroke="#98A4B3" stroke-width="1.9496960000000003" stroke-opacity="0.42" stroke-linecap="round"/><rect x="385.27" y="354.13" width="19.5" height="41.7" rx="3.12" fill="#98A4B3" opacity="0.38"/><line x1="434.01" y1="366.73" x2="434.01" y2="432.8" stroke="#98A4B3" stroke-width="1.9496960000000003" stroke-opacity="0.42" stroke-linecap="round"/><rect x="424.26" y="395.82" width="19.5" height="19.73" rx="3.12" fill="#98A4B3" opacity="0.38"/><line x1="473.01" y1="380.61" x2="473.01" y2="443.47" stroke="#98A4B3" stroke-width="1.9496960000000003" stroke-opacity="0.42" stroke-linecap="round"/><rect x="463.26" y="415.56" width="19.5" height="22.3" rx="3.12" fill="#98A4B3" opacity="0.38"/><line x1="512" y1="387.34" x2="512" y2="470.91" stroke="#65D6AC" stroke-width="1.9496960000000003" stroke-opacity="0.95" stroke-linecap="round"/><rect x="502.25" y="422.87" width="19.5" height="17.55" rx="3.12" fill="#65D6AC" opacity="0.92"/><line x1="550.99" y1="399.8" x2="550.99" y2="449.62" stroke="#98A4B3" stroke-width="1.9496960000000003" stroke-opacity="0.42" stroke-linecap="round"/><rect x="541.25" y="422.87" width="19.5" height="24.61" rx="3.12" fill="#98A4B3" opacity="0.38"/><line x1="589.99" y1="445.52" x2="589.99" y2="496.3" stroke="#98A4B3" stroke-width="1.9496960000000003" stroke-opacity="0.42" stroke-linecap="round"/><rect x="580.24" y="447.47" width="19.5" height="17.55" rx="3.12" fill="#98A4B3" opacity="0.38"/><line x1="628.98" y1="412.16" x2="628.98" y2="502.13" stroke="#65D6AC" stroke-width="1.9496960000000003" stroke-opacity="0.95" stroke-linecap="round"/><rect x="619.23" y="428.26" width="19.5" height="30.56" rx="3.12" fill="#65D6AC" opacity="0.92"/><line x1="667.98" y1="416.5" x2="667.98" y2="465.14" stroke="#98A4B3" stroke-width="1.9496960000000003" stroke-opacity="0.42" stroke-linecap="round"/><rect x="658.23" y="428.26" width="19.5" height="35.95" rx="3.12" fill="#98A4B3" opacity="0.38"/><line x1="706.97" y1="454.43" x2="706.97" y2="502.54" stroke="#98A4B3" stroke-width="1.9496960000000003" stroke-opacity="0.42" stroke-linecap="round"/><rect x="697.22" y="464.21" width="19.5" height="17.55" rx="3.12" fill="#98A4B3" opacity="0.38"/><line x1="745.96" y1="452.31" x2="745.96" y2="517.31" stroke="#65D6AC" stroke-width="1.9496960000000003" stroke-opacity="0.95" stroke-linecap="round"/><rect x="736.22" y="460.91" width="19.5" height="20.74" rx="3.12" fill="#65D6AC" opacity="0.92"/><line x1="784.96" y1="449.96" x2="784.96" y2="481.32" stroke="#98A4B3" stroke-width="1.9496960000000003" stroke-opacity="0.42" stroke-linecap="round"/><rect x="775.21" y="460.91" width="19.5" height="17.55" rx="3.12" fill="#98A4B3" opacity="0.38"/></g>
+        <line x1="205.62" y1="706.97" x2="818.38" y2="706.97" stroke="#98A4B3" stroke-width="2" stroke-opacity="0.35" stroke-linecap="round" stroke-dasharray="10 12"/>
+        <line x1="205.62" y1="400.59" x2="818.38" y2="400.59" stroke="#65D6AC" stroke-width="2" stroke-opacity="0.28" stroke-linecap="round" stroke-dasharray="10 12"/></g>
+    <circle cx="512" cy="512" r="409.6" fill="none" stroke="#65D6AC" stroke-width="1.5" stroke-opacity="0.12"/>
+  </svg>

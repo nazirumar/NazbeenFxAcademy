@@ -1,9 +1,11 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Bot, CandlestickChart, FolderKanban, NotebookPen, Rewind, ShieldHalf } from "lucide-react";
 import { SectionHeading } from "@/components/marketing/section-heading";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { TOOL_FEATURES } from "@/config/tools-data";
+import { TOOL_IMAGES } from "@/config/visual-assets";
 import type { ComponentType } from "react";
 
 const toolIcons: Record<string, ComponentType<{ className?: string }>> = {
@@ -42,9 +44,21 @@ export function TechnologyPreviewSection() {
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {TOOL_FEATURES.map((tool) => {
             const Icon = toolIcons[tool.slug] ?? CandlestickChart;
+            const image = TOOL_IMAGES[tool.slug];
             return (
               <Card key={tool.slug} className="bg-card">
                 <CardContent className="flex h-full flex-col gap-3 p-6">
+                  {image ? (
+                    <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-border">
+                      <Image
+                        src={image}
+                        alt="Abstract product illustration — not a screenshot or performance claim"
+                        fill
+                        sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 30vw"
+                        className="object-cover"
+                      />
+                    </div>
+                  ) : null}
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex size-9 items-center justify-center rounded-lg bg-primary/12 text-primary">
                       <Icon className="size-4.5" aria-hidden="true" />

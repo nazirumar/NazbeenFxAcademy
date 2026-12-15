@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { ArrowRight, BookOpen, Clock } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { ResourceCard } from "@/components/marketing/resource-card";
 import { SectionHeading } from "@/components/marketing/section-heading";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { RESOURCES } from "@/config/resources-data";
 
 export function FreeLearningSection() {
@@ -27,30 +27,7 @@ export function FreeLearningSection() {
         </div>
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           {featured.map((article) => (
-            <Card key={article.slug} className="bg-card">
-              <CardContent className="flex h-full flex-col gap-3 p-6">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex size-9 items-center justify-center rounded-lg bg-primary/12 text-primary">
-                    <BookOpen className="size-4.5" aria-hidden="true" />
-                  </span>
-                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Clock className="size-3.5" aria-hidden="true" />
-                    {article.readingMinutes} min read
-                  </span>
-                </div>
-                <h3 className="text-base font-semibold text-foreground">
-                  <Link
-                    href={`/resources/${article.slug}`}
-                    className="transition-colors hover:text-primary"
-                  >
-                    {article.title}
-                  </Link>
-                </h3>
-                <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">
-                  {article.description}
-                </p>
-              </CardContent>
-            </Card>
+            <ResourceCard key={article.slug} article={article} />
           ))}
         </div>
       </div>

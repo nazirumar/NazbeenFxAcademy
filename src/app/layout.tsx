@@ -5,6 +5,7 @@ import { Toaster } from "@/components/shared/toaster";
 import { ThemeProvider } from "@/components/shared/theme-provider";
 import { ServiceWorkerRegister } from "@/components/shared/service-worker-register";
 import { SITE } from "@/config/site";
+import { SOCIAL_IMAGES } from "@/config/visual-assets";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -41,11 +42,20 @@ export const metadata: Metadata = {
     description: SITE.description,
     url: SITE.url,
     locale: "en_US",
+    images: [
+      {
+        url: SOCIAL_IMAGES.openGraph,
+        width: 1200,
+        height: 630,
+        alt: `${SITE.name} — ${SITE.tagline}`,
+      },
+    ],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: `${SITE.name} — ${SITE.tagline}`,
     description: SITE.description,
+    images: [SOCIAL_IMAGES.openGraph],
   },
   manifest: "/manifest.webmanifest",
   icons: {

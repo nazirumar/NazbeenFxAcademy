@@ -1,9 +1,12 @@
+import Image from "next/image";
 import type { ReactElement } from "react";
+import { COURSE_COVERS } from "@/config/visual-assets";
 import { cn } from "@/lib/utils";
 
 /**
- * Original SVG course covers — deterministic per slug, brand-colored, no
- * stock photography and no fake performance implications.
+ * Brand-colored course covers from the manual visual suite, with the original
+ * deterministic SVG artwork retained as a fallback for unknown slugs. No stock
+ * photography, fake screenshots or performance implications.
  */
 
 type CoverVariant = "candles" | "structure" | "zones" | "liquidity" | "shield" | "blueprint";
@@ -197,21 +200,35 @@ export function CourseCover({
   className?: string;
 }) {
   const Art = ART[variantForSlug(slug)] ?? CandlesArt;
+  const src = COURSE_COVERS[slug];
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-xl border border-border bg-card p-5",
+        "relative overflow-hidden rounded-xl border border-border bg-card",
+        src && "aspect-[16/10]",
         className,
       )}
     >
-      <svg
-        viewBox="0 0 248 152"
-        className="h-full w-full text-primary"
-        role="img"
-        aria-label={`Illustrative cover artwork for the ${title} course plan`}
-      >
-        <Art />
-      </svg>
+      {src ? (
+        <Image
+          src={src}
+          alt={`Abstract cover artwork for the ${title} course plan`}
+          fill
+          sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 30vw"
+          className="object-cover"
+        />
+      ) : (
+        <div className="h-full w-full p-5">
+          <svg
+            viewBox="0 0 248 152"
+            className="h-full w-full text-primary"
+            role="img"
+            aria-label={`Illustrative cover artwork for the ${title} course plan`}
+          >
+            <Art />
+          </svg>
+        </div>
+      )}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_60%_at_80%_10%,--alpha(var(--color-primary)/10%),transparent_70%)]"

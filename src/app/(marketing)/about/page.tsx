@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, XCircle } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
@@ -6,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { FRAMEWORK_STEPS, TRANSPARENCY_COMMITMENTS } from "@/config/marketing-content";
 import { SITE } from "@/config/site";
+import { FEATURE_IMAGES } from "@/config/visual-assets";
 
 export const metadata: Metadata = {
   title: "About the academy",
@@ -115,6 +117,38 @@ export default function AboutPage() {
             </li>
           ))}
         </ol>
+        <div className="mt-6 grid gap-4 md:grid-cols-2">
+          <figure className="overflow-hidden rounded-xl border border-border bg-card">
+            <div className="relative aspect-[4/3]">
+              <Image
+                src={FEATURE_IMAGES.learningRoadmap}
+                alt="Abstract illustration of a structured learning path"
+                fill
+                sizes="(max-width: 768px) 90vw, 45vw"
+                className="object-cover"
+              />
+            </div>
+            <figcaption className="px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+              Illustrative artwork for the dashboard learning roadmap — not a student progress
+              screenshot.
+            </figcaption>
+          </figure>
+          <figure className="overflow-hidden rounded-xl border border-border bg-card">
+            <div className="relative aspect-[4/3]">
+              <Image
+                src={FEATURE_IMAGES.liveLearning}
+                alt="Abstract illustration of scheduled learning sessions"
+                fill
+                sizes="(max-width: 768px) 90vw, 45vw"
+                className="object-cover"
+              />
+            </div>
+            <figcaption className="px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+              Illustrative artwork for live learning — not a recording, attendance record or
+              guarantee of upcoming sessions.
+            </figcaption>
+          </figure>
+        </div>
       </section>
 
       <section className="pt-12">
@@ -157,7 +191,9 @@ export default function AboutPage() {
       </section>
 
       <section className="pt-12">
-        <h2 className="text-lg font-semibold tracking-tight text-foreground">Where the platform is today</h2>
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">
+          Where the platform is today
+        </h2>
         <div className="mt-5 space-y-3 text-sm leading-relaxed text-muted-foreground">
           <p>
             The core learning loop is live: accounts and sessions, the student dashboard and admin

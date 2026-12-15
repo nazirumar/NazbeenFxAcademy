@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B0D10"/>
+      <stop offset="1" stop-color="#141920"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#65D6AC" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#65D6AC" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vignette">
+      <stop offset="0.55" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.42"/>
+    </radialGradient>
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse">
+      <path d="M64 0H0V64" fill="none" stroke="#28313B" stroke-width="1" stroke-opacity="0.38"/>
+      <circle cx="0" cy="0" r="1.25" fill="#65D6AC" fill-opacity="0.18"/>
+    </pattern>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <circle cx="593.92" cy="450.56" r="491.52" fill="url(#glow)"/>
+  <rect width="1024" height="1024" fill="url(#grid)" opacity="0.62"/>
+  <rect width="1024" height="1024" fill="url(#vignette)"/>
+    <g><line x1="512" y1="289.18" x2="512" y2="734.82" stroke="#65D6AC" stroke-width="4" stroke-opacity="0.8" stroke-linecap="round"/><line x1="512" y1="289.18" x2="512" y2="344.88" stroke="#65D6AC" stroke-width="5" stroke-opacity="1" stroke-linecap="round"/><line x1="247.4" y1="289.18" x2="776.6" y2="289.18" stroke="#65D6AC" stroke-width="3" stroke-opacity="0.8" stroke-linecap="round"/><line x1="275.25" y1="289.18" x2="344.88" y2="498.07" stroke="#65D6AC" stroke-width="1.5" stroke-opacity="0.45" stroke-linecap="round"/><line x1="275.25" y1="289.18" x2="205.62" y2="498.07" stroke="#65D6AC" stroke-width="1.5" stroke-opacity="0.45" stroke-linecap="round"/><path d="M191.69 498.07 Q275.25 581.63 358.81 498.07" fill="none" stroke="#65D6AC" stroke-width="2" stroke-opacity="0.7" stroke-linecap="round" stroke-linejoin="round"/><line x1="748.75" y1="289.18" x2="679.12" y2="498.07" stroke="#65D6AC" stroke-width="1.5" stroke-opacity="0.45" stroke-linecap="round"/><line x1="748.75" y1="289.18" x2="818.38" y2="498.07" stroke="#65D6AC" stroke-width="1.5" stroke-opacity="0.45" stroke-linecap="round"/><path d="M665.19 498.07 Q748.75 581.63 832.31 498.07" fill="none" stroke="#65D6AC" stroke-width="2" stroke-opacity="0.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M289.18 734.82 L456.29 609.48 L623.41 665.19 L762.68 498.07" fill="none" stroke="#65D6AC" stroke-width="3" stroke-opacity="0.55" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <circle cx="512" cy="512" r="409.6" fill="none" stroke="#65D6AC" stroke-width="1.5" stroke-opacity="0.12"/>
+  </svg>

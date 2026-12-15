@@ -36,6 +36,11 @@ const nextConfig: NextConfig = {
   // Next 16 blocks "cross-origin" dev-resource and server-action requests for
   // hosts not listed here. Production is unaffected (this is a dev-only guard).
   allowedDevOrigins: ["127.0.0.1"],
+  // The generated visual suite ships WebP originals; let the image optimizer
+  // negotiate AVIF for browsers that support it and fall back to WebP.
+  images: {
+    formats: ["image/avif", "image/webp"],
+  },
   // Phase 02 renamed the public catalog route: /courses → /academy.
   // Phase 03 renamed the dashboard practice route: /dashboard/simulator →
   // /dashboard/market-replay.

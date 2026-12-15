@@ -30,7 +30,8 @@
     "cron:setup": "tsx scripts/setup-cron-jobs.ts",
     "postinstall": "prisma generate",
     "prebuild": "prisma generate",
-    "telegram:setup": "tsx scripts/telegram-setup.ts"
+    "telegram:setup": "tsx scripts/telegram-setup.ts",
+    "assets:generate": "node scripts/generate-visual-assets.mjs"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",

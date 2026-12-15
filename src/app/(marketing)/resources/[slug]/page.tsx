@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, CalendarDays, Clock } from "lucide-react";
@@ -8,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RESOURCES, getResourceBySlug, getRelatedResources } from "@/config/resources-data";
 import { SITE } from "@/config/site";
+import { RESOURCE_IMAGES } from "@/config/visual-assets";
 
 type Params = { slug: string };
 
@@ -19,6 +21,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const { slug } = await params;
   const article = getResourceBySlug(slug);
   if (!article) return {};
+  const image = RESOURCE_IMAGES[article.slug];
   return {
     title: article.title,
     description: article.description,
@@ -27,7 +30,11 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
       title: `${article.title} — ${SITE.name}`,
       description: article.description,
       type: "article",
+      images: image
+        ? [{ url: image, alt: `Abstract educational illustration for ${article.title}` }]
+        : undefined,
     },
+    twitter: image ? { card: "summary_large_image", images: [image] } : undefined,
   };
 }
 
@@ -61,6 +68,18 @@ export default async function ResourceArticlePage({ params }: { params: Promise<
           Written {article.updatedAt}
         </span>
       </div>
+
+      {RESOURCE_IMAGES[article.slug] ? (
+        <div className="relative mt-6 aspect-[16/9] overflow-hidden rounded-xl border border-border">
+          <Image
+            src={RESOURCE_IMAGES[article.slug] as string}
+            alt="Abstract educational illustration — not market data or a performance claim"
+            fill
+            sizes="(max-width: 768px) 90vw, 48rem"
+            className="object-cover"
+          />
+        </div>
+      ) : null}
 
       <article className="mt-8 space-y-5">
         {article.blocks.map((block, index) => {

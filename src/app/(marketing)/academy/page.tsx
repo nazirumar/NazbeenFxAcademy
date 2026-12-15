@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Route } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { CourseGrid } from "@/components/courses/course-grid";
-import { getCategories, getLearningPaths, getPlannedCourses, getPublishedCourses } from "@/modules/courses/queries";
+import {
+  getCategories,
+  getLearningPaths,
+  getPlannedCourses,
+  getPublishedCourses,
+} from "@/modules/courses/queries";
+import { SOCIAL_IMAGES } from "@/config/visual-assets";
 
 export const metadata: Metadata = {
   title: "Academy — courses & learning paths",
@@ -52,14 +59,34 @@ export default async function AcademyPage(props: PageProps<"/academy">) {
         crumbs={[{ label: "Academy" }]}
       />
 
+      <figure className="mt-8 overflow-hidden rounded-xl border border-border">
+        <div className="relative aspect-[3/1]">
+          <Image
+            src={SOCIAL_IMAGES.promo}
+            alt="Nazbeen Academy brand banner about structured forex education"
+            fill
+            sizes="(max-width: 768px) 90vw, 72rem"
+            className="object-cover"
+          />
+        </div>
+        <figcaption className="sr-only">
+          Illustrative brand banner — not a course result or performance claim.
+        </figcaption>
+      </figure>
+
       {/* Learning paths */}
       <section className="mt-10" aria-labelledby="paths-heading">
-        <h2 id="paths-heading" className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2
+          id="paths-heading"
+          className="flex items-center gap-2 text-sm font-semibold tracking-wide text-muted-foreground uppercase"
+        >
           <Route className="size-4" aria-hidden="true" /> Learning paths
         </h2>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           {paths.map((path, index) => {
-            const publishedCount = path.courses.filter((c) => c.course.status === "PUBLISHED").length;
+            const publishedCount = path.courses.filter(
+              (c) => c.course.status === "PUBLISHED",
+            ).length;
             return (
               <Card key={path.slug}>
                 <CardContent className="space-y-2.5 p-5">
@@ -80,7 +107,9 @@ export default async function AcademyPage(props: PageProps<"/academy">) {
                       </Badge>
                     ))}
                     {path.courses.length > 4 ? (
-                      <Badge variant="outline" className="text-[10px]">+{path.courses.length - 4} more</Badge>
+                      <Badge variant="outline" className="text-[10px]">
+                        +{path.courses.length - 4} more
+                      </Badge>
                     ) : null}
                   </div>
                 </CardContent>
@@ -92,13 +121,22 @@ export default async function AcademyPage(props: PageProps<"/academy">) {
 
       {/* Published courses */}
       <section className="mt-12" aria-labelledby="catalog-heading">
-        <h2 id="catalog-heading" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2
+          id="catalog-heading"
+          className="text-sm font-semibold tracking-wide text-muted-foreground uppercase"
+        >
           Published courses — enrollable now
         </h2>
 
-        <form className="mt-4 flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4" role="search">
+        <form
+          className="mt-4 flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4"
+          role="search"
+        >
           <div className="min-w-48 flex-1">
-            <label htmlFor="academy-q" className="mb-1 block text-xs font-medium text-muted-foreground">
+            <label
+              htmlFor="academy-q"
+              className="mb-1 block text-xs font-medium text-muted-foreground"
+            >
               Search
             </label>
             <input
@@ -110,7 +148,10 @@ export default async function AcademyPage(props: PageProps<"/academy">) {
             />
           </div>
           <div>
-            <label htmlFor="academy-category" className="mb-1 block text-xs font-medium text-muted-foreground">
+            <label
+              htmlFor="academy-category"
+              className="mb-1 block text-xs font-medium text-muted-foreground"
+            >
               Category
             </label>
             <select
@@ -143,7 +184,10 @@ export default async function AcademyPage(props: PageProps<"/academy">) {
       {/* Courses in review — honest metadata only */}
       {plannedFiltered.length > 0 ? (
         <section className="mt-12" aria-labelledby="planned-heading">
-          <h2 id="planned-heading" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          <h2
+            id="planned-heading"
+            className="text-sm font-semibold tracking-wide text-muted-foreground uppercase"
+          >
             In review — not yet published
           </h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -153,10 +197,14 @@ export default async function AcademyPage(props: PageProps<"/academy">) {
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="secondary">{course.difficulty.toLowerCase()}</Badge>
                     <Badge variant="outline">{course.category.name}</Badge>
-                    <Badge variant="secondary" className="text-[10px]">in review</Badge>
+                    <Badge variant="secondary" className="text-[10px]">
+                      in review
+                    </Badge>
                   </div>
                   <h3 className="text-sm font-semibold text-foreground">{course.title}</h3>
-                  <p className="line-clamp-3 text-xs text-muted-foreground">{course.shortDescription}</p>
+                  <p className="line-clamp-3 text-xs text-muted-foreground">
+                    {course.shortDescription}
+                  </p>
                 </CardContent>
               </Card>
             ))}
@@ -165,7 +213,11 @@ export default async function AcademyPage(props: PageProps<"/academy">) {
       ) : null}
 
       <p className="mt-10 text-xs text-muted-foreground">
-        Looking for the practice tools? See the <Link href="/tools" className="text-primary underline-offset-4 hover:underline">full tool list</Link> — availability states there are equally honest.
+        Looking for the practice tools? See the{" "}
+        <Link href="/tools" className="text-primary underline-offset-4 hover:underline">
+          full tool list
+        </Link>{" "}
+        — availability states there are equally honest.
       </p>
     </div>
   );
