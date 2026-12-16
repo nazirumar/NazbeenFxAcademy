@@ -1,6 +1,6 @@
-"use client";
+﻿"use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 const initialState: ContactState = { status: "idle" };
 
 /**
- * Contact form — progressive enhancement (server action attached as the
+ * Contact form - progressive enhancement (server action attached as the
  * form `action`), RHF for instant client feedback, honeypot field for spam,
  * server-side validation + rate limiting in the action.
  */
@@ -37,6 +37,12 @@ export function ContactForm() {
     defaultValues: { name: "", email: "", subject: "", message: "", company: "" },
   });
   const selectedSubject = useWatch({ control: form.control, name: "subject" });
+
+  useEffect(() => {
+    if (state.status === "success") {
+      form.reset({ name: "", email: "", subject: "", message: "", company: "" });
+    }
+  }, [state, form]);
 
   const errorFor = (field: keyof ContactFormValues) =>
     form.formState.errors[field]?.message ??
@@ -97,11 +103,11 @@ export function ContactForm() {
 
       <Field data-invalid={errorFor("subject") ? "" : undefined}>
         <FieldLabel htmlFor="contact-subject">Subject</FieldLabel>
-        <input type="hidden" {...form.register("subject")} />
+        <input type="hidden" name="subject" value={selectedSubject ?? ""} readOnly />
         <Select
-          value={selectedSubject}
+          value={selectedSubject || undefined}
           onValueChange={(value) => {
-            form.setValue("subject", value, { shouldValidate: true });
+            form.setValue("subject", value, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
           }}
         >
           <SelectTrigger
@@ -132,13 +138,13 @@ export function ContactForm() {
         />
         <FieldError>{errorFor("message")}</FieldError>
         <p className="text-xs text-muted-foreground">
-          20–5000 characters. Every message is saved to the academy inbox; replies go to the address
+          20-5000 characters. Every message is saved to the academy inbox; replies go to the address
           you enter here.
         </p>
       </Field>
 
       <Button type="submit" className="w-full sm:w-auto" disabled={isPending}>
-        {isPending ? "Sending…" : "Send message"}
+        {isPending ? "Sending..." : "Send message"}
       </Button>
     </form>
   );
