@@ -57,10 +57,17 @@ const serverEnvSchema = z.object({
   // emails). The primary owner is baked into src/modules/auth/superuser.ts.
   SUPERUSER_EMAILS: z.string().optional(),
 
-  // Email delivery (Resend). Without a key the transport is a no-op that
-  // logs and reports "not configured" — it never pretends to deliver.
+  // Email delivery. SMTP (e.g. Gmail app password) takes precedence when fully
+  // configured; otherwise Resend is used when RESEND_API_KEY is set. Without a
+  // configured transport the provider is a no-op that logs and reports
+  // "not configured" — it never pretends to deliver.
   RESEND_API_KEY: z.string().min(1).optional(),
   EMAIL_FROM: z.string().min(3).optional(),
+  SMTP_HOST: z.preprocess(blankToUndefined, z.string().min(1).optional()),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
+  SMTP_SECURE: z.stringbool().optional(),
+  SMTP_USER: z.preprocess(blankToUndefined, z.string().min(1).optional()),
+  SMTP_PASS: z.preprocess(blankToUndefined, z.string().min(1).optional()),
 
   // Where contact-form submissions are emailed. Never EMAIL_FROM (that is the
   // academy's own sender identity). When unset, submissions are still stored

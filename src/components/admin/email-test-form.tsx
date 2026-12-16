@@ -25,8 +25,9 @@ export function TestEmailForm({
   if (!enabled) {
     return (
       <p className="text-sm text-muted-foreground">
-        Email delivery is not configured. Set <code className="font-mono">RESEND_API_KEY</code> and{" "}
-        <code className="font-mono">EMAIL_FROM</code>, then reload this page.
+        Email delivery is not configured. Set <code className="font-mono">SMTP_HOST</code>,{" "}
+        <code className="font-mono">SMTP_USER</code>, <code className="font-mono">SMTP_PASS</code> (and{" "}
+        <code className="font-mono">EMAIL_FROM</code>), or configure Resend, then reload this page.
       </p>
     );
   }

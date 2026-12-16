@@ -5,7 +5,7 @@ import { hasPermission, hasMinimumRole } from "@/modules/auth/roles";
 import { getProviderStatus } from "@/lib/ai/provider";
 import { getAppBaseUrl, isLocalBaseUrl } from "@/lib/app-url";
 import { getCronStatuses } from "@/lib/cron";
-import { sendEmail } from "@/lib/email";
+import { emailConfigured, sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { resolveRateLimitDriver } from "@/lib/rate-limit";
@@ -233,19 +233,26 @@ export async function getSystemHealth(actor: SessionUser): Promise<
     });
   }
 
-  // Email transport — real Resend configuration. Delivery itself is verified
-  // on demand with the "Send test email" action below; a health page load
-  // must not send mail.
+  // Email transport - real configuration. Delivery itself is verified on
+  // demand with the "Send test email" action below; a health page load must
+  // not send mail.
+  const smtpReady = Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS);
   const emailFrom = env.EMAIL_FROM;
-  const sandboxSender = !emailFrom || /@resend\.dev/i.test(emailFrom);
+  const sandboxSender = !smtpReady && (!emailFrom || /@resend\.dev/i.test(emailFrom));
   components.push({
     name: "Email transport",
-    status: !env.RESEND_API_KEY ? "NOT_CONFIGURED" : sandboxSender ? "DEGRADED" : "HEALTHY",
-    detail: !env.RESEND_API_KEY
-      ? "RESEND_API_KEY not set — email is disabled (no-op); in-app notifications still work"
-      : sandboxSender
-        ? "Resend sandbox sender (onboarding@resend.dev) — delivers only to the Resend account owner. Verify a domain and set EMAIL_FROM before emailing members."
-        : `Resend configured — sending as ${emailFrom ?? ""} · delivery verified by "Send test email"`,
+    status: !emailConfigured()
+      ? "NOT_CONFIGURED"
+      : !smtpReady && sandboxSender
+        ? "DEGRADED"
+        : "HEALTHY",
+    detail: !emailConfigured()
+      ? "No email transport configured (set SMTP_* or RESEND_API_KEY) - email is disabled (no-op); in-app notifications still work"
+      : smtpReady
+        ? `SMTP configured (${env.SMTP_HOST}) - sending as ${emailFrom ?? env.SMTP_USER ?? ""} · delivery verified by "Send test email"`
+        : sandboxSender
+          ? "Resend sandbox sender (onboarding@resend.dev) - delivers only to the Resend account owner. Verify a domain and set EMAIL_FROM before emailing members."
+          : `Resend configured - sending as ${emailFrom ?? ""} · delivery verified by "Send test email"`,
   });
 
   // Telegram owner bot — configuration presence; delivery is verified on
@@ -445,11 +452,11 @@ export async function sendTestEmail(
   if (!EMAIL_PATTERN.test(to)) {
     return { ok: false, code: "VALIDATION", message: "Enter a valid email address." };
   }
-  if (!env.RESEND_API_KEY) {
+  if (!emailConfigured()) {
     return {
       ok: false,
       code: "VALIDATION",
-      message: "Email delivery is not configured (RESEND_API_KEY unset). Nothing was sent.",
+      message: "Email delivery is not configured (set SMTP_* or RESEND_API_KEY). Nothing was sent.",
     };
   }
   // Abuse safeguard: one test per admin per minute.
@@ -630,7 +637,7 @@ export async function listNotificationsForAdmin(
       page,
       pages: Math.max(1, Math.ceil(total / perPage)),
       // Honest delivery state: in-app notifications are the only guaranteed channel.
-      emailConfigured: Boolean(process.env.RESEND_API_KEY),
+      emailConfigured: emailConfigured(),
     },
   };
 }
@@ -688,12 +695,13 @@ export async function sendAnnouncement(
     metadata: {
       audience: input.audience,
       recipients: recipients.length,
-      emailConfigured: Boolean(process.env.RESEND_API_KEY),
+      emailConfigured: emailConfigured(),
     },
   });
+  const configured = emailConfigured();
   return {
     ok: true,
-    data: { recipients: recipients.length, emailSkipped: !process.env.RESEND_API_KEY },
+    data: { recipients: recipients.length, emailSkipped: !configured },
   };
 }
 

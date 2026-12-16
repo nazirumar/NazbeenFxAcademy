@@ -31,7 +31,7 @@ export default async function AdminNotificationsPage({ searchParams }: Notificat
         <div className="mt-3 max-w-xl"><AnnouncementForm emailConfigured={emailConfigured} /></div>
       </section>
       <p className="text-xs text-muted-foreground">
-        {emailConfigured ? "Email transport configured (Resend) — in-app delivery is always recorded; email delivery claims follow the existing provider flow." : "Email transport NOT configured — email delivery is unavailable and is never claimed."}
+        {emailConfigured ? "Email transport configured - in-app delivery is always recorded; email delivery claims follow the existing provider flow." : "Email transport NOT configured - email delivery is unavailable and is never claimed."}
       </p>
       <section aria-label="Notification history">
         <h2 className="text-sm font-semibold">History ({total})</h2>
