@@ -10,7 +10,10 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   archiveCmsPageAction,
   createCmsPageAction,
+  importAboutPageAction,
+  importContactPageAction,
   importFaqPageAction,
+  importResourcesPageAction,
   publishCmsPageAction,
   removeMediaAssetAction,
   saveCmsPageAction,
@@ -83,7 +86,19 @@ export function CreateCmsPageForm() {
   );
 }
 
-export function ImportFaqButton() {
+function ImportButton({
+  label,
+  pendingLabel,
+  success,
+  redirectTo,
+  action,
+}: {
+  label: string;
+  pendingLabel: string;
+  success: string;
+  redirectTo?: string;
+  action: () => Promise<{ ok: boolean; error?: { message?: string } }>;
+}) {
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   return (
@@ -94,19 +109,59 @@ export function ImportFaqButton() {
       disabled={pending}
       onClick={() =>
         startTransition(async () => {
-          const result = await importFaqPageAction();
+          const result = await action();
           const error = err(result);
           if (error) toast.error(error);
           else {
-            toast.success("Static FAQ imported as a draft (audited). Review it before publishing.");
-            router.push(`/admin/cms/faq`);
+            toast.success(success);
+            if (redirectTo) router.push(redirectTo);
             router.refresh();
           }
         })
       }
     >
-      Import static FAQ as draft
+      {pending ? pendingLabel : label}
     </Button>
+  );
+}
+
+export function ImportFaqButton() {
+  return (
+    <ImportButton
+      label="Import static FAQ as draft"
+      pendingLabel="Importing..."
+      success="Static FAQ imported as a draft (audited). Review it before publishing."
+      redirectTo="/admin/cms/faq"
+      action={importFaqPageAction}
+    />
+  );
+}
+
+export function ImportMarketingPagesButtons() {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <ImportButton
+        label="Import About as draft"
+        pendingLabel="Importing..."
+        success="About page imported as a draft (audited). Review it before publishing."
+        redirectTo="/admin/cms/about"
+        action={importAboutPageAction}
+      />
+      <ImportButton
+        label="Import Contact as draft"
+        pendingLabel="Importing..."
+        success="Contact page imported as a draft (audited). Review it before publishing."
+        redirectTo="/admin/cms/contact"
+        action={importContactPageAction}
+      />
+      <ImportButton
+        label="Import Resources as draft"
+        pendingLabel="Importing..."
+        success="Resources page imported as a draft (audited). Review it before publishing."
+        redirectTo="/admin/cms/resources"
+        action={importResourcesPageAction}
+      />
+    </div>
   );
 }
 

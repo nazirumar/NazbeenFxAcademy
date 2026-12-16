@@ -9,6 +9,14 @@ import { hasPermission } from "@/modules/auth/roles";
 import { getSettingValue } from "@/modules/admin/platform";
 import { buildFaqCmsInput, FAQ_CMS_KEY } from "@/modules/cms/faq-parity";
 import {
+  ABOUT_CMS_KEY,
+  CONTACT_CMS_KEY,
+  RESOURCES_CMS_KEY,
+  buildAboutCmsInput,
+  buildContactCmsInput,
+  buildResourcesCmsInput,
+} from "@/modules/cms/marketing-parity";
+import {
   cmsPageKeySchema,
   cmsPageSchema,
   mediaAssetSchema,
@@ -297,19 +305,20 @@ export async function createCmsPage(
   return { ok: true, data: { key: content.key } };
 }
 
-/** One-time, parity-only import of the reviewed static FAQ content as a DRAFT. */
-export async function importStaticFaqPage(
+async function importStaticPage(
   actor: SessionUser,
+  key: string,
+  source: string,
+  build: () => CmsPageInput,
 ): Promise<CmsResult<{ key: string }>> {
   if (!canWrite(actor)) return FORBIDDEN;
   if (!(await isCmsEnabled())) return deny("CONFLICT", "CMS is not enabled on this deployment.");
-  const existing = await db.cmsPage.findUnique({
-    where: { key: FAQ_CMS_KEY },
-    select: { id: true },
-  });
-  if (existing) return deny("CONFLICT", "A CMS FAQ page already exists — import is one-time only.");
+  const parsedKey = cmsPageKeySchema.safeParse(key);
+  if (!parsedKey.success) return deny("VALIDATION", "Invalid page key.");
+  const existing = await db.cmsPage.findUnique({ where: { key: parsedKey.data }, select: { id: true } });
+  if (existing) return deny("CONFLICT", `A CMS page with key '${parsedKey.data}' already exists - import is one-time only.`);
 
-  const input = buildFaqCmsInput();
+  const input = build();
   const created = await createCmsPage(actor, {
     key: input.key,
     title: input.title,
@@ -323,9 +332,26 @@ export async function importStaticFaqPage(
     action: "cms.page_imported",
     targetType: "cmsPage",
     targetId: created.data.key,
-    metadata: { source: "config/faq-data", blocks: input.blocks.length },
+    metadata: { source, blocks: input.blocks.length },
   });
   return created;
+}
+
+/** One-time, parity-only import of the reviewed static FAQ content as a DRAFT. */
+export async function importStaticFaqPage(actor: SessionUser): Promise<CmsResult<{ key: string }>> {
+  return importStaticPage(actor, FAQ_CMS_KEY, "config/faq-data", buildFaqCmsInput);
+}
+
+export async function importStaticAboutPage(actor: SessionUser): Promise<CmsResult<{ key: string }>> {
+  return importStaticPage(actor, ABOUT_CMS_KEY, "config/marketing-content+site", buildAboutCmsInput);
+}
+
+export async function importStaticContactPage(actor: SessionUser): Promise<CmsResult<{ key: string }>> {
+  return importStaticPage(actor, CONTACT_CMS_KEY, "marketing/contact-page", buildContactCmsInput);
+}
+
+export async function importStaticResourcesPage(actor: SessionUser): Promise<CmsResult<{ key: string }>> {
+  return importStaticPage(actor, RESOURCES_CMS_KEY, "marketing/resources-page", buildResourcesCmsInput);
 }
 
 /** Editing a published page returns it to DRAFT so changes cannot bypass review. */

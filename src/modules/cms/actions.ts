@@ -6,7 +6,10 @@ import { fail, ok, type ApiResult } from "@/types/api";
 import {
   archiveCmsPage,
   createCmsPage,
+  importStaticAboutPage,
+  importStaticContactPage,
   importStaticFaqPage,
+  importStaticResourcesPage,
   publishCmsPage,
   registerMediaAsset,
   removeMediaAsset,
@@ -35,6 +38,9 @@ function revalidateCms(): void {
   revalidatePath("/admin/cms");
   revalidatePath("/admin/media");
   revalidatePath("/faq");
+  revalidatePath("/about");
+  revalidatePath("/contact");
+  revalidatePath("/resources");
   revalidatePath("/sitemap.xml");
 }
 
@@ -48,6 +54,27 @@ export async function createCmsPageAction(input: CmsActionInput): Promise<ApiRes
 export async function importFaqPageAction(): Promise<ApiResult<{ key: string }>> {
   const actor = await requireAuthenticatedUser("/admin/settings");
   const result = await importStaticFaqPage(actor);
+  if (result.ok) revalidateCms();
+  return toApiResult(result);
+}
+
+export async function importAboutPageAction(): Promise<ApiResult<{ key: string }>> {
+  const actor = await requireAuthenticatedUser("/admin/settings");
+  const result = await importStaticAboutPage(actor);
+  if (result.ok) revalidateCms();
+  return toApiResult(result);
+}
+
+export async function importContactPageAction(): Promise<ApiResult<{ key: string }>> {
+  const actor = await requireAuthenticatedUser("/admin/settings");
+  const result = await importStaticContactPage(actor);
+  if (result.ok) revalidateCms();
+  return toApiResult(result);
+}
+
+export async function importResourcesPageAction(): Promise<ApiResult<{ key: string }>> {
+  const actor = await requireAuthenticatedUser("/admin/settings");
+  const result = await importStaticResourcesPage(actor);
   if (result.ok) revalidateCms();
   return toApiResult(result);
 }

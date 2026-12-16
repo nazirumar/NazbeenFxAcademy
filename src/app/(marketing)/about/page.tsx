@@ -2,19 +2,36 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, XCircle } from "lucide-react";
+import { CmsBlockRenderer } from "@/components/cms/cms-blocks";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { FRAMEWORK_STEPS, TRANSPARENCY_COMMITMENTS } from "@/config/marketing-content";
 import { SITE } from "@/config/site";
 import { FEATURE_IMAGES } from "@/config/visual-assets";
+import { getPublishedCmsPage, isCmsEnabled } from "@/modules/cms/service";
 
-export const metadata: Metadata = {
-  title: "About the academy",
-  description:
-    "Why Nazbeen Academy exists: structured, practical, risk-first Forex education with a commitment to transparency. No signal selling, no profit promises.",
-  alternates: { canonical: "/about" },
-};
+const STATIC_DESCRIPTION =
+  "Why Nazbeen Academy exists: structured, practical, risk-first Forex education with a commitment to transparency. No signal selling, no profit promises.";
+
+async function activeAboutPage() {
+  if (!(await isCmsEnabled())) return null;
+  return getPublishedCmsPage("about");
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const page = await activeAboutPage();
+  if (!page) {
+    return { title: "About the academy", description: STATIC_DESCRIPTION, alternates: { canonical: "/about" } };
+  }
+  return {
+    title: page.seo.title ?? page.title,
+    description: page.seo.description ?? STATIC_DESCRIPTION,
+    alternates: { canonical: "/about" },
+    ...(page.seo.ogImageAssetId ? { openGraph: { images: [`/api/media/${page.seo.ogImageAssetId}`] } } : {}),
+    ...(page.seo.noIndex ? { robots: { index: false, follow: false } } : {}),
+  };
+}
 
 const principles = [
   {
@@ -34,7 +51,30 @@ const principles = [
   },
 ] as const;
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const page = await activeAboutPage();
+  if (page) {
+    return (
+      <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+        <PageHeader crumbs={[{ label: "Home", href: "/" }, { label: "About" }]} title={page.title} />
+        <div className="mt-10">
+          <CmsBlockRenderer blocks={page.blocks} />
+        </div>
+        <div className="mt-10 flex flex-wrap gap-3">
+          <Button asChild>
+            <Link href="/register">
+              Create a free account
+              <ArrowRight data-icon="inline-end" className="size-4" aria-hidden="true" />
+            </Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link href="/academy">See the course catalog</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
       <PageHeader

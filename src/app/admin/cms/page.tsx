@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CmsNotConfigured } from "@/components/cms/cms-not-configured";
-import { CreateCmsPageForm, ImportFaqButton } from "@/components/cms/cms-controls";
+import { CreateCmsPageForm, ImportFaqButton, ImportMarketingPagesButtons } from "@/components/cms/cms-controls";
 import { PageHeader } from "@/components/shared/page-header";
 import { requireMinimumRole } from "@/lib/authorization";
 import { hasPermission } from "@/modules/auth/roles";
@@ -42,12 +42,15 @@ export default async function AdminCmsPage() {
   return (
     <div className="space-y-6">
       {header}
-      {canManage && !hasFaqPage ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4">
+      {canManage ? (
+        <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
           <p className="text-xs text-muted-foreground">
-            Bring the reviewed static FAQ into CMS as an editable draft — the existing copy is imported verbatim. Publishing the draft will replace the static /faq content.
+            Import reviewed static marketing content as editable drafts. Imports are one-time (no overwrite), never auto-published, and audited. Publishing a draft makes it the live CMS page at /pages/&lt;key&gt; (FAQ also overrides /faq when published).
           </p>
-          <ImportFaqButton />
+          <div className="flex flex-wrap gap-2">
+            {!hasFaqPage ? <ImportFaqButton /> : null}
+            <ImportMarketingPagesButtons />
+          </div>
         </div>
       ) : null}
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
