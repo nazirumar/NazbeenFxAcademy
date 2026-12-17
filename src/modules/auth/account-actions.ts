@@ -1,6 +1,7 @@
-"use server";
+﻿"use server";
 
 import { redirect } from "next/navigation";
+import { getAppBaseUrl } from "@/lib/app-url";
 import { db } from "@/lib/db";
 import {
   securityAlertEmail,
@@ -26,7 +27,7 @@ import type { FormState } from "@/types/actions";
 const log = logger.child("account");
 
 function verificationBaseUrl(): string {
-  return process.env.AUTH_URL ?? "http://localhost:3000";
+  return getAppBaseUrl();
 }
 
 // ---------------------------------------------------------------------------
@@ -116,7 +117,7 @@ export async function changePasswordAction(
 }
 
 // ---------------------------------------------------------------------------
-// Change email (requires a verified address — sensitive action)
+// Change email (requires a verified address â€” sensitive action)
 // ---------------------------------------------------------------------------
 
 export async function changeEmailAction(
@@ -160,7 +161,7 @@ export async function changeEmailAction(
     return {
       status: "error",
       message:
-        "Confirm your current email address first — changing it is a sensitive action and needs a verified account.",
+        "Confirm your current email address first â€” changing it is a sensitive action and needs a verified account.",
     };
   }
   if (parsed.data.newEmail === record.email.toLowerCase()) {
@@ -227,14 +228,14 @@ export async function changeEmailAction(
       return {
         status: "success",
         message:
-          "Email delivery is not configured on this deployment — the link below is the development fallback and was not actually emailed.",
+          "Email delivery is not configured on this deployment â€” the link below is the development fallback and was not actually emailed.",
         devLink: result.devLink,
       };
     }
     return {
       status: "success",
       message:
-        "Almost done — but email delivery is not configured on this deployment, so the confirmation message cannot be sent automatically. Contact the platform operator.",
+        "Almost done â€” but email delivery is not configured on this deployment, so the confirmation message cannot be sent automatically. Contact the platform operator.",
     };
   }
 
@@ -315,7 +316,7 @@ export async function resendVerificationAction(
       return {
         status: "success",
         message:
-          "Email delivery is not configured on this deployment — the link below is the development fallback and was not actually emailed.",
+          "Email delivery is not configured on this deployment â€” the link below is the development fallback and was not actually emailed.",
         devLink: result.devLink,
       };
     }
@@ -374,7 +375,7 @@ export async function deleteAccountAction(
     return {
       status: "error",
       message:
-        "Verify your email address first — account deletion is a sensitive action and needs a verified account.",
+        "Verify your email address first â€” account deletion is a sensitive action and needs a verified account.",
     };
   }
 
@@ -403,3 +404,4 @@ export async function deleteAccountAction(
   await signOut({ redirectTo: "/" });
   return { status: "idle" };
 }
+

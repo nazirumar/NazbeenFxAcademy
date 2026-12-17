@@ -1,9 +1,10 @@
-"use server";
+﻿"use server";
 
 import { AuthError } from "next-auth";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { signIn, signOut, googleOAuthEnabled } from "@/lib/auth";
+import { getAppBaseUrl } from "@/lib/app-url";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { passwordResetEmail, securityAlertEmail, sendEmail, verificationEmail } from "@/lib/email";
@@ -50,7 +51,7 @@ export async function registerAction(
     };
   }
 
-  // Operator switch (Admin → Settings → Registration open). Fail open only when
+  // Operator switch (Admin â†’ Settings â†’ Registration open). Fail open only when
   // the lookup itself fails so a database hiccup cannot silently close sign-ups.
   const registrationOpen = await getSettingValue("platform.registration_open").catch(() => "true");
   if (registrationOpen === "false") {
@@ -164,7 +165,7 @@ async function hashPasswordSafe(password: string): Promise<string> {
 }
 
 function verificationBaseUrl(): string {
-  return process.env.AUTH_URL ?? "http://localhost:3000";
+  return getAppBaseUrl();
 }
 
 // ---------------------------------------------------------------------------
@@ -402,7 +403,7 @@ export async function forgotPasswordAction(
   });
 
   if (!user || !user.passwordHash) {
-    // Uniform response — never reveal whether the address is registered.
+    // Uniform response â€” never reveal whether the address is registered.
     log.info("password reset requested for unknown or OAuth-only account (suppressed)");
     return { status: "success", message: genericMessage };
   }
@@ -439,13 +440,13 @@ export async function forgotPasswordAction(
       return {
         status: "success",
         message:
-          "Email delivery is not configured on this deployment — the link below is the development fallback and was not actually emailed.",
+          "Email delivery is not configured on this deployment â€” the link below is the development fallback and was not actually emailed.",
         devLink: result.devLink,
       };
     }
     return {
       status: "success",
-      message: `${genericMessage} Note: email delivery is not configured on this deployment yet — contact the platform operator if the message does not arrive.`,
+      message: `${genericMessage} Note: email delivery is not configured on this deployment yet â€” contact the platform operator if the message does not arrive.`,
     };
   }
 
@@ -578,7 +579,7 @@ export async function verifyEmailAction(
     return {
       status: "error",
       message:
-        "This verification link is invalid, expired, or already used. Sign in and use “Resend verification” to get a new link.",
+        "This verification link is invalid, expired, or already used. Sign in and use â€œResend verificationâ€ to get a new link.",
     };
   }
 
@@ -633,3 +634,5 @@ export async function verifyEmailAction(
 
   redirect("/dashboard?emailVerified=1");
 }
+
+
