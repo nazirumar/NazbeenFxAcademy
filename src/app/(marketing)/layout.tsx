@@ -2,15 +2,18 @@ import { MarketingFooter } from "@/components/marketing/site-footer";
 import { MarketingNavbar } from "@/components/marketing/site-header";
 import { MaintenanceBanner } from "@/components/shared/maintenance-banner";
 import { SITE } from "@/config/site";
+import { getAppBaseUrl } from "@/lib/app-url";
 import { getCurrentUser } from "@/lib/authorization";
 import { headers } from "next/headers";
+
+const baseUrl = getAppBaseUrl();
 
 /** Accurate organization + site structured data (static, reviewed content). */
 const organizationJsonLd = {
   "@context": "https://schema.org",
   "@type": "Organization",
   name: SITE.name,
-  url: SITE.url,
+  url: baseUrl,
   description: SITE.description,
   slogan: SITE.tagline,
 };
@@ -19,7 +22,7 @@ const websiteJsonLd = {
   "@context": "https://schema.org",
   "@type": "WebSite",
   name: SITE.name,
-  url: SITE.url,
+  url: baseUrl,
 };
 
 /**

@@ -4,16 +4,26 @@ import { SITE } from "@/config/site";
 /**
  * The public origin of this deployment.
  *
- * Used for links in outbound email and for the URLs an external scheduler
- * (cron-job.org) has to reach. Order of precedence: explicit `APP_URL`, then
- * `NEXT_PUBLIC_APP_URL` (what the browser uses), then `AUTH_URL`, then the
- * site config. Trailing slashes are stripped so callers can append paths.
+ * Used for links in outbound email, public metadata (canonical/OG/sitemap/
+ * robots) and for the URLs an external scheduler (cron-job.org) has to reach.
+ * Order of precedence: explicit `APP_URL`, then `NEXT_PUBLIC_APP_URL` (what
+ * the browser uses), then the legacy `NEXT_PUBLIC_SITE_URL`, then `AUTH_URL`,
+ * then Vercel's production URL, then the local site config. Trailing slashes
+ * are stripped so callers can append paths.
  */
 export function getAppBaseUrl(): string {
+  const vercelProductionUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  const vercelOrigin = vercelProductionUrl
+    ? /^https?:\/\//i.test(vercelProductionUrl)
+      ? vercelProductionUrl
+      : `https://${vercelProductionUrl}`
+    : "";
   const raw =
     process.env.APP_URL?.trim() ||
     process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
     process.env.AUTH_URL?.trim() ||
+    vercelOrigin ||
     SITE.url;
   return raw.replace(/\/+$/, "");
 }

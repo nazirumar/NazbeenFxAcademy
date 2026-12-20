@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { COURSES } from "@/config/academy-data";
 import { RESOURCES } from "@/config/resources-data";
-import { SITE } from "@/config/site";
+import { getAppBaseUrl } from "@/lib/app-url";
 import { isCmsEnabled, listPublishedCmsPages } from "@/modules/cms/service";
 
 /**
@@ -11,6 +11,7 @@ import { isCmsEnabled, listPublishedCmsPages } from "@/modules/cms/service";
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
+  const baseUrl = getAppBaseUrl();
 
   const staticRoutes: MetadataRoute.Sitemap = [
     { path: "" },
@@ -25,7 +26,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/privacy" },
     { path: "/risk-disclosure" },
   ].map(({ path }) => ({
-    url: `${SITE.url}${path}`,
+    url: `${baseUrl}${path}`,
     lastModified: now,
     changeFrequency: path === "" ? "weekly" : "monthly",
     priority: path === "" ? 1 : 0.7,
@@ -45,21 +46,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/tools/forex-regulators",
   ] as const;
   const toolRoutes: MetadataRoute.Sitemap = publicToolPaths.map((path) => ({
-    url: `${SITE.url}${path}`,
+    url: `${baseUrl}${path}`,
     lastModified: now,
     changeFrequency: "monthly",
     priority: 0.6,
   }));
 
   const courseRoutes: MetadataRoute.Sitemap = COURSES.map((course) => ({
-    url: `${SITE.url}/academy/${course.slug}`,
+    url: `${baseUrl}/academy/${course.slug}`,
     lastModified: now,
     changeFrequency: "monthly",
     priority: 0.6,
   }));
 
   const resourceRoutes: MetadataRoute.Sitemap = RESOURCES.map((article) => ({
-    url: `${SITE.url}/resources/${article.slug}`,
+    url: `${baseUrl}/resources/${article.slug}`,
     lastModified: new Date(article.updatedAt),
     changeFrequency: "monthly",
     priority: 0.6,
@@ -69,7 +70,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (await isCmsEnabled()) {
     const pages = await listPublishedCmsPages();
     cmsRoutes = pages.map((page) => ({
-      url: `${SITE.url}/pages/${page.key}`,
+      url: `${baseUrl}/pages/${page.key}`,
       lastModified: page.updatedAt,
       changeFrequency: "monthly",
       priority: 0.6,

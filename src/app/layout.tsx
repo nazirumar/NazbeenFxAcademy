@@ -5,6 +5,7 @@ import { Toaster } from "@/components/shared/toaster";
 import { ThemeProvider } from "@/components/shared/theme-provider";
 import { ServiceWorkerRegister } from "@/components/shared/service-worker-register";
 import { SITE } from "@/config/site";
+import { getAppBaseUrl } from "@/lib/app-url";
 import { SOCIAL_IMAGES } from "@/config/visual-assets";
 import "./globals.css";
 
@@ -18,8 +19,10 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const baseUrl = getAppBaseUrl();
+
 export const metadata: Metadata = {
-  metadataBase: new URL(SITE.url),
+  metadataBase: new URL(baseUrl),
   title: {
     default: `${SITE.name} — ${SITE.tagline}`,
     template: `%s — ${SITE.name}`,
@@ -40,7 +43,7 @@ export const metadata: Metadata = {
     siteName: SITE.name,
     title: `${SITE.name} — ${SITE.tagline}`,
     description: SITE.description,
-    url: SITE.url,
+    url: baseUrl,
     locale: "en_US",
     images: [
       {

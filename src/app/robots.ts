@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { SITE } from "@/config/site";
+import { getAppBaseUrl } from "@/lib/app-url";
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -19,6 +19,6 @@ export default function robots(): MetadataRoute.Robots {
         ],
       },
     ],
-    sitemap: `${SITE.url}/sitemap.xml`,
+    sitemap: `${getAppBaseUrl()}/sitemap.xml`,
   };
 }

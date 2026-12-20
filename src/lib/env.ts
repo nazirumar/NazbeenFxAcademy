@@ -119,10 +119,14 @@ const serverEnvSchema = z.object({
       .optional(),
   ),
 
-  // Public origin. Used for links in outbound email and for the URLs an
-  // external scheduler has to reach. NEXT_PUBLIC_* is safe to expose.
+  // Public origin. Used for links in outbound email, public metadata and for
+  // the URLs an external scheduler has to reach. NEXT_PUBLIC_* is safe to
+  // expose; NEXT_PUBLIC_SITE_URL is accepted for older deployments.
   NEXT_PUBLIC_APP_URL: z.string().url().optional(),
+  NEXT_PUBLIC_SITE_URL: z.string().url().optional(),
   APP_URL: z.string().url().optional(),
+  // Injected by Vercel. Used only as a fallback when no public origin is set.
+  VERCEL_PROJECT_PRODUCTION_URL: z.string().min(1).optional(),
 
   // Scheduler. CRON_SECRET authenticates /api/cron/*; the legacy
   // LIVE_REMINDER_CRON_SECRET is still accepted by /api/live/reminders/run.
