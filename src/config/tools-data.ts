@@ -4,7 +4,7 @@
  * AVAILABILITY HONESTY: a tool is only `available` when its functionality
  * exists and has been verified in the product. The trading journal, strategy
  * lab, Market Lab, Market Replay, AI tutor and the public calculators ship
- * today. States: available | preview | coming-soon — the marketing UI must never
+ * today. States: available | preview | coming-soon - the marketing UI must never
  * render a tool as available unless this data says so truthfully.
  */
 
@@ -29,7 +29,7 @@ export const TOOL_FEATURES: readonly ToolFeature[] = [
     name: "Market Lab",
     tagline: "Historical market replay for analysis drills",
     description:
-      "Scrub historical price action bar by bar with the future hidden. Record your read of the market, then check it against what actually happened — deliberate practice for analysis, with no live money involved.",
+      "Scrub historical price action bar by bar with the future hidden. Record your read of the market, then check it against what actually happened - deliberate practice for analysis, with no live money involved.",
     benefits: [
       "Bar-by-bar replay of real historical EUR/USD with the future hidden",
       "Structured prediction and verification records",
@@ -45,7 +45,7 @@ export const TOOL_FEATURES: readonly ToolFeature[] = [
     name: "Market Replay",
     tagline: "Test executions on past sessions",
     description:
-      "Replay real historical EUR/USD sessions with honest mechanics: place entries, manage stops and targets, and see how your decisions would have played out — clearly labeled as practice, never as real trading results.",
+      "Replay real historical EUR/USD sessions with honest mechanics: place entries, manage stops and targets, and see how your decisions would have played out - clearly labeled as practice, never as real trading results.",
     benefits: [
       "Step-forward replay with a simulated practice balance",
       "Long or short practice trades with stop and target handling",
@@ -61,7 +61,7 @@ export const TOOL_FEATURES: readonly ToolFeature[] = [
     name: "Trading Journal",
     tagline: "Review your process, not just your P&L",
     description:
-      "A structured journal for setup, decision, emotion and outcome. Compliance tracking separates rule-following losses from rule-breaking wins — the distinction most journals hide.",
+      "A structured journal for setup, decision, emotion and outcome. Compliance tracking separates rule-following losses from rule-breaking wins - the distinction most journals hide.",
     benefits: [
       "Structured entries with compliance tracking",
       "Process statistics computed only from your own logged practice",
@@ -80,7 +80,7 @@ export const TOOL_FEATURES: readonly ToolFeature[] = [
     benefits: [
       "Instant position size from account risk and stop distance",
       "Pip value and risk-to-reward calculators",
-      "The formula displayed — you learn the math while using it",
+      "The formula displayed - you learn the math while using it",
     ],
     availability: "available",
     href: "/tools/position-size",
@@ -91,7 +91,7 @@ export const TOOL_FEATURES: readonly ToolFeature[] = [
     name: "Strategy Lab",
     tagline: "Turn ideas into written, testable rules",
     description:
-      "Document strategies as explicit if/then rule sets, attach them to journal trades, and track rule changes one variable at a time — the infrastructure for evidence-driven improvement.",
+      "Document strategies as explicit if/then rule sets, attach them to journal trades, and track rule changes one variable at a time - the infrastructure for evidence-driven improvement.",
     benefits: [
       "Strategy specification templates (entry, risk, invalidation)",
       "Link trades and setups to the strategy that produced them",
