@@ -31,6 +31,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: path === "" ? 1 : 0.7,
   }));
 
+  const publicToolPaths = [
+    "/tools/position-size",
+    "/tools/pip-calculator",
+    "/tools/risk-reward",
+    "/tools/currency-converter",
+    "/tools/gain-loss",
+    "/tools/pivot-points",
+    "/tools/correlation",
+    "/tools/risk-sentiment",
+    "/tools/forex-sessions",
+    "/tools/economic-calendar",
+    "/tools/forex-regulators",
+  ] as const;
+  const toolRoutes: MetadataRoute.Sitemap = publicToolPaths.map((path) => ({
+    url: `${SITE.url}${path}`,
+    lastModified: now,
+    changeFrequency: "monthly",
+    priority: 0.6,
+  }));
+
   const courseRoutes: MetadataRoute.Sitemap = COURSES.map((course) => ({
     url: `${SITE.url}/academy/${course.slug}`,
     lastModified: now,
@@ -56,5 +76,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }));
   }
 
-  return [...staticRoutes, ...courseRoutes, ...resourceRoutes, ...cmsRoutes];
+  return [...staticRoutes, ...toolRoutes, ...courseRoutes, ...resourceRoutes, ...cmsRoutes];
 }
