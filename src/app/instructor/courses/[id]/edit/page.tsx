@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { requireAuthenticatedUser } from "@/lib/authorization";
 import { hasMinimumRole } from "@/modules/auth/roles";
 import { getCategories, getCurriculumForAuthoring, isInstructorOf, parseStringArray } from "@/modules/courses/queries";
+import { getCoursePublishChecklist } from "@/modules/courses/service";
 
 export const metadata = { title: "Manage course — Nazbeen Academy Instructor" };
 
@@ -33,6 +34,8 @@ export default async function InstructorEditCoursePage(
     getCategories(),
   ]);
   if (!course) notFound();
+  const checklistResult = await getCoursePublishChecklist(course.id);
+  const checklist = checklistResult.ok ? checklistResult.data : [];
 
   const detail = await db.course.findUnique({
     where: { id },
@@ -50,8 +53,17 @@ export default async function InstructorEditCoursePage(
         title={course.title}
         description={`${detail.shortDescription}`}
         crumbs={[{ label: "Instructor", href: "/instructor" }, { label: "Courses", href: "/instructor/courses" }, { label: "Manage" }]}
-        actions={<StatusActions courseId={course.id} status={detail.status} />}
       />
+
+      <Card>
+        <CardContent className="p-5">
+          <h2 className="text-sm font-semibold text-foreground">Publication workflow</h2>
+          <p className="mt-1 text-xs text-muted-foreground">Draft → In review → Published. Server-validated; publish snapshots the curriculum.</p>
+          <div className="mt-3">
+            <StatusActions courseId={course.id} status={detail.status} checklist={checklist} />
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardContent className="p-6">

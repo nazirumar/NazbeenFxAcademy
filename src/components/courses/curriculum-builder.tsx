@@ -18,10 +18,14 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import {
+  addAttachmentAction,
   createLessonAction,
   createModuleAction,
+  deleteAttachmentAction,
   deleteLessonAction,
   deleteModuleAction,
+  deleteQuestionAction,
+  duplicateLessonAction,
   moveLessonAction,
   moveModuleAction,
   setPrerequisiteAction,
@@ -33,6 +37,20 @@ import {
 import { idleFormState } from "@/types/actions";
 import { LessonTypeIcon } from "@/components/courses/lesson-media";
 
+export interface BuilderQuestionOption { id: string; text: string; isCorrect: boolean; order: number }
+export interface BuilderQuestion {
+  id: string;
+  type: string;
+  prompt: string;
+  points: number;
+  order: number;
+  explanation: string | null;
+  numericAnswer: unknown;
+  numericTolerance: unknown;
+  gradingNotes: string | null;
+  options: BuilderQuestionOption[];
+}
+export interface BuilderAttachment { id: string; title: string; url: string; order: number }
 export interface BuilderLesson {
   id: string;
   slug: string;
@@ -49,7 +67,20 @@ export interface BuilderLesson {
   audioUrl: string | null;
   embedUrl: string | null;
   sourceUrl: string | null;
-  quiz: { id: string; title: string; published: boolean; instructions: string | null; timeLimitMinutes: number | null; attemptLimit: number | null; passingScore: number; randomizeQuestions: boolean; randomizeOptions: boolean; showCorrectAnswers: boolean } | null;
+  attachments?: BuilderAttachment[];
+  quiz: {
+    id: string;
+    title: string;
+    published: boolean;
+    instructions: string | null;
+    timeLimitMinutes: number | null;
+    attemptLimit: number | null;
+    passingScore: number;
+    randomizeQuestions: boolean;
+    randomizeOptions: boolean;
+    showCorrectAnswers: boolean;
+    questions?: BuilderQuestion[];
+  } | null;
 }
 
 export interface BuilderModule {
@@ -363,11 +394,15 @@ function LessonEditor({
   const [open, setOpen] = useState(false);
   const [updateState, updateFormAction, updating] = useActionState(updateLessonAction, idleFormState);
   const [moveState, moveFormAction] = useActionState(moveLessonAction, idleFormState);
+  const [duplicateState, duplicateFormAction, duplicating] = useActionState(duplicateLessonAction, idleFormState);
   const [deleteState, deleteFormAction, deleting] = useActionState(deleteLessonAction, idleFormState);
   const [prereqState, prereqFormAction, prereqPending] = useActionState(setPrerequisiteAction, idleFormState);
   const [quizState, quizFormAction, quizPending] = useActionState(upsertQuizAction, idleFormState);
   const [questionState, questionFormAction, questionPending] = useActionState(upsertQuestionAction, idleFormState);
   const [questionType, setQuestionType] = useState("SINGLE_CHOICE");
+  const [addAttachmentState, addAttachmentFormAction, addingAttachment] = useActionState(addAttachmentAction, idleFormState);
+  const [deleteAttachmentState, deleteAttachmentFormAction] = useActionState(deleteAttachmentAction, idleFormState);
+  const [deleteQuestionState, deleteQuestionFormAction] = useActionState(deleteQuestionAction, idleFormState);
 
   return (
     <div className="px-4 py-3">
@@ -403,6 +438,13 @@ function LessonEditor({
         <Button variant="ghost" size="icon" className="size-7" aria-label={`Edit ${lesson.title}`} onClick={() => setOpen((v) => !v)}>
           <Pencil className="size-3.5" />
         </Button>
+        <form action={duplicateFormAction} className="inline-flex">
+          <input type="hidden" name="lessonId" value={lesson.id} />
+          <input type="hidden" name="courseId" value={courseId} />
+          <Button type="submit" variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={duplicating} aria-label={`Duplicate ${lesson.title}`}>
+            {duplicating ? "…" : "Copy"}
+          </Button>
+        </form>
         <form action={deleteFormAction} className="inline-flex">
           <input type="hidden" name="lessonId" value={lesson.id} />
           <input type="hidden" name="courseId" value={courseId} />
@@ -412,6 +454,7 @@ function LessonEditor({
         </form>
       </div>
       <Notice state={moveState} />
+      <Notice state={duplicateState} />
       <Notice state={deleteState} />
 
       {open ? (
@@ -453,6 +496,48 @@ function LessonEditor({
               ) : null}
             </div>
           </form>
+
+          {/* Attachments / resources */}
+          <div className="space-y-3 border-t border-border pt-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Attachments &amp; resources</p>
+            {lesson.attachments?.length ? (
+              <ul className="space-y-2">
+                {lesson.attachments.map((a) => (
+                  <li key={a.id} className="flex items-center justify-between gap-3 rounded-md border border-border/70 bg-background px-3 py-2 text-sm">
+                    <div className="min-w-0">
+                      <p className="truncate text-foreground">{a.title}</p>
+                      <p className="truncate text-[11px] text-muted-foreground">{a.url}</p>
+                    </div>
+                    <form action={deleteAttachmentFormAction}>
+                      <input type="hidden" name="attachmentId" value={a.id} />
+                      <input type="hidden" name="courseId" value={courseId} />
+                      <Button type="submit" variant="ghost" size="icon" className="size-7" aria-label={`Remove attachment ${a.title}`}>
+                        <Trash2 className="size-3.5 text-destructive" />
+                      </Button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-muted-foreground">No attachments yet. Add a file/resource URL (PDF, doc, link).</p>
+            )}
+            <Notice state={deleteAttachmentState} />
+            <form action={addAttachmentFormAction} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+              <input type="hidden" name="lessonId" value={lesson.id} />
+              <input type="hidden" name="courseId" value={courseId} />
+              <Field>
+                <FieldLabel htmlFor={`att-title-${lesson.id}`}>Attachment title</FieldLabel>
+                <Input id={`att-title-${lesson.id}`} name="title" placeholder="Worksheet PDF" />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`att-url-${lesson.id}`}>URL (https)</FieldLabel>
+                <Input id={`att-url-${lesson.id}`} name="url" placeholder="https://…" />
+              </Field>
+              <Button type="submit" size="sm" variant="outline" disabled={addingAttachment}>{addingAttachment ? "Adding…" : "Add attachment"}</Button>
+            </form>
+            <Notice state={addAttachmentState} />
+            <p className="text-[11px] text-muted-foreground">Attachments are URL references. Private/storage-backed uploads are handled in the media/storage slice.</p>
+          </div>
 
           {/* Quiz authoring */}
           <form action={quizFormAction} className="space-y-3 border-t border-border pt-3">
@@ -502,9 +587,32 @@ function LessonEditor({
             </Button>
           </form>
 
+          {lesson.quiz?.questions?.length ? (
+            <div className="space-y-2 border-t border-border pt-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Questions ({lesson.quiz.questions.length})</p>
+              {lesson.quiz.questions.map((q, idx) => (
+                <div key={q.id} className="flex items-start justify-between gap-3 rounded-md border border-border/70 bg-background px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="text-sm text-foreground"><span className="text-muted-foreground">{idx + 1}.</span> {q.prompt}</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">{q.type.replaceAll("_", " ").toLowerCase()} · {q.points} pt{q.points === 1 ? "" : "s"}{q.options?.length ? ` · ${q.options.length} options` : ""}</p>
+                  </div>
+                  <form action={deleteQuestionFormAction}>
+                    <input type="hidden" name="questionId" value={q.id} />
+                    <input type="hidden" name="courseId" value={courseId} />
+                    <Button type="submit" variant="ghost" size="icon" className="size-7" aria-label={`Delete question ${idx + 1}`}>
+                      <Trash2 className="size-3.5 text-destructive" />
+                    </Button>
+                  </form>
+                </div>
+              ))}
+              <Notice state={deleteQuestionState} />
+            </div>
+          ) : null}
+
           {lesson.quiz ? (
             <form action={questionFormAction} className="space-y-3 border-t border-border pt-3">
               <input type="hidden" name="quizId" value={lesson.quiz.id} />
+              <input type="hidden" name="courseId" value={courseId} />
               <Notice state={questionState} />
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Add question</p>
               <div className="grid gap-3 sm:grid-cols-[10rem_1fr_6rem]">

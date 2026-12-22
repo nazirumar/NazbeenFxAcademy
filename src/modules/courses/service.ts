@@ -182,6 +182,97 @@ async function assertCourseEditable(
 // Publishing (validation + curriculum snapshot)
 // ---------------------------------------------------------------------------
 
+export type PublishChecklistItem = { key: string; label: string; ok: boolean; detail?: string };
+
+export type CoursePublishChecklistInput = {
+  title: string;
+  shortDescription: string;
+  fullDescription: string;
+  categoryId: string | null;
+  modules: Array<{
+    status: string;
+    lessons: Array<{
+      title: string;
+      status: string;
+      type: string;
+      contentHtml: string | null;
+      videoUrl: string | null;
+      audioUrl: string | null;
+      embedUrl: string | null;
+      sourceUrl: string | null;
+      quiz: { published: boolean; _count: { questions: number } } | null;
+    }>;
+  }>;
+};
+
+export function evaluatePublishChecklist(course: CoursePublishChecklistInput): PublishChecklistItem[] {
+  const publishedModules = course.modules.filter((m) => m.status === "PUBLISHED");
+  const publishedLessons = publishedModules.flatMap((m) => m.lessons.filter((l) => l.status === "PUBLISHED"));
+  const missingMedia = publishedLessons.filter((l) => {
+    if (l.type === "ARTICLE") return !l.contentHtml?.trim();
+    if (l.type === "VIDEO") return !l.videoUrl?.trim();
+    if (l.type === "AUDIO") return !l.audioUrl?.trim();
+    if (l.type === "EMBED") return !l.embedUrl?.trim();
+    if (l.type === "PDF") return !l.sourceUrl?.trim();
+    if (l.type === "QUIZ") return !l.quiz || !l.quiz.published || l.quiz._count.questions < 1;
+    if (l.type === "LIVE") return false;
+    return false;
+  });
+
+  return [
+    { key: "title", label: "Course title is set", ok: course.title.trim().length >= 3 },
+    { key: "shortDescription", label: "Short description is at least 20 characters", ok: course.shortDescription.trim().length >= 20 },
+    { key: "fullDescription", label: "Full description is at least 50 characters", ok: course.fullDescription.trim().length >= 50 },
+    { key: "category", label: "Category is assigned", ok: Boolean(course.categoryId) },
+    { key: "module", label: "At least one published module", ok: publishedModules.length > 0, detail: `${publishedModules.length} published module(s)` },
+    { key: "lesson", label: "At least one published lesson in a published module", ok: publishedLessons.length > 0, detail: `${publishedLessons.length} published lesson(s)` },
+    {
+      key: "lessonContent",
+      label: "Published lessons have required content/media",
+      ok: missingMedia.length === 0,
+      detail: missingMedia.length > 0 ? `Missing: ${missingMedia.slice(0, 3).map((l) => l.title).join(", ")}${missingMedia.length > 3 ? "…" : ""}` : undefined,
+    },
+  ];
+}
+
+export async function getCoursePublishChecklist(courseId: string): Promise<ApiResult<PublishChecklistItem[]>> {
+  const course = await db.course.findUnique({
+    where: { id: courseId },
+    select: {
+      id: true,
+      title: true,
+      shortDescription: true,
+      fullDescription: true,
+      categoryId: true,
+      modules: {
+        orderBy: { order: "asc" },
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          lessons: {
+            orderBy: { order: "asc" },
+            select: {
+              id: true,
+              title: true,
+              status: true,
+              type: true,
+              contentHtml: true,
+              videoUrl: true,
+              audioUrl: true,
+              embedUrl: true,
+              sourceUrl: true,
+              quiz: { select: { id: true, published: true, _count: { select: { questions: true } } } },
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!course) return fail("NOT_FOUND", "Course not found.");
+  return ok(evaluatePublishChecklist(course));
+}
+
 export async function setCourseStatus(
   actorId: string,
   actorRole: string,
@@ -196,33 +287,18 @@ export async function setCourseStatus(
     select: {
       id: true, title: true, slug: true, shortDescription: true, fullDescription: true,
       status: true, categoryId: true, difficulty: true, access: true,
-      modules: {
-        select: {
-          status: true,
-          lessons: { select: { id: true, status: true, type: true, title: true } },
-        },
-      },
     },
   });
   if (!course) return fail("NOT_FOUND", "Course not found.");
 
   if (status === "PUBLISHED") {
-    const problems: string[] = [];
-    if (course.shortDescription.length < 20) problems.push("short description");
-    if (course.fullDescription.length < 50) problems.push("full description");
-    const publishedModules = course.modules.filter((m) => m.status === "PUBLISHED");
-    if (publishedModules.length === 0) problems.push("at least one published module");
-    const publishedLessons = publishedModules.flatMap((m) => m.lessons.filter((l) => l.status === "PUBLISHED"));
-    if (publishedLessons.length === 0) problems.push("at least one published lesson");
-    for (const lesson of publishedLessons) {
-      if (lesson.type !== "ARTICLE" && lesson.type !== "QUIZ") {
-        // Non-article lessons must carry a media reference (validated by lesson save).
-      }
-    }
+    const checklist = await getCoursePublishChecklist(courseId);
+    if (!checklist.ok) return checklist;
+    const problems = checklist.data.filter((i) => !i.ok).map((i) => i.label.toLowerCase());
     if (problems.length > 0) {
       return fail(
         "CONFLICT",
-        `Cannot publish yet — the course needs: ${problems.join(", ")}.`,
+        `Cannot publish yet — fix: ${problems.join(", ")}.`,
       );
     }
   }
@@ -555,6 +631,100 @@ export async function moveLesson(
     db.lesson.update({ where: { id: swapWith.id }, data: { order: lesson.order } }),
   ]);
   return ok({ id: lessonId });
+}
+
+export async function duplicateLesson(
+  actorId: string,
+  actorRole: string,
+  lessonId: string,
+): Promise<ApiResult<{ id: string }>> {
+  const lesson = await db.lesson.findUnique({
+    where: { id: lessonId },
+    include: { attachments: { orderBy: { order: "asc" } }, quiz: { include: { questions: { include: { options: { orderBy: { order: "asc" } } }, orderBy: { order: "asc" } } } } },
+  });
+  if (!lesson) return fail("NOT_FOUND", "Lesson not found.");
+  const guard = await assertCourseEditable(actorId, actorRole, lesson.courseId);
+  if (!guard.ok) return guard;
+
+  const slugBase = slugify(`${lesson.title}-copy`);
+  let slug = slugBase;
+  let n = 2;
+  while (await db.lesson.findFirst({ where: { courseId: lesson.courseId, slug }, select: { id: true } })) {
+    slug = `${slugBase}-${n++}`;
+  }
+  const last = await db.lesson.findFirst({ where: { moduleId: lesson.moduleId }, orderBy: { order: "desc" }, select: { order: true } });
+
+  const created = await db.$transaction(async (tx) => {
+    const copy = await tx.lesson.create({
+      data: {
+        courseId: lesson.courseId,
+        moduleId: lesson.moduleId,
+        slug,
+        title: `${lesson.title} (copy)`,
+        type: lesson.type,
+        contentHtml: lesson.contentHtml,
+        videoUrl: lesson.videoUrl,
+        audioUrl: lesson.audioUrl,
+        embedUrl: lesson.embedUrl,
+        sourceUrl: lesson.sourceUrl,
+        durationMinutes: lesson.durationMinutes,
+        isRequired: lesson.isRequired,
+        isPreview: lesson.isPreview,
+        status: "DRAFT",
+        order: (last?.order ?? -1) + 1,
+      },
+      select: { id: true },
+    });
+
+    if (lesson.attachments.length > 0) {
+      await tx.lessonAttachment.createMany({
+        data: lesson.attachments.map((a) => ({ lessonId: copy.id, title: a.title, url: a.url, order: a.order })),
+      });
+    }
+    if (lesson.quiz) {
+      const quiz = await tx.quiz.create({
+        data: {
+          courseId: lesson.courseId,
+          lessonId: copy.id,
+          title: lesson.quiz.title,
+          instructions: lesson.quiz.instructions,
+          passingScore: lesson.quiz.passingScore,
+          timeLimitMinutes: lesson.quiz.timeLimitMinutes,
+          attemptLimit: lesson.quiz.attemptLimit,
+          randomizeQuestions: lesson.quiz.randomizeQuestions,
+          randomizeOptions: lesson.quiz.randomizeOptions,
+          showCorrectAnswers: lesson.quiz.showCorrectAnswers,
+          published: false,
+        },
+        select: { id: true },
+      });
+      for (const q of lesson.quiz.questions) {
+        const qCopy = await tx.quizQuestion.create({
+          data: {
+            quizId: quiz.id,
+            type: q.type,
+            prompt: q.prompt,
+            points: q.points,
+            order: q.order,
+            explanation: q.explanation,
+            numericAnswer: q.numericAnswer,
+            numericTolerance: q.numericTolerance,
+            gradingNotes: q.gradingNotes,
+          },
+          select: { id: true },
+        });
+        if (q.options.length > 0) {
+          await tx.quizOption.createMany({
+            data: q.options.map((o) => ({ questionId: qCopy.id, text: o.text, isCorrect: o.isCorrect, order: o.order })),
+          });
+        }
+      }
+    }
+    return copy;
+  });
+
+  await writeAudit({ actorId, action: "lesson.duplicated", targetType: "course", targetId: lesson.courseId, metadata: { lessonId, newLessonId: created.id } });
+  return ok(created);
 }
 
 export async function setLessonPrerequisite(

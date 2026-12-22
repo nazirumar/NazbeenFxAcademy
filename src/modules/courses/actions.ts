@@ -14,6 +14,7 @@ import {
   deleteLesson,
   deleteModule,
   deleteQuestion,
+  duplicateLesson,
   enrollInCourse,
   moveLesson,
   moveModule,
@@ -288,6 +289,18 @@ export async function moveLessonAction(_prev: FormState, formData: FormData): Pr
   return { status: "success", message: "Lesson moved." };
 }
 
+export async function duplicateLessonAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireCourseManager();
+  if (!user) return err("You are not authorized to edit lessons.");
+  const lessonId = String(formData.get("lessonId") ?? "");
+  const courseId = String(formData.get("courseId") ?? "");
+  const result = await duplicateLesson(user.id, user.role, lessonId);
+  if (!result.ok) return err(result.error.message);
+  revalidatePath(`/admin/courses/${courseId}/curriculum`);
+  revalidatePath(`/instructor/courses/${courseId}/edit`);
+  return { status: "success", message: "Lesson duplicated as a draft copy." };
+}
+
 export async function setPrerequisiteAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireCourseManager();
   if (!user) return err("You are not authorized to edit lessons.");
@@ -313,6 +326,7 @@ export async function addAttachmentAction(_prev: FormState, formData: FormData):
   if (!parsed.success) return err("Please fix the highlighted fields.", zodFieldErrors(parsed.error));
   const result = await addAttachment(user.id, user.role, lessonId, parsed.data);
   if (!result.ok) return err(result.error.message, result.error.fields);
+  revalidatePath(`/admin/courses/${courseId}/curriculum`);
   revalidatePath(`/instructor/courses/${courseId}/edit`);
   return { status: "success", message: "Attachment added." };
 }
@@ -324,6 +338,7 @@ export async function deleteAttachmentAction(_prev: FormState, formData: FormDat
   const courseId = String(formData.get("courseId") ?? "");
   const result = await deleteAttachment(user.id, user.role, attachmentId);
   if (!result.ok) return err(result.error.message);
+  revalidatePath(`/admin/courses/${courseId}/curriculum`);
   revalidatePath(`/instructor/courses/${courseId}/edit`);
   return { status: "success", message: "Attachment removed." };
 }
@@ -407,8 +422,13 @@ export async function deleteQuestionAction(_prev: FormState, formData: FormData)
   const user = await requireCourseManager();
   if (!user) return err("You are not authorized to manage assessments.");
   const questionId = String(formData.get("questionId") ?? "");
+  const courseId = String(formData.get("courseId") ?? "");
   const result = await deleteQuestion(user.id, user.role, questionId);
   if (!result.ok) return err(result.error.message);
+  if (courseId) {
+    revalidatePath(`/admin/courses/${courseId}/curriculum`);
+    revalidatePath(`/instructor/courses/${courseId}/edit`);
+  }
   revalidatePath("/instructor/assessments");
   return { status: "success", message: "Question deleted." };
 }

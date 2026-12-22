@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/authorization";
+import { getCoursePublishChecklist } from "@/modules/courses/service";
 
 export const metadata = { title: "Course detail — Nazbeen Academy Admin" };
 
@@ -26,6 +27,8 @@ export default async function AdminCourseDetailPage(props: PageProps<"/admin/cou
     },
   });
   if (!course) notFound();
+  const checklistResult = await getCoursePublishChecklist(course.id);
+  const checklist = checklistResult.ok ? checklistResult.data : [];
 
   return (
     <div className="space-y-6">
@@ -96,13 +99,12 @@ export default async function AdminCourseDetailPage(props: PageProps<"/admin/cou
 
       <Card>
         <CardContent className="p-5">
-          <h2 className="text-sm font-semibold text-foreground">Status actions</h2>
+          <h2 className="text-sm font-semibold text-foreground">Publication workflow</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Every transition is validated server-side; publishing requires a published module with a
-            published lesson and writes an audit entry.
+            Draft → In review → Published. Every transition is validated server-side and audited; publishing snapshots the curriculum revision.
           </p>
           <div className="mt-3">
-            <StatusActions courseId={course.id} status={course.status} />
+            <StatusActions courseId={course.id} status={course.status} checklist={checklist} />
           </div>
           <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
             <Archive className="size-3.5" aria-hidden="true" />
