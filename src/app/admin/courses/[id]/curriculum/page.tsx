@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
 import { CurriculumBuilder } from "@/components/courses/curriculum-builder";
-import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/authorization";
 import { getCurriculumForAuthoring } from "@/modules/courses/queries";
 
@@ -55,6 +54,7 @@ export default async function AdminCurriculumPage(props: PageProps<"/admin/cours
             audioUrl: l.audioUrl,
             embedUrl: l.embedUrl,
             sourceUrl: l.sourceUrl,
+            attachments: l.attachments,
             quiz: l.quiz,
           })),
         }))}

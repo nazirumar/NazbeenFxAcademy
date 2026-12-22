@@ -964,9 +964,20 @@ export async function upsertQuestion(
         options: ["At least two options"],
       });
     }
-    if (!input.options?.some((o) => o.isCorrect)) {
+    const correctCount = input.options?.filter((o) => o.isCorrect).length ?? 0;
+    if (correctCount < 1) {
       return fail("VALIDATION", "Mark at least one correct option.", {
         options: ["Mark the correct option(s)"],
+      });
+    }
+    if (input.type === "SINGLE_CHOICE" && correctCount !== 1) {
+      return fail("VALIDATION", "Single-choice questions need exactly one correct option.", {
+        options: ["Mark exactly one correct option"],
+      });
+    }
+    if (input.type === "MULTIPLE_CHOICE" && correctCount === count) {
+      return fail("VALIDATION", "Multiple-choice questions need at least one incorrect option.", {
+        options: ["Leave at least one option unmarked"],
       });
     }
   }

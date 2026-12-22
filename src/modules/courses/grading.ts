@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { writeAudit } from "@/lib/audit";
 import { fail, ok, type ApiResult } from "@/types/api";
 import { Prisma } from "@prisma/client";
 
@@ -57,10 +58,15 @@ export function gradeQuestion(
       return { questionId: question.id, isCorrect: exact, pointsAwarded: exact ? question.points : 0, requiresGrading: false };
     }
     case "NUMERICAL": {
-      if (question.numericAnswer === null || answer.numericAnswer === undefined) {
+      if (
+        question.numericAnswer === null ||
+        !Number.isFinite(question.numericAnswer) ||
+        answer.numericAnswer === undefined ||
+        !Number.isFinite(answer.numericAnswer)
+      ) {
         return { questionId: question.id, isCorrect: false, pointsAwarded: 0, requiresGrading: false };
       }
-      const tolerance = question.numericTolerance ?? 0;
+      const tolerance = Number.isFinite(question.numericTolerance ?? 0) ? Math.max(0, question.numericTolerance ?? 0) : 0;
       const isCorrect = Math.abs(answer.numericAnswer - question.numericAnswer) <= tolerance;
       return { questionId: question.id, isCorrect, pointsAwarded: isCorrect ? question.points : 0, requiresGrading: false };
     }
@@ -97,13 +103,13 @@ export async function startQuizAttempt(
     select: {
       id: true,
       courseId: true,
+      lessonId: true,
       published: true,
       timeLimitMinutes: true,
       attemptLimit: true,
       randomizeQuestions: true,
       randomizeOptions: true,
       questions: {
-        where: { },
         orderBy: { order: "asc" },
         select: {
           id: true,
@@ -119,8 +125,8 @@ export async function startQuizAttempt(
     return fail("NOT_FOUND", "Assessment not available.");
   }
 
-  // Premium gate mirrors course access: quiz belongs to a premium course →
-  // enrollment required (checked by caller page as well; defense in depth).
+  // Authorization mirrors the lesson/course access engine: enrollment, active
+  // premium entitlement or a course manager. Never trust browser parameters.
   const course = await db.course.findUnique({
     where: { id: quiz.courseId },
     select: { access: true, status: true },
@@ -128,12 +134,35 @@ export async function startQuizAttempt(
   if (!course || course.status !== "PUBLISHED") {
     return fail("NOT_FOUND", "Assessment not available.");
   }
+  const viewer = await db.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true, name: true, email: true, image: true,
+      role: true, status: true, emailVerified: true, createdAt: true,
+    },
+  });
+  if (!viewer) return fail("FORBIDDEN", "Not authorized to take this assessment.");
+
+  const { hasMinimumRole } = await import("@/modules/auth/roles");
+  const isManager = hasMinimumRole(viewer, "ADMIN") || viewer.role === "INSTRUCTOR";
+  const { hasPremiumCourseAccess } = await import("@/modules/billing/entitlements");
+  const hasPremium = await hasPremiumCourseAccess(userId);
   const enrollment = await db.courseEnrollment.findUnique({
     where: { userId_courseId: { userId, courseId: quiz.courseId } },
     select: { id: true, status: true },
   });
   const enrolled = enrollment && (enrollment.status === "ACTIVE" || enrollment.status === "COMPLETED");
-  if (!enrolled) return fail("FORBIDDEN", "Enroll in the course before taking assessments.");
+  if (!isManager && !hasPremium && !enrolled) {
+    return fail("FORBIDDEN", "Enroll in the course before taking assessments.");
+  }
+
+  const { resolveLessonAccess, resolveCourseAccess } = await import("@/modules/courses/access");
+  const access = quiz.lessonId
+    ? await resolveLessonAccess(viewer, quiz.lessonId)
+    : await resolveCourseAccess(viewer, quiz.courseId, { requireEnrollment: true });
+  if (!access.allowed) {
+    return fail("FORBIDDEN", `Assessment not accessible (${access.reason}).`);
+  }
 
   // Stale open attempts (abandoned) are expired when their deadline passed.
   const open = await db.quizAttempt.findFirst({
@@ -300,7 +329,22 @@ export async function submitQuizAttempt(
 
     for (const question of quiz.questions) {
       pointsTotal += question.points;
-      const answer = byQuestion.get(question.id) ?? { questionId: question.id };
+      const rawAnswer = byQuestion.get(question.id) ?? { questionId: question.id };
+      // Never persist or grade option IDs that are not part of this question.
+      const validOptionIds = new Set(question.options.map((o) => o.id));
+      const selectedOptionIds = Array.isArray(rawAnswer.selectedOptionIds)
+        ? [...new Set(rawAnswer.selectedOptionIds.filter((id) => typeof id === "string" && validOptionIds.has(id)))].slice(0, 8)
+        : [];
+      const answer: StudentAnswerInput = {
+        questionId: question.id,
+        ...(question.options.length > 0 ? { selectedOptionIds } : {}),
+        ...(question.type === "SHORT_ANSWER" && typeof rawAnswer.textAnswer === "string"
+          ? { textAnswer: rawAnswer.textAnswer.slice(0, 4000) }
+          : {}),
+        ...(question.type === "NUMERICAL" && typeof rawAnswer.numericAnswer === "number" && Number.isFinite(rawAnswer.numericAnswer)
+          ? { numericAnswer: rawAnswer.numericAnswer }
+          : {}),
+      };
       const result = gradeQuestion(question, answer);
       if (result.requiresGrading) awaitingManualGrading += 1;
       pointsEarned += result.pointsAwarded;
@@ -429,10 +473,12 @@ export async function gradeShortAnswer(
     select: {
       id: true,
       attemptId: true,
+      requiresGrading: true,
       question: { select: { points: true, quiz: { select: { courseId: true, passingScore: true } } } },
     },
   });
   if (!answer) return fail("NOT_FOUND", "Answer not found.");
+  if (!answer.requiresGrading) return fail("CONFLICT", "This answer has already been graded.");
 
   // Ownership: the grader must be ADMIN+ or the assigned course instructor.
   const { hasPermission, hasMinimumRole } = await import("@/modules/auth/roles");
@@ -481,6 +527,14 @@ export async function gradeShortAnswer(
       data: { scorePercent, passed, status },
     });
     return { attemptId: attempt.id, scorePercent, passed, status };
+  });
+
+  await writeAudit({
+    actorId: graderId,
+    action: "quiz.answer_graded",
+    targetType: "quizAttempt",
+    targetId: result.attemptId,
+    metadata: { answerId, isCorrect, pointsAwarded, scorePercent: result.scorePercent },
   });
 
   // Certificate eligibility may have changed by the grading decision.

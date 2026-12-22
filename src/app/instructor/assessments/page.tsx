@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PageHeader } from "@/components/shared/page-header";
 import { GradeAnswerForm } from "@/components/courses/grade-answer-form";
 import { Badge } from "@/components/ui/badge";
@@ -57,11 +58,17 @@ export default async function InstructorAssessmentsPage() {
                 <ul className="mt-3 space-y-2">
                   {quizList.map((quiz) => (
                     <li key={quiz.id} className="flex items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm">
-                      <div>
+                      <div className="min-w-0">
                         <p className="font-medium text-foreground">{quiz.title}</p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           {quiz._count.questions} questions · {quiz._count.attempts} attempts · pass ≥ {quiz.passingScore}%
                         </p>
+                        <Link
+                          href={`/instructor/courses/${course.id}/edit#builder-heading`}
+                          className="mt-1 inline-block text-xs font-medium text-primary underline-offset-4 hover:underline"
+                        >
+                          Manage questions in curriculum
+                        </Link>
                       </div>
                       <Badge variant={quiz.published ? "secondary" : "outline"} className={quiz.published ? "bg-success/15 text-success ring-1 ring-success/30" : ""}>
                         {quiz.published ? "published" : "draft"}

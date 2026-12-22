@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { sanitizeLessonHtml } from "@/lib/sanitize";
 
 /**
  * /learn/[courseSlug]/[lessonSlug] — the lesson player.
@@ -68,6 +69,7 @@ export default async function LessonPlayerPage(
           title: true,
           instructions: true,
           attemptLimit: true,
+          passingScore: true,
           published: true,
         },
       },
@@ -115,6 +117,31 @@ export default async function LessonPlayerPage(
         lessonTitle={lesson.title}
       />
     );
+  }
+
+  // Quiz status for the sidebar (server-side, scoped to this student only).
+  const quizRows = await db.quiz.findMany({
+    where: { published: true, lessonId: { in: sequence.map((l) => l.id) } },
+    select: { id: true, lessonId: true },
+  });
+  const quizAttemptRows = enrolled && quizRows.length > 0
+    ? await db.quizAttempt.findMany({
+        where: {
+          userId: user.id,
+          quizId: { in: quizRows.map((q) => q.id) },
+          status: { in: ["SUBMITTED", "GRADED"] },
+        },
+        orderBy: { startedAt: "desc" },
+        select: { quizId: true, passed: true },
+      })
+    : [];
+  const quizStateByLesson = new Map<string, "passed" | "review" | "pending">();
+  for (const quiz of quizRows) {
+    if (!quiz.lessonId) continue;
+    const attempts = quizAttemptRows.filter((a) => a.quizId === quiz.id);
+    if (attempts.some((a) => a.passed === true)) quizStateByLesson.set(quiz.lessonId, "passed");
+    else if (attempts.some((a) => a.passed === null)) quizStateByLesson.set(quiz.lessonId, "review");
+    else quizStateByLesson.set(quiz.lessonId, "pending");
   }
 
   // Record the lesson start (idempotent).
@@ -195,7 +222,7 @@ export default async function LessonPlayerPage(
           {lesson.contentHtml ? (
             <article
               className="lesson-content max-w-3xl space-y-4 text-[15px] leading-relaxed text-foreground [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-foreground [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-foreground [&_li]:ml-5 [&_li]:list-disc [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:border [&_pre]:border-border [&_pre]:bg-secondary/60 [&_pre]:p-3 [&_pre]:text-xs [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_code]:font-mono [&_em]:text-muted-foreground [&_strong]:font-semibold"
-              dangerouslySetInnerHTML={{ __html: lesson.contentHtml }}
+              dangerouslySetInnerHTML={{ __html: sanitizeLessonHtml(lesson.contentHtml) }}
             />
           ) : null}
 
@@ -205,6 +232,7 @@ export default async function LessonPlayerPage(
               quizTitle={lesson.quiz.title}
               instructions={lesson.quiz.instructions}
               attemptLimit={lesson.quiz.attemptLimit}
+              passingScore={lesson.quiz.passingScore}
             />
           ) : null}
 
@@ -289,6 +317,12 @@ export default async function LessonPlayerPage(
                         {item.isPreview && !enrolled ? (
                           <Badge variant="secondary" className="shrink-0 text-[10px]">preview</Badge>
                         ) : null}
+                        {enrolled && quizStateByLesson.get(item.id) === "passed" ? (
+                          <Badge variant="secondary" className="shrink-0 bg-success/15 text-[10px] text-success">quiz passed</Badge>
+                        ) : null}
+                        {enrolled && quizStateByLesson.get(item.id) === "review" ? (
+                          <Badge variant="secondary" className="shrink-0 text-[10px]">in review</Badge>
+                        ) : null}
                         {locked ? <Badge variant="secondary" className="shrink-0 text-[10px]">locked</Badge> : null}
                       </Link>
                       <p className="sr-only">{moduleById.get(item.moduleId)?.title}</p>
@@ -296,6 +330,11 @@ export default async function LessonPlayerPage(
                   );
                 })}
               </ol>
+              {enrolled ? (
+                <p className="border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
+                  A certificate requires every required lesson plus a passing score on each required-lesson assessment.
+                </p>
+              ) : null}
             </CardContent>
           </Card>
         </aside>

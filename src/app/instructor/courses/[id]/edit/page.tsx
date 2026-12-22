@@ -120,6 +120,7 @@ export default async function InstructorEditCoursePage(
               audioUrl: l.audioUrl,
               embedUrl: l.embedUrl,
               sourceUrl: l.sourceUrl,
+              attachments: l.attachments,
               quiz: l.quiz,
             })),
           }))}

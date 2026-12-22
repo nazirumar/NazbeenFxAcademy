@@ -91,20 +91,43 @@ export const quizSchema = z.object({
   published: z.boolean().default(false),
 });
 
-export const questionSchema = z.object({
-  type: z.enum(["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER", "NUMERICAL"]),
-  prompt: z.string().trim().min(5, "Write a question prompt of at least 5 characters").max(1000),
-  points: z.coerce.number().int().min(1).max(100).default(1),
-  explanation: z.string().trim().max(2000).optional().or(z.literal("")),
-  // Options: 2–8 for choice questions; exactly 2 for TRUE_FALSE.
-  options: z
-    .array(z.object({ text: z.string().trim().min(1).max(300), isCorrect: z.boolean() }))
-    .max(8)
-    .optional(),
-  numericAnswer: z.coerce.number().optional(),
-  numericTolerance: z.coerce.number().min(0).optional(),
-  gradingNotes: z.string().trim().max(2000).optional().or(z.literal("")),
-});
+export const questionSchema = z
+  .object({
+    type: z.enum(["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER", "NUMERICAL"]),
+    prompt: z.string().trim().min(5, "Write a question prompt of at least 5 characters").max(1000),
+    points: z.coerce.number().int().min(1).max(100).default(1),
+    explanation: z.string().trim().max(2000).optional().or(z.literal("")),
+    // Options: 2–8 for choice questions; exactly 2 for TRUE_FALSE.
+    options: z
+      .array(z.object({ text: z.string().trim().min(1).max(300), isCorrect: z.boolean() }))
+      .max(8)
+      .optional(),
+    numericAnswer: z.coerce.number().finite().optional(),
+    numericTolerance: z.coerce.number().finite().min(0).optional(),
+    gradingNotes: z.string().trim().max(2000).optional().or(z.literal("")),
+  })
+  .superRefine((value, ctx) => {
+    const options = value.options ?? [];
+    const correct = options.filter((o) => o.isCorrect).length;
+    if (value.type === "TRUE_FALSE") {
+      if (options.length !== 2 || correct !== 1) {
+        ctx.addIssue({ code: "custom", path: ["options"], message: "True/false questions need exactly two options and one correct answer." });
+      }
+    } else if (value.type === "SINGLE_CHOICE") {
+      if (options.length < 2 || correct !== 1) {
+        ctx.addIssue({ code: "custom", path: ["options"], message: "Single-choice questions need at least two options and exactly one correct answer." });
+      }
+    } else if (value.type === "MULTIPLE_CHOICE") {
+      if (options.length < 2 || correct < 1 || correct === options.length) {
+        ctx.addIssue({ code: "custom", path: ["options"], message: "Multiple-choice questions need at least one correct and one incorrect option." });
+      }
+    } else if (options.length > 0) {
+      ctx.addIssue({ code: "custom", path: ["options"], message: "This question type does not accept options." });
+    }
+    if (value.type === "NUMERICAL" && value.numericAnswer === undefined) {
+      ctx.addIssue({ code: "custom", path: ["numericAnswer"], message: "Numerical questions need an expected answer." });
+    }
+  });
 
 export const enrollSchema = z.object({ slug: slugSchema });
 

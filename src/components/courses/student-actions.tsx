@@ -107,6 +107,8 @@ export function CompleteLessonButton({
             } else {
               toast.error(body.error?.message ?? "Could not mark the lesson complete");
             }
+          } catch {
+            toast.error("Could not mark the lesson complete — check your connection.");
           } finally {
             setBusy(false);
           }
