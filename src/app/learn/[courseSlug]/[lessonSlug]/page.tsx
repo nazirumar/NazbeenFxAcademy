@@ -96,6 +96,12 @@ export default async function LessonPlayerPage(
       })
     : [];
   const completedSet = new Set(completions.map((c) => c.lessonId));
+  const currentProgress = enrolled
+    ? await db.lessonProgress.findUnique({
+        where: { userId_lessonId: { userId: user.id, lessonId: lesson.id } },
+        select: { playbackSeconds: true },
+      })
+    : null;
 
   // Prerequisite locks (only meaningful for enrolled students).
   const lockMap = new Map<string, boolean>();
@@ -217,6 +223,9 @@ export default async function LessonPlayerPage(
             embedUrl={lesson.embedUrl}
             sourceUrl={lesson.sourceUrl}
             title={lesson.title}
+            lessonId={lesson.id}
+            initialSeconds={currentProgress?.playbackSeconds ?? 0}
+            resumeEnabled={enrolled}
           />
 
           {lesson.contentHtml ? (

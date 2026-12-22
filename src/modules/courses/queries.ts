@@ -103,6 +103,7 @@ export interface CourseDetailData {
   seoTitle: string | null;
   seoDescription: string | null;
   isSample: boolean;
+  updatedAt: Date;
   category: { name: string; slug: string };
   modules: {
     id: string;
@@ -131,7 +132,7 @@ export const getPublishedCourseBySlug = cache(async (slug: string): Promise<Cour
       id: true, slug: true, title: true, shortDescription: true, fullDescription: true,
       coverImageUrl: true, thumbnailUrl: true, difficulty: true, access: true, status: true,
       estimatedDurationHours: true, objectives: true, prerequisites: true, seoTitle: true,
-      seoDescription: true, isSample: true,
+      seoDescription: true, isSample: true, updatedAt: true,
       category: { select: { name: true, slug: true } },
       modules: {
         orderBy: { order: "asc" },
@@ -171,6 +172,7 @@ export const getPublishedCourseBySlug = cache(async (slug: string): Promise<Cour
     seoTitle: course.seoTitle,
     seoDescription: course.seoDescription,
     isSample: course.isSample,
+    updatedAt: course.updatedAt,
     category: course.category,
     modules: course.modules,
     quizCount: course._count.quizzes,

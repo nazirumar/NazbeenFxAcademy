@@ -20,8 +20,8 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
     pre: ["class"],
     th: ["scope"],
   },
-  allowedSchemes: ["http", "https", "mailto"],
-  allowedSchemesByTag: { img: ["https", "http"] },
+  allowedSchemes: ["https", "mailto"],
+  allowedSchemesByTag: { img: ["https"] },
   transformTags: {
     // Links open safely — never trust author-provided rel/target.
     a: (tagName, attribs) => ({

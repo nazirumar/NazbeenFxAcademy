@@ -7,6 +7,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { CourseCover } from "@/components/marketing/course-cover";
 import { EnrollButton } from "@/components/courses/student-actions";
 import { LessonTypeIcon } from "@/components/courses/lesson-media";
+import { Button } from "@/components/ui/button";
+import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/authorization";
 import { getPublishedCourseBySlug } from "@/modules/courses/queries";
 import { COURSE_COVERS } from "@/config/visual-assets";
 
@@ -63,6 +66,21 @@ export default async function CourseDetailPage(props: PageProps<"/academy/[slug]
     );
   }
 
+  const viewer = await getCurrentUser();
+  const [instructorRows, enrollment] = await Promise.all([
+    db.courseInstructor.findMany({
+      where: { courseId: course.id },
+      select: { user: { select: { name: true, email: true } } },
+    }),
+    viewer
+      ? db.courseEnrollment.findUnique({
+          where: { userId_courseId: { userId: viewer.id, courseId: course.id } },
+          select: { status: true },
+        })
+      : Promise.resolve(null),
+  ]);
+  const instructorNames = instructorRows.map((row) => row.user.name ?? row.user.email).filter(Boolean);
+  const isEnrolled = Boolean(enrollment && (enrollment.status === "ACTIVE" || enrollment.status === "COMPLETED"));
   const lessons = course.modules.flatMap((m) => m.lessons);
   const totalMinutes = lessons.reduce((sum, l) => sum + l.durationMinutes, 0);
   const previewCount = lessons.filter((l) => l.isPreview).length;
@@ -157,6 +175,7 @@ export default async function CourseDetailPage(props: PageProps<"/academy/[slug]
               {totalMinutes > 0
                 ? `${Math.round(totalMinutes / 60)} h ${totalMinutes % 60} min of material`
                 : "self-paced"}
+              {previewCount > 0 ? " · preview lessons can be opened without enrolling" : ""}
             </p>
             <div className="space-y-3">
               {course.modules.map((module, moduleIndex) => (
@@ -181,7 +200,16 @@ export default async function CourseDetailPage(props: PageProps<"/academy/[slug]
                         >
                           <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
                             <LessonTypeIcon type={lesson.type} className="size-3.5 shrink-0" />
-                            <span className="truncate">{lesson.title}</span>
+                            {lesson.isPreview ? (
+                              <Link
+                                href={`/learn/${course.slug}/${lesson.slug}`}
+                                className="truncate text-foreground underline-offset-4 hover:text-primary hover:underline"
+                              >
+                                {lesson.title}
+                              </Link>
+                            ) : (
+                              <span className="truncate">{lesson.title}</span>
+                            )}
                             <span className="shrink-0 text-xs">{lesson.durationMinutes} min</span>
                           </span>
                           <span className="shrink-0">
@@ -252,14 +280,20 @@ export default async function CourseDetailPage(props: PageProps<"/academy/[slug]
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Instructor</dt>
-                  <dd className="inline-flex items-center gap-1 text-muted-foreground">
-                    <Users className="size-3" aria-hidden="true" />
-                    to be assigned
+                  <dd className="inline-flex items-center gap-1 text-right text-muted-foreground">
+                    <Users className="size-3 shrink-0" aria-hidden="true" />
+                    {instructorNames.length > 0 ? instructorNames.join(", ") : "to be assigned"}
                   </dd>
                 </div>
               </dl>
               <div className="border-t border-border pt-4">
-                <EnrollButton slug={course.slug} premium={course.access === "PREMIUM"} />
+                {isEnrolled ? (
+                  <Button asChild className="w-full">
+                    <Link href={`/learn/${course.slug}`}>Continue learning</Link>
+                  </Button>
+                ) : (
+                  <EnrollButton slug={course.slug} premium={course.access === "PREMIUM"} />
+                )}
               </div>
               <p className="text-[11px] leading-snug text-muted-foreground">
                 Education only. Nothing on this page is financial advice; forex trading carries a
@@ -267,7 +301,7 @@ export default async function CourseDetailPage(props: PageProps<"/academy/[slug]
                 never trading performance.
               </p>
               <p className="text-[11px] text-muted-foreground">
-                Catalog updated {dateFormatter.format(new Date())}
+                Course updated {dateFormatter.format(course.updatedAt)}
               </p>
             </CardContent>
           </Card>

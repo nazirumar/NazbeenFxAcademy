@@ -131,6 +131,12 @@ describe("sanitizeLessonHtml (unsafe HTML is stripped)", () => {
     expect(clean).not.toContain("javascript:");
   });
 
+  it("requires HTTPS for lesson links and images", () => {
+    const clean = sanitizeLessonHtml('<a href="http://example.com/a">link</a><img src="http://example.com/i.png" alt="i">');
+    expect(clean).not.toContain("http://");
+    expect(clean).toContain(">link</a>");
+  });
+
   it("drops style and iframe tags entirely", () => {
     const clean = sanitizeLessonHtml("<style>body{}</style><iframe src='https://evil.example'></iframe><p>hi</p>");
     expect(clean).not.toContain("<style");

@@ -2,6 +2,7 @@ import { PlayCircle, FileText, Headphones, File, Frame, Radio, ListChecks } from
 import type { ComponentType } from "react";
 import type { LessonType } from "@prisma/client";
 import { resolveMedia } from "@/lib/media";
+import { MediaResume } from "@/components/courses/media-resume";
 
 const ICONS: Record<LessonType, ComponentType<{ className?: string }>> = {
   VIDEO: PlayCircle,
@@ -26,6 +27,9 @@ export function LessonMedia({
   embedUrl,
   sourceUrl,
   title,
+  lessonId,
+  initialSeconds,
+  resumeEnabled,
 }: {
   type: LessonType | string;
   videoUrl: string | null;
@@ -33,6 +37,9 @@ export function LessonMedia({
   embedUrl: string | null;
   sourceUrl: string | null;
   title: string;
+  lessonId?: string;
+  initialSeconds?: number | null;
+  resumeEnabled?: boolean;
 }) {
   const rawUrl = type === "VIDEO" ? videoUrl : type === "AUDIO" ? audioUrl : type === "EMBED" ? embedUrl : type === "PDF" ? sourceUrl : null;
   const kind = (type === "PDF" ? "PDF" : (type as "VIDEO" | "AUDIO" | "EMBED")) as "VIDEO" | "AUDIO" | "PDF" | "EMBED";
@@ -48,14 +55,32 @@ export function LessonMedia({
 
   switch (media.renderer) {
     case "native-video":
-      return (
+      return lessonId ? (
+        <MediaResume
+          kind="video"
+          src={media.url ?? ""}
+          title={title}
+          lessonId={lessonId}
+          initialSeconds={initialSeconds}
+          enabled={resumeEnabled}
+        />
+      ) : (
         <video controls preload="metadata" className="aspect-video w-full rounded-xl border border-border bg-black" aria-label={`Video: ${title}`}>
           <source src={media.url ?? ""} />
           Your browser does not support embedded video.
         </video>
       );
     case "native-audio":
-      return (
+      return lessonId ? (
+        <MediaResume
+          kind="audio"
+          src={media.url ?? ""}
+          title={title}
+          lessonId={lessonId}
+          initialSeconds={initialSeconds}
+          enabled={resumeEnabled}
+        />
+      ) : (
         <audio controls preload="metadata" className="w-full" aria-label={`Audio: ${title}`}>
           <source src={media.url ?? ""} />
           Your browser does not support embedded audio.
