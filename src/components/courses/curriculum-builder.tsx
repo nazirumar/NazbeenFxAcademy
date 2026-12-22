@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ChevronDown,
   ChevronUp,
@@ -136,6 +137,67 @@ function Notice({ state }: { state: { status: string; message?: string } }) {
     return <p role="alert" className="text-xs text-destructive">{state.message}</p>;
   }
   return null;
+}
+
+/** Private storage upload (PDF, images, Office docs, audio/video, TXT). */
+function PrivateUploadForm({ lessonId }: { lessonId: string }) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [feedback, setFeedback] = useState<{ status: "success" | "error"; message: string } | null>(null);
+
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFeedback(null);
+    const form = event.currentTarget;
+    const fileInput = form.elements.namedItem("file") as HTMLInputElement | null;
+    const titleInput = form.elements.namedItem("title") as HTMLInputElement | null;
+    const file = fileInput?.files?.[0];
+    const title = (titleInput?.value ?? file?.name ?? "").trim();
+    if (!file || !title) {
+      setFeedback({ status: "error", message: "Choose a file and enter a title." });
+      return;
+    }
+    setPending(true);
+    try {
+      const body = new FormData();
+      body.set("file", file);
+      body.set("title", title);
+      const res = await fetch(`/api/lessons/${lessonId}/attachments`, { method: "POST", body });
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: { message?: string } } | null;
+      if (!res.ok || !json?.ok) {
+        setFeedback({ status: "error", message: json?.error?.message ?? "Upload failed." });
+        return;
+      }
+      form.reset();
+      setFeedback({ status: "success", message: "Private resource uploaded." });
+      router.refresh();
+    } catch {
+      setFeedback({ status: "error", message: "Upload failed — check your connection." });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end rounded-md border border-dashed border-border p-3">
+      <Field>
+        <FieldLabel htmlFor={`upload-title-${lessonId}`}>Or upload a private file</FieldLabel>
+        <Input id={`upload-title-${lessonId}`} name="title" placeholder="Worksheet PDF" />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`upload-file-${lessonId}`}>File (PDF, image, DOCX, PPTX, MP3, MP4, TXT)</FieldLabel>
+        <Input id={`upload-file-${lessonId}`} name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.docx,.pptx,.mp3,.mp4" />
+      </Field>
+      <Button type="submit" size="sm" variant="outline" disabled={pending}>
+        {pending ? "Uploading…" : "Upload file"}
+      </Button>
+      {feedback ? (
+        <p role={feedback.status === "error" ? "alert" : "status"} className={`text-xs sm:col-span-3 ${feedback.status === "error" ? "text-destructive" : "text-success"}`}>
+          {feedback.message}
+        </p>
+      ) : null}
+    </form>
+  );
 }
 
 function ModuleCreator({ courseId }: { courseId: string }) {
@@ -506,7 +568,9 @@ function LessonEditor({
                   <li key={a.id} className="flex items-center justify-between gap-3 rounded-md border border-border/70 bg-background px-3 py-2 text-sm">
                     <div className="min-w-0">
                       <p className="truncate text-foreground">{a.title}</p>
-                      <p className="truncate text-[11px] text-muted-foreground">{a.url}</p>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {a.url.startsWith("managed://") ? "Private managed upload" : a.url}
+                      </p>
                     </div>
                     <form action={deleteAttachmentFormAction}>
                       <input type="hidden" name="attachmentId" value={a.id} />
@@ -536,7 +600,11 @@ function LessonEditor({
               <Button type="submit" size="sm" variant="outline" disabled={addingAttachment}>{addingAttachment ? "Adding…" : "Add attachment"}</Button>
             </form>
             <Notice state={addAttachmentState} />
-            <p className="text-[11px] text-muted-foreground">Attachments are URL references. Private/storage-backed uploads are handled in the media/storage slice.</p>
+            <PrivateUploadForm lessonId={lesson.id} />
+            <p className="text-[11px] text-muted-foreground">
+              Uploaded files are stored privately and served only through access-checked lesson routes.
+              External links must be public HTTPS URLs (max 10 MB per upload).
+            </p>
           </div>
 
           {/* Quiz authoring */}

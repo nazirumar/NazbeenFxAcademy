@@ -20,6 +20,18 @@ import {
 } from "@/modules/courses/schemas";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
+import {
+  isManagedAttachmentUrl,
+  isSafeExternalUrl,
+  parseManagedStorageKey,
+  type CourseResourceMimeType,
+} from "@/modules/courses/media-validation";
+import {
+  buildCourseStorageKey,
+  courseMediaConfigured,
+  putCourseResource,
+  removeCourseResource,
+} from "@/modules/courses/media-storage";
 
 /**
  * Course-engine write service. Authorization is resolved by the CALLER for
@@ -778,6 +790,12 @@ export async function addAttachment(
   const invalid = validate(raw, attachmentSchema);
   if (invalid) return invalid;
   const input = raw as { title: string; url: string };
+  if (isManagedAttachmentUrl(input.url) && !parseManagedStorageKey(input.url)) {
+    return fail("VALIDATION", "Invalid managed resource reference.");
+  }
+  if (!isManagedAttachmentUrl(input.url) && !isSafeExternalUrl(input.url)) {
+    return fail("VALIDATION", "Only public HTTPS URLs or managed uploads are allowed.");
+  }
   const lesson = await db.lesson.findUnique({
     where: { id: lessonId },
     select: { id: true, courseId: true },
@@ -795,7 +813,60 @@ export async function addAttachment(
     data: { lessonId, title: input.title, url: input.url, order: (last?.order ?? -1) + 1 },
     select: { id: true },
   });
+  await writeAudit({
+    actorId,
+    action: "course.attachment_added",
+    targetType: "course",
+    targetId: lesson.courseId,
+    metadata: { lessonId, attachmentId: created.id, managed: isManagedAttachmentUrl(input.url) },
+  });
   return ok(created);
+}
+
+/**
+ * Validated private upload into the existing storage adapter. Ownership and
+ * role checks run BEFORE any bytes are written; DB failures clean up bytes.
+ */
+export async function uploadLessonAttachment(
+  actorId: string,
+  actorRole: string,
+  lessonId: string,
+  input: { title: string; bytes: Uint8Array; mimeType: CourseResourceMimeType },
+): Promise<ApiResult<{ id: string; courseId: string }>> {
+  if (!courseMediaConfigured()) {
+    return fail("PROVIDER_ERROR", "Private course storage is not configured on this deployment.");
+  }
+  const lesson = await db.lesson.findUnique({
+    where: { id: lessonId },
+    select: { id: true, courseId: true },
+  });
+  if (!lesson) return fail("NOT_FOUND", "Lesson not found.");
+  const guard = await assertCourseEditable(actorId, actorRole, lesson.courseId);
+  if (!guard.ok) return guard;
+
+  const storageKey = buildCourseStorageKey(input.mimeType);
+  await putCourseResource(storageKey, input.bytes, input.mimeType);
+  try {
+    const created = await addAttachment(actorId, actorRole, lessonId, {
+      title: input.title,
+      url: `managed://${storageKey}`,
+    });
+    if (!created.ok) {
+      await removeCourseResource(storageKey);
+      return created;
+    }
+    await writeAudit({
+      actorId,
+      action: "course.attachment_uploaded",
+      targetType: "course",
+      targetId: lesson.courseId,
+      metadata: { lessonId, attachmentId: created.data.id, mimeType: input.mimeType, byteSize: input.bytes.byteLength },
+    });
+    return ok({ id: created.data.id, courseId: lesson.courseId });
+  } catch (error) {
+    await removeCourseResource(storageKey);
+    throw error;
+  }
 }
 
 export async function deleteAttachment(
@@ -805,12 +876,21 @@ export async function deleteAttachment(
 ): Promise<ApiResult<{ id: string }>> {
   const attachment = await db.lessonAttachment.findUnique({
     where: { id: attachmentId },
-    select: { id: true, lesson: { select: { courseId: true } } },
+    select: { id: true, url: true, lesson: { select: { courseId: true } } },
   });
   if (!attachment) return fail("NOT_FOUND", "Attachment not found.");
   const guard = await assertCourseEditable(actorId, actorRole, attachment.lesson.courseId);
   if (!guard.ok) return guard;
   await db.lessonAttachment.delete({ where: { id: attachmentId } });
+  const storageKey = parseManagedStorageKey(attachment.url);
+  if (storageKey) await removeCourseResource(storageKey);
+  await writeAudit({
+    actorId,
+    action: "course.attachment_deleted",
+    targetType: "course",
+    targetId: attachment.lesson.courseId,
+    metadata: { attachmentId, managed: Boolean(storageKey) },
+  });
   return ok({ id: attachmentId });
 }
 

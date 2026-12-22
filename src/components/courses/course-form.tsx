@@ -137,6 +137,7 @@ export function CourseForm({
           <Input id="course-cover" name="coverImageUrl" type="url" defaultValue={values.coverImageUrl} placeholder="https://…" />
           <FieldError>{error("coverImageUrl")}</FieldError>
         </Field>
+        <p className="text-[11px] text-muted-foreground sm:col-span-2">Use public HTTPS image URLs. Private course files are uploaded per lesson.</p>
       </div>
 
       <Field>

@@ -1,12 +1,12 @@
-
 /**
- * Media provider abstraction (Phase 04).
+ * Media provider abstraction (Phase 04, hardened in Phase 17 C4).
  *
- * The platform does not run its own streaming server and does not hold any
- * storage credentials: lesson media are REFERENCES (external HTTPS URLs)
- * resolved through this module. When object storage (STORAGE_* env) is
- * provisioned, a signed-URL provider plugs in behind the same interface.
+ * Lesson media are REFERENCES (public HTTPS URLs) resolved through this
+ * module. Only allowlisted embed providers are normalized into iframes;
+ * arbitrary hosts, executable schemes and unsafe IDs are rejected.
  */
+
+import { isSafeExternalUrl } from "@/modules/courses/media-validation";
 
 export type MediaKind = "VIDEO" | "AUDIO" | "PDF" | "EMBED";
 
@@ -19,45 +19,36 @@ export interface ResolvedMedia {
   note?: string;
 }
 
-const EMBED_HOSTS = new Set([
-  "www.youtube.com",
-  "youtube.com",
-  "youtu.be",
-  "player.vimeo.com",
-]);
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+const VIMEO_ID = /^\d+$/;
 
 function safeHttpUrl(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  try {
-    const url = new URL(raw);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    return url.toString();
-  } catch {
-    return null;
-  }
+  return raw ? isSafeExternalUrl(raw) : null;
 }
 
 /**
  * YouTube watch/share URLs are converted to the privacy-enhanced
- * nocookie embed host; other hosts must already be embed-friendly.
+ * nocookie embed host; Vimeo is restricted to numeric player URLs.
  */
 function toEmbedUrl(raw: string): string | null {
-  try {
-    const url = new URL(raw);
-    const host = url.hostname;
-    if (host === "youtu.be") {
-      const id = url.pathname.slice(1).split("/")[0];
-      return id ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}` : null;
-    }
-    if (host === "youtube.com" || host === "www.youtube.com") {
-      const id = url.searchParams.get("v") ?? url.pathname.split("/embed/")[1]?.split("/")[0];
-      return id ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}` : null;
-    }
-    if (EMBED_HOSTS.has(host)) return url.toString();
-    return null;
-  } catch {
-    return null;
+  const safe = safeHttpUrl(raw);
+  if (!safe) return null;
+  const url = new URL(safe);
+  const host = url.hostname.toLowerCase();
+
+  if (host === "youtu.be" || host === "www.youtu.be") {
+    const id = url.pathname.slice(1).split("/")[0];
+    return id && YOUTUBE_ID.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : null;
   }
+  if (host === "youtube.com" || host === "www.youtube.com" || host === "m.youtube.com") {
+    const id = url.searchParams.get("v") ?? url.pathname.split("/embed/")[1]?.split("/")[0];
+    return id && YOUTUBE_ID.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : null;
+  }
+  if (host === "player.vimeo.com") {
+    const id = url.pathname.split("/").filter(Boolean).find((segment) => VIMEO_ID.test(segment));
+    return id ? `https://player.vimeo.com/video/${id}` : null;
+  }
+  return null;
 }
 
 export function resolveMedia(kind: MediaKind, rawUrl: string | null | undefined): ResolvedMedia {

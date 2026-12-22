@@ -3,6 +3,13 @@
  * actions). Pure module — client forms and server actions/APIs share them.
  */
 import { z } from "zod";
+import { isManagedAttachmentUrl, isSafeExternalUrl } from "@/modules/courses/media-validation";
+
+const safeHttpUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((value) => isSafeExternalUrl(value) !== null, "Use a public HTTPS URL");
 
 export const slugSchema = z
   .string()
@@ -29,8 +36,8 @@ export const courseCreateSchema = z.object({
 });
 
 export const courseUpdateSchema = courseCreateSchema.extend({
-  thumbnailUrl: z.string().url().max(500).optional().or(z.literal("")),
-  coverImageUrl: z.string().url().max(500).optional().or(z.literal("")),
+  thumbnailUrl: safeHttpUrlSchema.optional().or(z.literal("")),
+  coverImageUrl: safeHttpUrlSchema.optional().or(z.literal("")),
   objectives: z.string().trim().max(4000).optional().or(z.literal("")),
   prerequisites: z.string().trim().max(4000).optional().or(z.literal("")),
   seoTitle: z.string().trim().max(120).optional().or(z.literal("")),
@@ -50,15 +57,22 @@ export const lessonSchema = z.object({
   isPreview: z.boolean().default(false),
   durationMinutes: z.coerce.number().int().min(0).max(600).default(0),
   contentHtml: z.string().max(100_000).optional().or(z.literal("")),
-  videoUrl: z.string().url().max(500).optional().or(z.literal("")),
-  audioUrl: z.string().url().max(500).optional().or(z.literal("")),
-  embedUrl: z.string().url().max(500).optional().or(z.literal("")),
-  sourceUrl: z.string().url().max(500).optional().or(z.literal("")),
+  videoUrl: safeHttpUrlSchema.optional().or(z.literal("")),
+  audioUrl: safeHttpUrlSchema.optional().or(z.literal("")),
+  embedUrl: safeHttpUrlSchema.optional().or(z.literal("")),
+  sourceUrl: safeHttpUrlSchema.optional().or(z.literal("")),
 });
 
 export const attachmentSchema = z.object({
   title: z.string().trim().min(1).max(120),
-  url: z.string().url().max(500),
+  url: z
+    .string()
+    .trim()
+    .max(500)
+    .refine(
+      (value) => isManagedAttachmentUrl(value) || isSafeExternalUrl(value) !== null,
+      "Use a public HTTPS URL or a managed private upload",
+    ),
 });
 
 export const prerequisiteSchema = z.object({
