@@ -34,11 +34,26 @@ export default async function AdminLearningPathsPage({ searchParams }: AdminPath
   const enrollmentCount = selectedId ? await db.learningPathEnrollment.count({ where: { pathId: selectedId } }) : 0;
   const [courses, lessons, quizzes] = selectedId
     ? await Promise.all([
-        db.course.findMany({ select: { id: true, title: true }, orderBy: { title: "asc" }, take: 100 }),
-        db.lesson.findMany({ select: { id: true, title: true }, orderBy: { title: "asc" }, take: 200 }),
-        db.quiz.findMany({ select: { id: true, title: true }, orderBy: { title: "asc" }, take: 200 }),
+        db.course.findMany({
+          select: { id: true, title: true, slug: true, status: true, category: { select: { name: true } } },
+          orderBy: { title: "asc" },
+          take: 100,
+        }),
+        db.lesson.findMany({
+          select: { id: true, title: true, course: { select: { title: true } } },
+          orderBy: { title: "asc" },
+          take: 200,
+        }),
+        db.quiz.findMany({
+          select: { id: true, title: true, published: true },
+          orderBy: { title: "asc" },
+          take: 200,
+        }),
       ])
     : [[], [], []];
+  const usedCourseIds = new Set(
+    selected?.stages.flatMap((stage) => stage.items.filter((item) => item.courseId).map((item) => item.courseId!)) ?? [],
+  );
 
   return (
     <div className="space-y-6">
@@ -63,7 +78,7 @@ export default async function AdminLearningPathsPage({ searchParams }: AdminPath
           action={async (formData: FormData) => {
             "use server";
             const { upsertPathAction } = await import("@/modules/learning/admin-actions");
-            const admin = await requireMinimumRole("ADMIN", "/admin/learning");
+            await requireMinimumRole("ADMIN", "/admin/learning");
             const id = String(formData.get("id") ?? "") || undefined;
             const result = await upsertPathAction({
               ...(id ? { id } : {}),
@@ -118,6 +133,7 @@ export default async function AdminLearningPathsPage({ searchParams }: AdminPath
         courses={courses}
         lessons={lessons}
         quizzes={quizzes}
+        usedCourseIds={Array.from(usedCourseIds)}
       /> : null}
     </div>
   );

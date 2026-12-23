@@ -142,7 +142,7 @@ export default async function DashboardSearchPage(props: PageProps<"/dashboard/s
               {results.paths.map((path) => (
                 <ResultRow
                   key={path.slug}
-                  href="/dashboard/learning-paths"
+                  href="/dashboard/learning/roadmap"
                   title={path.title}
                   description={path.description}
                 />

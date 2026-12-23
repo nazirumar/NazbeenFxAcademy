@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   addItemAction, createStageAction, removeItemAction, reorderStagesAction,
-  setItemRequiredAction, setPathStatusAction, upsertAchievementAction, upsertSkillAction, upsertXpRuleAction, adminAdjustXpAction,
+  setItemRequiredAction, setPathStatusAction, upsertAchievementAction, upsertSkillAction, upsertXpRuleAction,
 } from "@/modules/learning/admin-actions";
 
 /** Publish / archive controls (admin, audited). */
@@ -41,6 +41,10 @@ export interface AdminStage {
   items: { id: string; kind: string; title: string; isRequired: boolean; estimatedMinutes: number | null }[];
 }
 
+type CourseOption = { id: string; title: string; slug?: string; status?: string; category?: { name: string } | null };
+type LessonOption = { id: string; title: string; course?: { title: string } | null };
+type QuizOption = { id: string; title: string; published?: boolean };
+
 /** Stage + item manager (client). Structural changes are validated server-side. */
 export function StageManager({
   pathId,
@@ -48,12 +52,14 @@ export function StageManager({
   courses,
   lessons,
   quizzes,
+  usedCourseIds = [],
 }: {
   pathId: string;
   stages: AdminStage[];
-  courses: { id: string; title: string }[];
-  lessons: { id: string; title: string }[];
-  quizzes: { id: string; title: string }[];
+  courses: CourseOption[];
+  lessons: LessonOption[];
+  quizzes: QuizOption[];
+  usedCourseIds?: string[];
 }) {
   const [pending, startTransition] = useTransition();
   const [stageTitle, setStageTitle] = useState("");
@@ -143,6 +149,7 @@ export function StageManager({
   };
 
   const refOptions = kind === "COURSE" ? courses : kind === "LESSON" ? lessons : kind === "QUIZ" ? quizzes : courses;
+  const usedCourseSet = new Set(usedCourseIds);
 
   return (
     <div className="space-y-4">
@@ -200,19 +207,39 @@ export function StageManager({
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor={`anchor-${stage.id}`} className="text-xs">Anchor course (study sessions)</Label>
-                  <select id={`anchor-${stage.id}`} value={refId} onChange={(event) => setRefId(event.target.value)} className="rounded-md border border-border bg-background px-2 py-1.5 text-sm">
+                  <select id={`anchor-${stage.id}`} value={refId} onChange={(event) => setRefId(event.target.value)} className="min-w-56 rounded-md border border-border bg-background px-2 py-1.5 text-sm">
                     <option value="">Select…</option>
-                    {courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+                    {courses.map((course) => <option key={course.id} value={course.id}>{course.title}{course.category?.name ? ` — ${course.category.name}` : ""}</option>)}
                   </select>
                 </div>
               </>
             ) : (
               <div className="space-y-1">
                 <Label htmlFor={`ref-${stage.id}`} className="text-xs">{kind === "COURSE" ? "Course" : kind === "LESSON" ? "Lesson" : "Quiz"}</Label>
-                <select id={`ref-${stage.id}`} value={refId} onChange={(event) => setRefId(event.target.value)} className="rounded-md border border-border bg-background px-2 py-1.5 text-sm">
+                <select id={`ref-${stage.id}`} value={refId} onChange={(event) => setRefId(event.target.value)} className="min-w-56 rounded-md border border-border bg-background px-2 py-1.5 text-sm">
                   <option value="">Select…</option>
-                  {refOptions.map((option) => <option key={option.id} value={option.id}>{option.title}</option>)}
+                  {refOptions.map((option) => {
+                    const course = option as CourseOption;
+                    const lesson = option as LessonOption;
+                    const quiz = option as QuizOption;
+                    const suffix =
+                      kind === "COURSE"
+                        ? [course.category?.name, course.status?.toLowerCase(), usedCourseSet.has(option.id) ? "already in path" : null].filter(Boolean).join(" · ")
+                        : kind === "LESSON"
+                          ? lesson.course?.title ?? ""
+                          : quiz.published === false
+                            ? "draft"
+                            : "";
+                    return (
+                      <option key={option.id} value={option.id}>
+                        {option.title}{suffix ? ` — ${suffix}` : ""}
+                      </option>
+                    );
+                  })}
                 </select>
+                {kind === "COURSE" && refId && usedCourseSet.has(refId) ? (
+                  <p className="max-w-xs text-[11px] text-muted-foreground">This course is already used in this path (adding it again is allowed, but usually not intended).</p>
+                ) : null}
               </div>
             )}
             <label className="inline-flex items-center gap-1.5 text-xs">

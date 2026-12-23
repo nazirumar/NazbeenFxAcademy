@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/authorization";
 import { getCoursePublishChecklist } from "@/modules/courses/service";
+import { getCoursePathUsage, summarizePathUsage } from "@/modules/courses/path-usage";
 
 export const metadata = { title: "Course detail — Nazbeen Academy Admin" };
 
@@ -27,7 +28,10 @@ export default async function AdminCourseDetailPage(props: PageProps<"/admin/cou
     },
   });
   if (!course) notFound();
-  const checklistResult = await getCoursePublishChecklist(course.id);
+  const [checklistResult, pathRefs] = await Promise.all([
+    getCoursePublishChecklist(course.id),
+    getCoursePathUsage(course.id),
+  ]);
   const checklist = checklistResult.ok ? checklistResult.data : [];
 
   return (
@@ -110,6 +114,40 @@ export default async function AdminCourseDetailPage(props: PageProps<"/admin/cou
             <Archive className="size-3.5" aria-hidden="true" />
             Archiving keeps existing enrollments and progress readable while hiding the course from the catalog.
           </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-foreground">Learning paths</h2>
+            <span className="text-xs text-muted-foreground">{summarizePathUsage(pathRefs)}</span>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Paths reference this course by ID — no course content is duplicated. Edit sequencing in the path manager.
+          </p>
+          {pathRefs.length === 0 ? (
+            <p className="mt-3 rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground">
+              This course is not part of a learning path yet. Add it as a COURSE item in Admin → Learning → Paths.
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {pathRefs.map((ref) => (
+                <li key={ref.pathId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+                  <div className="min-w-0">
+                    <p className="font-medium text-foreground">{ref.title}</p>
+                    <p className="text-xs text-muted-foreground">{ref.detail}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="font-normal">{ref.published ? "published" : "draft"}</Badge>
+                    <Button size="sm" variant="outline" asChild>
+                      <Link href={`/admin/learning/paths?id=${ref.pathId}`}>Manage path</Link>
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </CardContent>
       </Card>
     </div>

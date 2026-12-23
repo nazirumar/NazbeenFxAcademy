@@ -57,7 +57,7 @@ const itemIcons: Record<string, ComponentType<{ className?: string }>> = {
   "/dashboard/learning": BookOpen,
   "/dashboard/mentorship": Users2,
   "/dashboard/instructors": UserCheck2,
-  "/dashboard/learning-paths": Route,
+  "/dashboard/learning/roadmap": Route,
   "/dashboard/billing": CreditCard,
   "/dashboard/market-lab": ChartLine,
   "/dashboard/market-replay": CandlestickChart,

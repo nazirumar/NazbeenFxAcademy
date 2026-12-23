@@ -49,7 +49,7 @@ export const DASHBOARD_NAV: readonly NavSection[] = [
     items: [
       { label: "Overview", href: "/dashboard", title: "Your progress at a glance" },
       { label: "My Learning", href: "/dashboard/learning" },
-      { label: "Learning Paths", href: "/dashboard/learning-paths" },
+      { label: "Roadmap", href: "/dashboard/learning/roadmap" },
       { label: "Market Lab", href: "/dashboard/market-lab" },
       { label: "Market Replay", href: "/dashboard/market-replay" },
       { label: "News", href: "/dashboard/news", title: "High-impact EUR/USD economic calendar" },
@@ -238,6 +238,7 @@ export const ADMIN_NAV: readonly NavItem[] = [
   { label: "Platform Settings", href: "/admin/platform-settings" },
   { label: "CMS pages", href: "/admin/cms" },
   { label: "Media library", href: "/admin/media" },
+  { label: "Brand", href: "/admin/brand" },
   { label: "Users", href: "/admin/users" },
   { label: "Roles & approvals", href: "/admin/roles" },
   { label: "Content governance", href: "/admin/content" },

@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { db } from "@/lib/db";
+import { courseAdminWhere } from "@/modules/courses/admin-filters";
 
 /**
  * Course-engine read queries (server-only). Catalog pages may cache public
@@ -191,12 +192,18 @@ export const getCategories = cache(async () => {
   return db.courseCategory.findMany({ orderBy: { order: "asc" } });
 });
 
-/** Learning paths with their ordered courses (published or planned metadata). */
+/** Learning paths with ordered course entries for marketing/catalog surfaces.
+ * Canonical source is the Phase 12 stage/item engine (COURSE items). Legacy
+ * LearningPathCourse rows are merged in for backward compatibility when a path
+ * has no stage course items yet. No course content is duplicated. */
 export const getLearningPaths = cache(async () => {
   const paths = await db.learningPath.findMany({
     orderBy: { order: "asc" },
     select: {
-      id: true, slug: true, title: true, description: true,
+      id: true,
+      slug: true,
+      title: true,
+      description: true,
       courses: {
         orderBy: { order: "asc" },
         select: {
@@ -209,9 +216,46 @@ export const getLearningPaths = cache(async () => {
           },
         },
       },
+      stages: {
+        orderBy: { order: "asc" },
+        select: {
+          items: {
+            where: { kind: "COURSE", courseId: { not: null } },
+            orderBy: { order: "asc" },
+            select: {
+              isRequired: true,
+              course: {
+                select: {
+                  id: true, slug: true, title: true, shortDescription: true, difficulty: true,
+                  access: true, status: true, estimatedDurationHours: true,
+                },
+              },
+            },
+          },
+        },
+      },
     },
   });
-  return paths;
+
+  return paths.map((path) => {
+    const stageCourses = path.stages
+      .flatMap((stage) => stage.items)
+      .flatMap((item) => (item.course ? [{ isRequired: item.isRequired, course: item.course }] : []));
+    const seen = new Set<string>();
+    const merged: typeof path.courses = [];
+    for (const entry of [...stageCourses, ...path.courses]) {
+      if (seen.has(entry.course.id)) continue;
+      seen.add(entry.course.id);
+      merged.push(entry);
+    }
+    return {
+      id: path.id,
+      slug: path.slug,
+      title: path.title,
+      description: path.description,
+      courses: merged,
+    };
+  });
 });
 
 /** Student's enrollments joined with course cards (My Learning / dashboard). */
@@ -330,27 +374,17 @@ export async function isInstructorOf(userId: string, courseId: string): Promise<
   return assignment !== null;
 }
 
-/** Admin course list with search/status filter + pagination. */
-const COURSE_STATUSES = ["DRAFT", "IN_REVIEW", "PUBLISHED", "ARCHIVED"] as const;
-type CourseStatusValue = (typeof COURSE_STATUSES)[number];
-
-export async function listCoursesAdmin(query: { q?: string; status?: string; page?: number }) {
+/** Admin course list with whitelisted filters + pagination. */
+export async function listCoursesAdmin(query: {
+  q?: string;
+  status?: string;
+  access?: string;
+  categoryId?: string;
+  page?: number;
+}) {
   const page = Math.max(1, query.page ?? 1);
   const perPage = 15;
-  const status = COURSE_STATUSES.includes(query.status as CourseStatusValue)
-    ? (query.status as CourseStatusValue)
-    : undefined;
-  const where = {
-    ...(query.q
-      ? {
-          OR: [
-            { title: { contains: query.q, mode: "insensitive" as const } },
-            { slug: { contains: query.q, mode: "insensitive" as const } },
-          ],
-        }
-      : {}),
-    ...(status ? { status } : {}),
-  };
+  const where = courseAdminWhere(query);
   const [items, total] = await Promise.all([
     db.course.findMany({
       where,
