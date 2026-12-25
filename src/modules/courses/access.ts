@@ -108,8 +108,10 @@ export async function resolveCourseAccess(
     : null;
   const enrolled = enrollment?.status === "ACTIVE" || enrollment?.status === "COMPLETED";
 
+  const { hasPremiumCourseAccess } = await import("@/modules/billing/entitlements");
+  const hasPremium = viewer ? await hasPremiumCourseAccess(viewer.id) : false;
   const decision = decideCourseAccess(
-    viewer ? { role: viewer.role, enrolled } : null,
+    viewer ? { role: viewer.role, enrolled, hasPremium } : null,
     course,
     options,
   );

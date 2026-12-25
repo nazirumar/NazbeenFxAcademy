@@ -9,35 +9,23 @@ import { FreeLearningSection } from "@/components/marketing/free-learning";
 import { MembershipPreviewSection } from "@/components/marketing/membership-preview";
 import { FaqPreviewSection } from "@/components/marketing/faq-preview";
 import { CTASection } from "@/components/marketing/cta-section";
+import { HomeCmsRenderer } from "@/components/cms/home-cms";
+import { getPublishedCmsPage, isCmsEnabled } from "@/modules/cms/service";
+import type { CmsBlock } from "@/modules/cms/schemas";
 
-/**
- * Homepage — sections 1–11 per the Phase 02 spec; the footer (section 12)
- * lives in the marketing layout.
- */
-export default function HomePage() {
+function StaticHome() {
   return (
     <>
-      {/* 1 — Hero */}
       <HeroSection />
-      {/* 2 — Learning philosophy */}
       <PhilosophySection />
-      {/* 3 — Learning framework */}
       <FrameworkSection />
-      {/* 4 — Featured learning paths */}
       <FeaturedPathsSection />
-      {/* 5 — Trading technology */}
       <TechnologyPreviewSection />
-      {/* 6 — Platform preview */}
       <PlatformPreviewSection />
-      {/* 7 — Risk-first education */}
       <RiskFirstSection />
-      {/* 8 — Free learning */}
       <FreeLearningSection />
-      {/* 9 — Membership preview */}
       <MembershipPreviewSection />
-      {/* 10 — FAQ */}
       <FaqPreviewSection />
-      {/* 11 — Final CTA */}
       <CTASection
         headline="Your trading journey starts with understanding the market."
         description="Create a free account to track your learning progress, use the journal and strategy lab, and read the full resource library."
@@ -48,4 +36,23 @@ export default function HomePage() {
       />
     </>
   );
+}
+
+/**
+ * Homepage. When CMS is enabled and a published `home` page exists, its
+ * validated blocks are rendered. Otherwise the reviewed static homepage is used.
+ * DB failures fall back to static content.
+ */
+export default async function HomePage() {
+  let cmsBlocks: CmsBlock[] | null = null;
+  try {
+    if (await isCmsEnabled()) {
+      const page = await getPublishedCmsPage("home");
+      if (page) cmsBlocks = page.blocks;
+    }
+  } catch {
+    // fall back to static homepage
+  }
+  if (cmsBlocks) return <HomeCmsRenderer blocks={cmsBlocks} />;
+  return <StaticHome />;
 }

@@ -194,8 +194,16 @@ export function emailConfigured(): boolean {
  * password-reset URL) is echoed back ONLY when delivery is unavailable and
  * the environment is non-production.
  */
-export async function sendEmail(email: OutgoingEmail, devLink?: string): Promise<EmailSendResult> {
+export async function sendEmail(
+  email: OutgoingEmail,
+  devLink?: string,
+  meta?: { eventKey?: string; userId?: string | null; templateKey?: string | null; idempotencyKey?: string; log?: boolean },
+): Promise<EmailSendResult> {
   const result = await emailProvider.send(email);
+  if (meta?.log !== false) {
+    const { recordOutgoingEmail } = await import("@/modules/communications/email-log");
+    await recordOutgoingEmail(email, result, meta);
+  }
   if (!result.delivered && devLink && env.NODE_ENV !== "production") {
     return { ...result, devLink };
   }

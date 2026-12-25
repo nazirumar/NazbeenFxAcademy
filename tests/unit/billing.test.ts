@@ -154,7 +154,8 @@ describe("money (integer minor units — no floats in storage)", () => {
   it("computes period ends deterministically", () => {
     const from = new Date("2026-01-01T00:00:00.000Z");
     expect(addPeriod(from, "MONTHLY").toISOString()).toBe("2026-01-31T00:00:00.000Z");
-    expect(addPeriod(from, "ONE_TIME").toISOString()).toBe("2026-01-01T00:00:00.000Z");
+    // ONE_TIME purchases grant a fixed 365-day access window (no provider renewal plan).
+    expect(addPeriod(from, "ONE_TIME").toISOString()).toBe("2027-01-01T00:00:00.000Z");
   });
 
   it("generates unique payment references", () => {

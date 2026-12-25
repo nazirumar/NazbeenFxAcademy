@@ -18,6 +18,9 @@ export interface PreferencesValues {
   notifyLearningReminders: boolean;
   notifyAnnouncements: boolean;
   notifyCourseUpdates: boolean;
+  notifyCommunity: boolean;
+  notifyEducationalEmails: boolean;
+  notifyPromotionalEmails: boolean;
   notifyEmail: boolean;
 }
 
@@ -143,7 +146,10 @@ export function PreferencesForm({
               ["notifyLearningReminders", "Learning reminders", "Nudges toward your daily target — education only, never trading calls."],
               ["notifyAnnouncements", "Platform announcements", "Curriculum and feature updates."],
               ["notifyCourseUpdates", "Course notifications", "Enrollment and lesson updates."],
+              ["notifyCommunity", "Community notifications", "Replies, mentions and community activity."],
               ["notifyEmail", "Email delivery", "Also send important notifications by email. Security alerts are always created in-app."],
+              ["notifyEducationalEmails", "Educational email updates", "Optional learning digests and course news. Off by default; you can unsubscribe any time."],
+              ["notifyPromotionalEmails", "Promotional & announcement emails", "Optional announcements, offers and marketing updates. Off by default; you can unsubscribe any time."],
             ] as const
           ).map(([name, label, hint]) => (
             <label key={name} htmlFor={`pref-${name}`} className="flex items-start gap-2.5 text-sm">

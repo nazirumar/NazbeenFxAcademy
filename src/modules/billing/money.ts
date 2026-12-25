@@ -75,7 +75,9 @@ export function intervalDetails(interval: string): IntervalDurations {
     case "YEARLY":
       return { periodDays: 365, providerInterval: "annually" };
     case "ONE_TIME":
-      return { periodDays: 0, providerInterval: null };
+      // One-time purchases grant access for a fixed access window (documented).
+      // They do not create provider renewal plans.
+      return { periodDays: 365, providerInterval: null };
     default:
       return { periodDays: 0, providerInterval: null };
   }
@@ -142,6 +144,8 @@ export function addPeriod(from: Date, interval: string): Date {
 /** Payment reference: NA-P-<timestamp base36>-<random>, URL-safe and unique. */
 export function generatePaymentReference(): string {
   const time = Date.now().toString(36);
-  const rand = Math.random().toString(36).slice(2, 10);
+  const bytes = new Uint8Array(8);
+  globalThis.crypto.getRandomValues(bytes);
+  const rand = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
   return `NA-P-${time}-${rand}`;
 }

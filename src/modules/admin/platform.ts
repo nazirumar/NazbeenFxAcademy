@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { hasPermission } from "@/modules/auth/roles";
 import { logger } from "@/lib/logger";
+import { BRAND_COLOR_TOKENS, BRAND_FONT_PRESETS, BRAND_THEME_MODES } from "@/modules/brand/config";
 import type { SessionUser } from "@/types/auth";
 
 /**
@@ -44,6 +45,15 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   { key: "platform.registration_open", label: "Registration open", description: "When false, new sign-ups are disabled.", valueType: "bool", defaultValue: "true" },
   { key: "platform.maintenance_notice", label: "Maintenance notice", description: "Shown on the platform when non-empty.", valueType: "text", defaultValue: "" },
   { key: "platform.cms_enabled", label: "CMS enabled", description: "Enables DB-backed CMS pages and the media library. Deploy the additive CMS migration first; until then this stays safely off.", valueType: "bool", defaultValue: "false" },
+  // Brand identity (DB-backed, safe tokens/URLs only; managed in /admin/brand).
+  { key: "brand.logo_asset_id", label: "Primary logo media asset", description: "Media asset id for the primary logo. Leave empty to use the built-in logo.", valueType: "text", defaultValue: "" },
+  { key: "brand.logo_dark_asset_id", label: "Dark logo media asset", description: "Optional dark-mode logo media asset id. Leave empty to use the primary logo.", valueType: "text", defaultValue: "" },
+  { key: "brand.favicon_asset_id", label: "Favicon media asset", description: "Optional favicon image media asset id. Leave empty to use the default favicon.", valueType: "text", defaultValue: "" },
+  { key: "brand.og_image_asset_id", label: "Default social image media asset", description: "Optional default Open Graph/social image media asset id. Leave empty for the built-in social image.", valueType: "text", defaultValue: "" },
+  { key: "brand.primary_color", label: "Primary brand color", description: "Safe predefined primary color token (emerald, gold, blue, slate).", valueType: "text", defaultValue: "emerald" },
+  { key: "brand.accent_color", label: "Accent brand color", description: "Safe predefined accent color token (emerald, gold, blue, slate).", valueType: "text", defaultValue: "emerald" },
+  { key: "brand.font_preset", label: "Font preset", description: "Safe predefined font preset (geist, system).", valueType: "text", defaultValue: "geist" },
+  { key: "brand.theme_mode_default", label: "Default theme mode", description: "Default public theme mode: dark, light, or system.", valueType: "text", defaultValue: "dark" },
 ];
 
 export async function getSettings(actor: SessionUser): Promise<PlatformResult<{ key: string; value: string; valueType: string; label: string; description: string; updatedAt: Date }[]>> {
@@ -97,6 +107,20 @@ export async function setSetting(actor: SessionUser, input: { key: string; value
   }
   if (definition.key.startsWith("platform.social_") && value && !isValidHttpUrl(value)) {
     return { ok: false, code: "VALIDATION", message: "Provide a valid http(s) URL, or leave it empty." };
+  }
+  // Brand identity is limited to predefined tokens and opaque media ids. No
+  // raw CSS, font stack, script or arbitrary URL can be stored through these keys.
+  if (definition.key.startsWith("brand.") && definition.key.endsWith("_asset_id") && value && !/^[a-zA-Z0-9_-]{1,64}$/.test(value)) {
+    return { ok: false, code: "VALIDATION", message: "Use a media asset id from the Media Library, or leave it empty." };
+  }
+  if ((definition.key === "brand.primary_color" || definition.key === "brand.accent_color") && !BRAND_COLOR_TOKENS.includes(value as (typeof BRAND_COLOR_TOKENS)[number])) {
+    return { ok: false, code: "VALIDATION", message: "Choose a predefined brand color token." };
+  }
+  if (definition.key === "brand.font_preset" && !BRAND_FONT_PRESETS.includes(value as (typeof BRAND_FONT_PRESETS)[number])) {
+    return { ok: false, code: "VALIDATION", message: "Choose a predefined font preset." };
+  }
+  if (definition.key === "brand.theme_mode_default" && !BRAND_THEME_MODES.includes(value as (typeof BRAND_THEME_MODES)[number])) {
+    return { ok: false, code: "VALIDATION", message: "Choose dark, light or system." };
   }
   if (definition.critical && (input.criticalConfirmation ?? "") !== "CONFIRM") {
     return { ok: false, code: "VALIDATION", message: "Critical settings require typing CONFIRM to apply." };

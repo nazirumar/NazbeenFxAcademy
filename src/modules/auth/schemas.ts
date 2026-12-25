@@ -166,6 +166,9 @@ export const preferencesSchema = z.object({
   notifyLearningReminders: z.boolean(),
   notifyAnnouncements: z.boolean(),
   notifyCourseUpdates: z.boolean(),
+  notifyCommunity: z.boolean().optional().default(true),
+  notifyEducationalEmails: z.boolean().optional().default(false),
+  notifyPromotionalEmails: z.boolean().optional().default(false),
   notifyEmail: z.boolean(),
 });
 

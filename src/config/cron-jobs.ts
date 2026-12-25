@@ -25,7 +25,12 @@ export interface CronSchedule {
   wdays: number[];
 }
 
-export type CronJobName = "live-reminders" | "subscriptions" | "weekly-digest" | "retention";
+export type CronJobName =
+  | "live-reminders"
+  | "subscriptions"
+  | "weekly-digest"
+  | "retention"
+  | "communications";
 
 export interface CronJobDefinition {
   name: CronJobName;
@@ -93,6 +98,20 @@ export const CRON_JOBS: readonly CronJobDefinition[] = [
       expiresAt: 0,
       hours: [3],
       minutes: [30],
+      ...everyDay,
+      wdays: [-1],
+    },
+  },
+  {
+    name: "communications",
+    title: "Nazbeen Academy - communications delivery",
+    path: "/api/cron/communications",
+    cadence: "Every 10 minutes",
+    schedule: {
+      timezone: CRON_TIMEZONE,
+      expiresAt: 0,
+      hours: [-1],
+      minutes: [0, 10, 20, 30, 40, 50],
       ...everyDay,
       wdays: [-1],
     },

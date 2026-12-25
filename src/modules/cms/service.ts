@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
+import { z } from "zod";
 import type { ZodError } from "zod";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
@@ -16,6 +17,7 @@ import {
   buildContactCmsInput,
   buildResourcesCmsInput,
 } from "@/modules/cms/marketing-parity";
+import { HOME_CMS_KEY, buildHomeCmsInput } from "@/modules/cms/home-parity";
 import {
   cmsPageKeySchema,
   cmsPageSchema,
@@ -89,6 +91,13 @@ export interface MediaAssetSummary {
   createdAt: Date;
 }
 
+export interface MediaReference {
+  pageKey: string;
+  title: string;
+  status: CmsStatus;
+  location: string;
+}
+
 export interface PublicMediaAsset {
   id: string;
   storageKey: string;
@@ -99,6 +108,23 @@ export interface PublicMediaAsset {
 }
 
 const PUBLIC_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+
+const ASSET_REF_FIELDS = new Set(["imageAssetId", "mobileImageAssetId"]);
+
+function collectAssetRefs(value: unknown, path: string, out: { id: string; location: string }[]): void {
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => collectAssetRefs(item, `${path}[${index}]`, out));
+    return;
+  }
+  if (!value || typeof value !== "object") return;
+  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+    const next = path ? `${path}.${key}` : key;
+    if (ASSET_REF_FIELDS.has(key) && typeof child === "string" && child.trim()) {
+      out.push({ id: child.trim(), location: next });
+    }
+    collectAssetRefs(child, next, out);
+  }
+}
 
 const FORBIDDEN: CmsResult<never> = {
   ok: false,
@@ -214,6 +240,56 @@ export async function listCmsPageRevisions(
       actorEmail: row.createdBy?.email ?? null,
     })),
   };
+}
+
+export async function restoreCmsPageRevision(
+  actor: SessionUser,
+  key: string,
+  revisionId: string,
+): Promise<CmsResult<{ key: string; status: CmsStatus }>> {
+  if (!canWrite(actor)) return FORBIDDEN;
+  const parsedKey = cmsPageKeySchema.safeParse(key);
+  if (!parsedKey.success) return deny("VALIDATION", "Invalid page key.");
+  if (!revisionId || revisionId.length > 64) return deny("VALIDATION", "Invalid revision id.");
+  const page = await db.cmsPage.findUnique({
+    where: { key: parsedKey.data },
+    select: { id: true, key: true, status: true },
+  });
+  if (!page) return deny("NOT_FOUND", "CMS page not found.");
+  if (page.status === "ARCHIVED") return deny("CONFLICT", "Archived pages cannot be restored.");
+
+  const revision = await db.cmsPageRevision.findFirst({
+    where: { id: revisionId, pageId: page.id },
+    select: { title: true, seo: true, blocks: true },
+  });
+  if (!revision) return deny("NOT_FOUND", "Revision not found.");
+  const seo = parseSeoMeta(revision.seo);
+  const blocks = parseCmsBlocks(revision.blocks);
+  if (!seo || !blocks) return deny("CONFLICT", "Stored revision content is invalid.");
+
+  await db.cmsPage.update({
+    where: { id: page.id },
+    data: {
+      title: revision.title,
+      seo: seo as unknown as Prisma.InputJsonValue,
+      blocks: blocks as unknown as Prisma.InputJsonValue,
+      status: "DRAFT",
+      publishedAt: null,
+      publishedById: null,
+      updatedById: actor.id,
+    },
+    select: { id: true },
+  });
+  await writeRevision(page.id, { title: revision.title, status: "DRAFT", seo, blocks }, actor, `Restored revision ${revisionId}`);
+  await writeAudit({
+    actorId: actor.id,
+    actorEmail: actor.email,
+    action: "cms.page_revision_restored",
+    targetType: "cmsPage",
+    targetId: page.key,
+    metadata: { revisionId },
+  });
+  return { ok: true, data: { key: page.key, status: "DRAFT" } };
 }
 
 export async function listCmsPages(actor: SessionUser): Promise<CmsResult<CmsPageSummary[]>> {
@@ -352,6 +428,10 @@ export async function importStaticContactPage(actor: SessionUser): Promise<CmsRe
 
 export async function importStaticResourcesPage(actor: SessionUser): Promise<CmsResult<{ key: string }>> {
   return importStaticPage(actor, RESOURCES_CMS_KEY, "marketing/resources-page", buildResourcesCmsInput);
+}
+
+export async function importStaticHomePage(actor: SessionUser): Promise<CmsResult<{ key: string }>> {
+  return importStaticPage(actor, HOME_CMS_KEY, "marketing/home-page", buildHomeCmsInput);
 }
 
 /** Editing a published page returns it to DRAFT so changes cannot bypass review. */
@@ -569,6 +649,46 @@ export async function listMediaAssets(actor: SessionUser): Promise<CmsResult<Med
   return { ok: true, data: rows };
 }
 
+export async function listMediaAssetReferenceCounts(
+  actor: SessionUser,
+): Promise<CmsResult<Record<string, number>>> {
+  if (!canRead(actor)) return deny("FORBIDDEN", "Settings access required.");
+  const pages = await db.cmsPage.findMany({
+    select: { blocks: true },
+    orderBy: { updatedAt: "desc" },
+    take: 500,
+  });
+  const counts: Record<string, number> = {};
+  for (const page of pages) {
+    const refs: { id: string; location: string }[] = [];
+    collectAssetRefs(page.blocks, "blocks", refs);
+    for (const ref of refs) counts[ref.id] = (counts[ref.id] ?? 0) + 1;
+  }
+  return { ok: true, data: counts };
+}
+
+export async function findMediaAssetReferences(
+  actor: SessionUser,
+  id: string,
+): Promise<CmsResult<MediaReference[]>> {
+  if (!canRead(actor)) return deny("FORBIDDEN", "Settings access required.");
+  if (!id || id.length > 64) return deny("VALIDATION", "Invalid media asset id.");
+  const pages = await db.cmsPage.findMany({
+    select: { key: true, title: true, status: true, blocks: true },
+    orderBy: { updatedAt: "desc" },
+    take: 500,
+  });
+  const refs: MediaReference[] = [];
+  for (const page of pages) {
+    const found: { id: string; location: string }[] = [];
+    collectAssetRefs(page.blocks, "blocks", found);
+    for (const ref of found) {
+      if (ref.id === id) refs.push({ pageKey: page.key, title: page.title, status: page.status as CmsStatus, location: ref.location });
+    }
+  }
+  return { ok: true, data: refs };
+}
+
 /**
  * Public read of a registered image. The id is an opaque registry key — no user
  * input ever becomes a storage path. Scriptable/undeclared formats are refused.
@@ -633,6 +753,7 @@ export async function registerMediaAsset(
 export async function removeMediaAsset(
   actor: SessionUser,
   id: string,
+  options?: { force?: boolean },
 ): Promise<CmsResult<{ id: string }>> {
   if (!canWrite(actor)) return FORBIDDEN;
   if (!id || id.length > 64) return deny("VALIDATION", "Invalid media asset id.");
@@ -641,6 +762,17 @@ export async function removeMediaAsset(
     select: { id: true, storageKey: true },
   });
   if (!row) return deny("NOT_FOUND", "Media asset not found.");
+
+  const refs = await findMediaAssetReferences(actor, id);
+  if (refs.ok && refs.data.length > 0 && !options?.force) {
+    return deny(
+      "CONFLICT",
+      `Media asset is referenced by ${refs.data.length} CMS field(s) (${refs.data
+        .slice(0, 3)
+        .map((r) => r.pageKey)
+        .join(", ")}). Replace references before deleting, or confirm forced removal.`,
+    );
+  }
 
   await db.mediaAsset.delete({ where: { id }, select: { id: true } });
   try {
@@ -654,6 +786,42 @@ export async function removeMediaAsset(
     action: "cms.media_removed",
     targetType: "mediaAsset",
     targetId: row.id,
+    metadata: { forced: Boolean(options?.force), references: refs.ok ? refs.data.length : null },
   });
   return { ok: true, data: { id: row.id } };
+}
+
+export async function updateMediaAsset(
+  actor: SessionUser,
+  id: string,
+  input: { altText?: string; caption?: string | null },
+): Promise<CmsResult<{ id: string }>> {
+  if (!canWrite(actor)) return FORBIDDEN;
+  if (!id || id.length > 64) return deny("VALIDATION", "Invalid media asset id.");
+  const parsed = z
+    .object({
+      altText: z.string().trim().min(1).max(200).optional(),
+      caption: z.string().trim().max(500).nullable().optional(),
+    })
+    .safeParse(input);
+  if (!parsed.success) return deny("VALIDATION", validationMessage(parsed.error));
+  const row = await db.mediaAsset.findUnique({ where: { id }, select: { id: true } });
+  if (!row) return deny("NOT_FOUND", "Media asset not found.");
+  await db.mediaAsset.update({
+    where: { id },
+    data: {
+      ...(parsed.data.altText !== undefined ? { altText: parsed.data.altText } : {}),
+      ...(parsed.data.caption !== undefined ? { caption: parsed.data.caption } : {}),
+    },
+    select: { id: true },
+  });
+  await writeAudit({
+    actorId: actor.id,
+    actorEmail: actor.email,
+    action: "cms.media_updated",
+    targetType: "mediaAsset",
+    targetId: id,
+    metadata: { fields: Object.keys(parsed.data) },
+  });
+  return { ok: true, data: { id } };
 }

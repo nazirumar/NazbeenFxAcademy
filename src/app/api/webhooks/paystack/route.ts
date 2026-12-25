@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { verifyWebhookSignature } from "@/modules/billing/paystack";
 import { processWebhookEvent } from "@/modules/billing/service";
+import { rateLimit } from "@/lib/rate-limit";
 
 /**
  * Paystack webhook endpoint.
@@ -17,6 +18,12 @@ export async function POST(request: Request): Promise<Response> {
   if (!secretKey) {
     // No key configured: acknowledge to stop provider retries, record nothing.
     return NextResponse.json({ ok: true, message: "Webhook receiving not configured" });
+  }
+
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const limited = await rateLimit(`webhook:paystack:${ip}`, { limit: 120, windowMs: 60 * 60_000 });
+  if (!limited.allowed) {
+    return NextResponse.json({ ok: false, error: { code: "RATE_LIMITED", message: "Too many requests." } }, { status: 429 });
   }
 
   const rawBody = await request.text();

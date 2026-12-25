@@ -6,7 +6,7 @@ import { env } from "@/lib/env";
 
 /**
  * Scheduler entry point:
- * /api/cron/<live-reminders|subscriptions|weekly-digest|retention>
+ * /api/cron/<live-reminders|subscriptions|weekly-digest|retention|communications>
  *
  * Authenticated with `Authorization: Bearer $CRON_SECRET`. GET and POST are
  * both accepted because cron-job.org defaults to GET while most other

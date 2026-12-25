@@ -201,7 +201,7 @@ export async function adminRetryWebhookAction(
   if (event.status === "PROCESSED") return err("Event already processed.");
 
   const { reprocessWebhookEvent } = await import("@/modules/billing/service");
-  const outcome = await reprocessWebhookEvent(event.id);
+  const outcome = await reprocessWebhookEvent(user.id, event.id);
   revalidatePath("/admin/webhooks");
   return outcome.ok
     ? { status: "success", message: `Event reprocessed → ${outcome.data.status}.` }

@@ -215,6 +215,7 @@ export const WORKSPACE_NAV: readonly NavSection[] = [
 
 export const ADMIN_NAV: readonly NavItem[] = [
   { label: "Overview", href: "/admin" },
+  { label: "Analytics", href: "/admin/analytics" },
   { label: "Students", href: "/admin/students" },
   { label: "Courses", href: "/admin/courses" },
   { label: "Categories", href: "/admin/categories" },
@@ -247,6 +248,9 @@ export const ADMIN_NAV: readonly NavItem[] = [
   { label: "Subscription operations", href: "/admin/subscriptions/operations" },
   { label: "Webhook operations", href: "/admin/webhooks/operations" },
   { label: "Security", href: "/admin/security" },
+  { label: "Communications", href: "/admin/communications" },
+  { label: "Email templates", href: "/admin/communications/email-templates" },
+  { label: "Announcements", href: "/admin/communications/announcements" },
   { label: "Notifications admin", href: "/admin/notifications" },
   { label: "Messages", href: "/admin/messages" },
   { label: "Settings", href: "/admin/settings" },

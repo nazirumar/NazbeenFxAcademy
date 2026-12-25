@@ -36,15 +36,19 @@ function MediaImage({ asset, className }: { asset: PublicMediaAsset; className?:
 function collectImageIds(blocks: CmsBlock[]): string[] {
   const ids: string[] = [];
   for (const block of blocks) {
-    if (block.type === "HERO" && block.imageAssetId) ids.push(block.imageAssetId);
-    if (block.type === "FEATURE_GRID") {
-      for (const item of block.items) if (item.imageAssetId) ids.push(item.imageAssetId);
+    if ("imageAssetId" in block && typeof (block as Record<string, unknown>).imageAssetId === "string") ids.push(String((block as Record<string, unknown>).imageAssetId));
+    if ("mobileImageAssetId" in block && typeof (block as Record<string, unknown>).mobileImageAssetId === "string") ids.push(String((block as Record<string, unknown>).mobileImageAssetId));
+    if ("items" in block && Array.isArray((block as Record<string, unknown>).items)) {
+      for (const item of (block as Record<string, unknown>).items as Array<Record<string, unknown>>) {
+        if (typeof item.imageAssetId === "string") ids.push(item.imageAssetId);
+      }
     }
   }
   return ids;
 }
 
 function Block({ block, media }: { block: CmsBlock; media: Map<string, PublicMediaAsset> }) {
+  if ((block as { visible?: boolean }).visible === false) return null;
   switch (block.type) {
     case "HERO": {
       const image = block.imageAssetId ? media.get(block.imageAssetId) : undefined;
@@ -154,15 +158,99 @@ function Block({ block, media }: { block: CmsBlock; media: Map<string, PublicMed
           </div>
         </section>
       );
+    case "PHILOSOPHY":
+    case "PLATFORM_FEATURES":
+    case "RISK_PRINCIPLES": {
+      const b = block as Extract<CmsBlock, { type: "PHILOSOPHY" | "PLATFORM_FEATURES" | "RISK_PRINCIPLES" }>;
+      return (
+        <GenericSection eyebrow={b.eyebrow} title={b.heading} description={b.description}>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {b.items.map((item, index) => {
+              const image = "imageAssetId" in item && item.imageAssetId ? media.get(item.imageAssetId) : undefined;
+              const href = "href" in item ? item.href : undefined;
+              return (
+                <div key={`${item.title}-${index}`} className="overflow-hidden rounded-xl border border-border bg-surface p-4">
+                  {image ? <MediaImage asset={image} className="mb-3 h-auto w-full rounded-lg object-cover" /> : null}
+                  <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{item.description}</p>
+                  {href ? <Link href={href} className="mt-3 inline-block text-xs font-medium text-primary hover:underline">Learn more</Link> : null}
+                </div>
+              );
+            })}
+          </div>
+        </GenericSection>
+      );
+    }
+    case "LEARNING_FRAMEWORK": {
+      const b = block as Extract<CmsBlock, { type: "LEARNING_FRAMEWORK" }>;
+      return (
+        <GenericSection eyebrow={b.eyebrow} title={b.heading} description={b.description}>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {b.steps.map((step, index) => (
+              <div key={`${step.title}-${index}`} className="rounded-xl border border-border bg-surface p-4">
+                <p className="text-[11px] font-semibold text-primary">Step {index + 1}</p>
+                <h3 className="mt-1 text-sm font-semibold text-foreground">{step.title}</h3>
+                {step.headline ? <p className="mt-1 text-xs font-medium text-foreground/80">{step.headline}</p> : null}
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{step.description}</p>
+              </div>
+            ))}
+          </div>
+        </GenericSection>
+      );
+    }
+    case "FEATURED_PATHS":
+    case "FREE_LEARNING":
+    case "MEMBERSHIP_PREVIEW": {
+      const b = block as Extract<CmsBlock, { type: "FEATURED_PATHS" | "FREE_LEARNING" | "MEMBERSHIP_PREVIEW" }>;
+      const pathSlugs = "pathSlugs" in b ? b.pathSlugs : undefined;
+      const resourceSlugs = "resourceSlugs" in b ? b.resourceSlugs : undefined;
+      const planSlugs = "planSlugs" in b ? b.planSlugs : undefined;
+      const ctaLabel = "ctaLabel" in b ? b.ctaLabel : undefined;
+      const ctaHref = "ctaHref" in b ? b.ctaHref : undefined;
+      return (
+        <GenericSection eyebrow={b.eyebrow} title={b.heading} description={b.description}>
+          <div className="rounded-xl border border-dashed border-border bg-surface/60 p-4 text-xs text-muted-foreground">
+            This section is configured in CMS. Public homepage rendering for this block type will use the selected live records when connected on the homepage.
+            {pathSlugs ? <p className="mt-2">Selected paths: {pathSlugs.join(", ") || "none"}</p> : null}
+            {resourceSlugs ? <p className="mt-2">Selected resources: {resourceSlugs.join(", ") || "default"}</p> : null}
+            {planSlugs ? <p className="mt-2">Selected plans: {planSlugs.join(", ") || "default"}</p> : null}
+            {ctaLabel && ctaHref ? <p className="mt-2"><Link href={ctaHref} className="font-medium text-primary hover:underline">{ctaLabel}</Link></p> : null}
+          </div>
+        </GenericSection>
+      );
+    }
+    case "FINAL_CTA":
+      return (
+        <section className="rounded-2xl border border-border bg-surface p-6 sm:p-10">
+          <h2 className="text-2xl font-semibold tracking-tight text-foreground">{block.heading}</h2>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">{block.description}</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            {block.primaryCtaLabel && block.primaryCtaHref ? <InternalLink href={block.primaryCtaHref}>{block.primaryCtaLabel}</InternalLink> : null}
+            {block.secondaryCtaLabel && block.secondaryCtaHref ? <Link href={block.secondaryCtaHref} className="inline-flex items-center rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted">{block.secondaryCtaLabel}</Link> : null}
+          </div>
+        </section>
+      );
   }
 }
 
+function GenericSection({ title, eyebrow, description, children }: { title?: string; eyebrow?: string; description?: string; children?: React.ReactNode }) {
+  return (
+    <section className="space-y-3">
+      {eyebrow ? <p className="text-xs font-semibold tracking-wide text-primary uppercase">{eyebrow}</p> : null}
+      {title ? <h2 className="text-lg font-semibold tracking-tight text-foreground">{title}</h2> : null}
+      {description ? <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">{description}</p> : null}
+      {children}
+    </section>
+  );
+}
+
 export async function CmsBlockRenderer({ blocks }: { blocks: CmsBlock[] }) {
-  const media = await getPublicMediaAssets(collectImageIds(blocks));
+  const visible = blocks.filter((b) => (b as { visible?: boolean }).visible !== false);
+  const media = await getPublicMediaAssets(collectImageIds(visible));
   return (
     <div className="space-y-10">
-      {blocks.map((block, index) => (
-        <Block key={`${block.type}-${index}`} block={block} media={media} />
+      {visible.map((block, index) => (
+        <Block key={`${block.type}-${(block as { id?: string }).id ?? index}`} block={block} media={media} />
       ))}
     </div>
   );

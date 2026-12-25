@@ -45,7 +45,7 @@ export default async function AdminCmsPage() {
       {canManage ? (
         <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
           <p className="text-xs text-muted-foreground">
-            Import reviewed static marketing content as editable drafts. Imports are one-time (no overwrite), never auto-published, and audited. Publishing a draft makes it the live CMS page at /pages/&lt;key&gt; (FAQ also overrides /faq when published).
+            Import reviewed static marketing content as editable drafts. Imports are one-time (no overwrite), never auto-published, and audited. Publishing a draft makes it the live CMS page at /pages/&lt;key&gt;; FAQ overrides /faq and Home overrides / when published.
           </p>
           <div className="flex flex-wrap gap-2">
             {!hasFaqPage ? <ImportFaqButton /> : null}
@@ -71,7 +71,7 @@ export default async function AdminCmsPage() {
                     <span>{page.status}</span>
                     <span>{page.blockCount} block(s)</span>
                     {page.status === "PUBLISHED" ? (
-                      <Link href={`/pages/${page.key}`} className="text-primary hover:underline">View</Link>
+                      <Link href={page.key === "home" ? "/" : `/pages/${page.key}`} className="text-primary hover:underline">View</Link>
                     ) : null}
                   </div>
                 </li>

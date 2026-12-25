@@ -40,6 +40,9 @@ export default async function SettingsPage() {
     notifyLearningReminders: preferences.notifyLearningReminders,
     notifyAnnouncements: preferences.notifyAnnouncements,
     notifyCourseUpdates: preferences.notifyCourseUpdates,
+    notifyCommunity: preferences.notifyCommunity,
+    notifyEducationalEmails: preferences.notifyEducationalEmails,
+    notifyPromotionalEmails: preferences.notifyPromotionalEmails,
     notifyEmail: preferences.notifyEmail,
   };
 

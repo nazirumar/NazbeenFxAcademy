@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CmsNotConfigured } from "@/components/cms/cms-not-configured";
-import { CmsPageEditor } from "@/components/cms/cms-controls";
+import { CmsPageEditor, RestoreRevisionButton } from "@/components/cms/cms-controls";
 import { PageHeader } from "@/components/shared/page-header";
 import { requireMinimumRole } from "@/lib/authorization";
 import { hasPermission } from "@/modules/auth/roles";
-import { getCmsPage, isCmsEnabled, listCmsPageRevisions } from "@/modules/cms/service";
+import { getCmsPage, isCmsEnabled, listCmsPageRevisions, listMediaAssets } from "@/modules/cms/service";
 
 export default async function AdminCmsDetailPage({ params }: PageProps<"/admin/cms/[key]">) {
   const admin = await requireMinimumRole("ADMIN", "/admin/cms");
@@ -20,13 +20,18 @@ export default async function AdminCmsDetailPage({ params }: PageProps<"/admin/c
     );
   }
 
-  const [result, revisionsResult] = await Promise.all([getCmsPage(admin, key), listCmsPageRevisions(admin, key)]);
+  const [result, revisionsResult, mediaResult] = await Promise.all([
+    getCmsPage(admin, key),
+    listCmsPageRevisions(admin, key),
+    listMediaAssets(admin),
+  ]);
   if (!result.ok) {
     if (result.code === "NOT_FOUND") notFound();
     return <p className="text-sm text-muted-foreground">{result.message}</p>;
   }
   const page = result.data;
   const revisions = revisionsResult.ok ? revisionsResult.data : [];
+  const mediaAssets = mediaResult.ok ? mediaResult.data.map((a) => ({ id: a.id, altText: a.altText })) : [];
   const canManage = hasPermission(admin, "settings:manage");
 
   return (
@@ -53,6 +58,7 @@ export default async function AdminCmsDetailPage({ params }: PageProps<"/admin/c
             initialNoIndex={page.seo.noIndex}
             initialBlocks={JSON.stringify(page.blocks, null, 2)}
             status={page.status}
+            mediaAssets={mediaAssets}
           />
         </div>
       ) : (
@@ -74,7 +80,10 @@ export default async function AdminCmsDetailPage({ params }: PageProps<"/admin/c
                       {rev.actorEmail ?? "Unknown actor"} · {rev.status}
                     </p>
                   </div>
-                  <p className="text-xs text-muted-foreground">{rev.createdAt.toLocaleString("en-US", { timeZone: "UTC" })} UTC</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-xs text-muted-foreground">{rev.createdAt.toLocaleString("en-US", { timeZone: "UTC" })} UTC</p>
+                    {canManage ? <RestoreRevisionButton pageKey={page.key} revisionId={rev.id} /> : null}
+                  </div>
                 </li>
               ))}
             </ul>

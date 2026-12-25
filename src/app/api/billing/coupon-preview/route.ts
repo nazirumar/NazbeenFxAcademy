@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { jsonResult, parseJsonBody, requireApiUser } from "@/lib/api";
+import { rateLimit } from "@/lib/rate-limit";
 import { db } from "@/lib/db";
 import { effectivePrice } from "@/modules/billing/money";
 import { resolveCouponForPlan } from "@/modules/billing/coupons";
@@ -19,6 +20,11 @@ const bodySchema = z.object({
 export async function POST(request: Request): Promise<Response> {
   const { user, response } = await requireApiUser();
   if (!user) return response;
+
+  const limited = await rateLimit(`billing:coupon-preview:${user.id}`, { limit: 30, windowMs: 60 * 60_000 });
+  if (!limited.allowed) {
+    return jsonResult(fail("RATE_LIMITED", "Too many coupon checks. Please try again later."));
+  }
 
   const parsed = await parseJsonBody(request);
   if (parsed.response) return parsed.response;

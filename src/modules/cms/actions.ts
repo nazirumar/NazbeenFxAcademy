@@ -9,12 +9,15 @@ import {
   importStaticAboutPage,
   importStaticContactPage,
   importStaticFaqPage,
+  importStaticHomePage,
   importStaticResourcesPage,
   publishCmsPage,
   registerMediaAsset,
   removeMediaAsset,
+  restoreCmsPageRevision,
   saveCmsPage,
   submitCmsPageForReview,
+  updateMediaAsset,
   type CmsResult,
   type CmsStatus,
 } from "@/modules/cms/service";
@@ -37,6 +40,8 @@ function toApiResult<T>(result: CmsResult<T>): ApiResult<T> {
 function revalidateCms(): void {
   revalidatePath("/admin/cms");
   revalidatePath("/admin/media");
+  revalidatePath("/admin/brand");
+  revalidatePath("/");
   revalidatePath("/faq");
   revalidatePath("/about");
   revalidatePath("/contact");
@@ -75,6 +80,13 @@ export async function importContactPageAction(): Promise<ApiResult<{ key: string
 export async function importResourcesPageAction(): Promise<ApiResult<{ key: string }>> {
   const actor = await requireAuthenticatedUser("/admin/settings");
   const result = await importStaticResourcesPage(actor);
+  if (result.ok) revalidateCms();
+  return toApiResult(result);
+}
+
+export async function importHomePageAction(): Promise<ApiResult<{ key: string }>> {
+  const actor = await requireAuthenticatedUser("/admin/settings");
+  const result = await importStaticHomePage(actor);
   if (result.ok) revalidateCms();
   return toApiResult(result);
 }
@@ -118,6 +130,29 @@ export async function archiveCmsPageAction(key: string): Promise<ApiResult<{ key
   return toApiResult(result);
 }
 
+export async function restoreCmsPageRevisionAction(
+  key: string,
+  revisionId: string,
+): Promise<ApiResult<{ key: string; status: CmsStatus }>> {
+  const actor = await requireAuthenticatedUser("/admin/settings");
+  const result = await restoreCmsPageRevision(actor, key, revisionId);
+  if (result.ok) {
+    revalidateCms();
+    revalidatePath(`/pages/${key}`);
+  }
+  return toApiResult(result);
+}
+
+export async function updateMediaAssetAction(
+  id: string,
+  input: { altText?: string; caption?: string | null },
+): Promise<ApiResult<{ id: string }>> {
+  const actor = await requireAuthenticatedUser("/admin/settings");
+  const result = await updateMediaAsset(actor, id, input);
+  if (result.ok) revalidateCms();
+  return toApiResult(result);
+}
+
 export async function registerMediaAssetAction(input: unknown): Promise<ApiResult<{ id: string }>> {
   const actor = await requireAuthenticatedUser("/admin/settings");
   const result = await registerMediaAsset(actor, input);
@@ -125,9 +160,12 @@ export async function registerMediaAssetAction(input: unknown): Promise<ApiResul
   return toApiResult(result);
 }
 
-export async function removeMediaAssetAction(id: string): Promise<ApiResult<{ id: string }>> {
+export async function removeMediaAssetAction(
+  id: string,
+  options?: { force?: boolean },
+): Promise<ApiResult<{ id: string }>> {
   const actor = await requireAuthenticatedUser("/admin/settings");
-  const result = await removeMediaAsset(actor, id);
+  const result = await removeMediaAsset(actor, id, options);
   if (result.ok) revalidateCms();
   return toApiResult(result);
 }

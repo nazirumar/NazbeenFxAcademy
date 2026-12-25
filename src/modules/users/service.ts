@@ -98,6 +98,9 @@ export async function updatePreferences(
       notifyLearningReminders: parsed.data.notifyLearningReminders,
       notifyAnnouncements: parsed.data.notifyAnnouncements,
       notifyCourseUpdates: parsed.data.notifyCourseUpdates,
+      notifyCommunity: parsed.data.notifyCommunity ?? true,
+      notifyEducationalEmails: parsed.data.notifyEducationalEmails ?? false,
+      notifyPromotionalEmails: parsed.data.notifyPromotionalEmails ?? false,
       notifyEmail: parsed.data.notifyEmail,
     },
   });

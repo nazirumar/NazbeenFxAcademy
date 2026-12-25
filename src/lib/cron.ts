@@ -7,6 +7,7 @@ import { runSubscriptionMaintenance } from "@/modules/billing/maintenance";
 import { runWeeklyDigests } from "@/modules/dashboard/digest";
 import { runDueReminders } from "@/modules/live/reminders";
 import { runRetentionSweep } from "@/lib/retention";
+import { runCommunicationJobs } from "@/modules/communications/announcements";
 
 /**
  * Scheduled job dispatcher.
@@ -72,6 +73,15 @@ async function execute(name: CronJobName): Promise<Record<string, number>> {
       return {
         reviewedSecurityEvents: outcome.reviewedSecurityEvents,
         expiredRateLimitBuckets: outcome.expiredRateLimitBuckets,
+      };
+    }
+    case "communications": {
+      const outcome = await runCommunicationJobs(new Date());
+      return {
+        published: outcome.published,
+        sent: outcome.sent,
+        skipped: outcome.skipped,
+        failed: outcome.failed,
       };
     }
   }

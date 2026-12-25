@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpen,
+  ChartLine,
   Compass,
   CreditCard,
   FileText,
@@ -37,6 +38,7 @@ import { ADMIN_NAV } from "@/config/navigation";
 
 const itemIcons: Record<string, ComponentType<{ className?: string }>> = {
   "/admin": LayoutDashboard,
+  "/admin/analytics": ChartLine,
   "/admin/students": Users,
   "/admin/categories": FolderTree,
   "/admin/instructors": GraduationCap,
@@ -46,6 +48,9 @@ const itemIcons: Record<string, ComponentType<{ className?: string }>> = {
   "/admin/memberships": GraduationCap,
   "/admin/payments": CreditCard,
   "/admin/community": Megaphone,
+  "/admin/communications": Megaphone,
+  "/admin/communications/email-templates": FileText,
+  "/admin/communications/announcements": Megaphone,
   "/admin/ai-settings": Cpu,
   "/admin/platform-settings": SlidersHorizontal,
   "/admin/audit-logs": ScrollText,

@@ -60,6 +60,11 @@ export function decideEntitlement(
   return { entitled: false, source: "NONE", expiresAt: null };
 }
 
+function planGrantsFeature(plan: { features: unknown } | null | undefined, feature: EntitlementFeatureKey): boolean {
+  const features = Array.isArray(plan?.features) ? plan?.features : [];
+  return features.includes(feature);
+}
+
 /** Whether a user holds an implemented feature right now. */
 export async function hasEntitlement(
   userId: string,
@@ -68,18 +73,27 @@ export async function hasEntitlement(
   const catalog = ENTITLEMENT_CATALOG[feature];
   if (!catalog.implemented) return false;
 
+  const now = new Date();
   const [subscription, rows] = await Promise.all([
     db.subscription.findFirst({
-      where: { userId, plan: { status: "ACTIVE", interval: { not: "ONE_TIME" } } },
+      where: {
+        userId,
+        status: { in: ["ACTIVE", "CANCELLED", "PAST_DUE", "SUSPENDED"] },
+        plan: { status: "ACTIVE" },
+      },
       orderBy: { createdAt: "desc" },
-      select: { status: true, paidThrough: true },
+      select: { status: true, paidThrough: true, plan: { select: { features: true } } },
     }),
     db.entitlement.findMany({
       where: { userId, feature },
       select: { status: true, expiresAt: true },
     }),
   ]);
-  return decideEntitlement(subscription, rows).entitled;
+  const eligibleSubscription =
+    subscription && planGrantsFeature(subscription.plan, feature)
+      ? { status: subscription.status, paidThrough: subscription.paidThrough }
+      : null;
+  return decideEntitlement(eligibleSubscription, rows, now).entitled;
 }
 
 /** Server-side bundle used by pages: premium course access for the viewer. */

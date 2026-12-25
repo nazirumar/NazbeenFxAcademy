@@ -1,4 +1,5 @@
 import { jsonResult, parseJsonBody, requireApiUser } from "@/lib/api";
+import { rateLimit } from "@/lib/rate-limit";
 import { z } from "zod";
 import { initializeCheckout } from "@/modules/billing/service";
 
@@ -20,6 +21,11 @@ const bodySchema = z.object({
 export async function POST(request: Request): Promise<Response> {
   const { user, response } = await requireApiUser();
   if (!user) return response;
+
+  const limited = await rateLimit(`billing:checkout:${user.id}`, { limit: 10, windowMs: 60 * 60_000 });
+  if (!limited.allowed) {
+    return jsonResult({ ok: false as const, error: { code: "RATE_LIMITED" as const, message: "Too many checkout attempts. Please try again later." } });
+  }
 
   const parsed = await parseJsonBody(request);
   if (parsed.response) return parsed.response;

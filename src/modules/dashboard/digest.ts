@@ -1,9 +1,10 @@
 import "server-only";
 import { getAppBaseUrl } from "@/lib/app-url";
 import { db } from "@/lib/db";
-import { sendEmail, weeklyDigestEmail } from "@/lib/email";
+import { weeklyDigestEmail } from "@/lib/email";
 import { logger } from "@/lib/logger";
 import { createNotification } from "@/lib/notifications";
+import { sendEventEmail } from "@/modules/communications/events";
 
 /**
  * Weekly progress digest — the retention email that uses data the academy
@@ -146,15 +147,26 @@ export async function runWeeklyDigests(
     created += 1;
 
     if (recipient.preferences?.notifyEmail) {
-      const result = await sendEmail(
-        weeklyDigestEmail({
-          to: recipient.email,
-          name: recipient.name,
+      const fallback = weeklyDigestEmail({
+        to: recipient.email,
+        name: recipient.name,
+        summary: message,
+        dashboardUrl: `${baseUrl}/dashboard`,
+        preferencesUrl: `${baseUrl}/dashboard/settings`,
+      });
+      const result = await sendEventEmail({
+        eventKey: "dashboard.weekly_digest",
+        to: recipient.email,
+        userId: recipient.id,
+        variables: {
+          name: recipient.name ?? "there",
+          email: recipient.email,
           summary: message,
-          dashboardUrl: `${baseUrl}/dashboard`,
-          preferencesUrl: `${baseUrl}/dashboard/settings`,
-        }),
-      ).catch(() => null);
+          actionUrl: `${baseUrl}/dashboard`,
+        },
+        idempotencyKey: `weekly-digest:${recipient.id}:${since.toISOString()}`,
+        fallback,
+      }).catch(() => null);
       if (result?.delivered) emailed += 1;
     }
   }

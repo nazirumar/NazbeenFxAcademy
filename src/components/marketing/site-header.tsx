@@ -26,10 +26,22 @@ function isActive(pathname: string, href: string): boolean {
  * `user` comes from the server layout so a signed-in visitor sees Dashboard
  * and their account menu instead of Log in / Get started.
  */
-export function MarketingNavbar({ user }: { user: SessionUser | null }) {
+export function MarketingNavbar({
+  user,
+  brand,
+}: {
+  user: SessionUser | null;
+  brand?: { name: string; tagline: string; logoAssetId: string | null; logoDarkAssetId: string | null };
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const logoProps = {
+    name: brand?.name,
+    tagline: brand?.tagline,
+    mediaId: brand?.logoAssetId,
+    darkMediaId: brand?.logoDarkAssetId,
+  };
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -75,7 +87,7 @@ export function MarketingNavbar({ user }: { user: SessionUser | null }) {
       )}
     >
       <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Logo />
+        <Logo {...logoProps} />
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
           {MARKETING_NAV.map((item) => (
             <Link
@@ -166,7 +178,7 @@ export function MarketingNavbar({ user }: { user: SessionUser | null }) {
           )}
         >
           <div className="flex h-14 items-center justify-between border-b border-border px-4">
-            <Logo showTagline={false} />
+            <Logo showTagline={false} {...logoProps} />
             <Button
               variant="ghost"
               size="icon"

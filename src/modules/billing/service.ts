@@ -7,7 +7,7 @@ import { recordActivity } from "@/lib/activity";
 import { createNotification } from "@/lib/notifications";
 import { fail, ok, type ApiResult } from "@/types/api";
 import { PaymentProvider } from "@/modules/billing/paystack";
-import { effectivePrice, generatePaymentReference, addPeriod } from "@/modules/billing/money";
+import { effectivePrice, generatePaymentReference, addPeriod, formatMinor } from "@/modules/billing/money";
 import { fulfillPaidPayment } from "@/modules/billing/fulfillment";
 import {
   normalizeCouponCode,
@@ -15,6 +15,7 @@ import {
   resolveCouponForPlan,
 } from "@/modules/billing/coupons";
 import { sendBillingEmail } from "@/modules/billing/emails";
+import { hasMinimumRole } from "@/modules/auth/roles";
 
 /**
  * Billing service — checkout, verification, webhook handling, subscription
@@ -687,10 +688,13 @@ async function handleChargeSuccess(
       return { status: "FAILED", error: "Verify call failed during charge.success handling" };
     }
     const tx = verify.data;
+    const metaUserId =
+      typeof tx.metadata?.userId === "string" ? (tx.metadata.userId as string) : null;
     if (
       tx.status !== "success" ||
       tx.currency !== payment.currency ||
-      tx.amount !== payment.amountMinor
+      tx.amount !== payment.amountMinor ||
+      (metaUserId !== null && metaUserId !== payment.userId)
     ) {
       await db.payment.update({
         where: { id: payment.id },
@@ -921,6 +925,7 @@ async function handleRefundEvent(
           amountPaidMinor: true,
           userId: true,
           planId: true,
+          currency: true,
         },
       });
       if (!payment) return;
@@ -951,7 +956,7 @@ async function handleRefundEvent(
         userId: payment.userId,
         type: "PAYMENT_SUCCESS" as const,
         title: "Refund completed",
-        message: `Your refund (${refund.amountMinor / 100} ${""}minor units) was completed by the provider. Associated access has been revoked.`,
+        message: `Your refund (${formatMinor(refund.amountMinor, payment.currency)}) was completed by the provider. Associated access has been revoked.`,
         actionUrl: "/dashboard/billing/history",
       });
     });
@@ -1098,9 +1103,47 @@ export async function requestRefund(params: {
       status,
       reason: params.reason.slice(0, 500),
       requestedById: params.adminId,
+      ...(status === "PROCESSED" ? { processedAt: new Date() } : {}),
     },
     select: { id: true, status: true },
   });
+
+  // Provider-confirmed immediate processing: settle local state now so access/payment
+  // totals are not left inconsistent if no follow-up webhook arrives.
+  if (status === "PROCESSED") {
+    await db.$transaction(async (tx) => {
+      const current = await tx.payment.findUnique({
+        where: { id: payment.id },
+        select: { id: true, refundedMinor: true, amountPaidMinor: true, userId: true },
+      });
+      if (!current) return;
+      const refunded = current.refundedMinor + amountMinor;
+      const fullyRefunded = current.amountPaidMinor !== null && refunded >= current.amountPaidMinor;
+      await tx.payment.update({
+        where: { id: current.id },
+        data: { refundedMinor: refunded, status: fullyRefunded ? "REFUNDED" : "PARTIALLY_REFUNDED" },
+      });
+      await tx.entitlement.updateMany({
+        where: { paymentId: current.id, status: "ACTIVE" },
+        data: { status: "REVOKED", revokedAt: new Date(), revokedReason: "Payment refunded" },
+      });
+      await tx.subscription.updateMany({
+        where: { payments: { some: { id: current.id } }, status: "ACTIVE" },
+        data: { status: "CANCELLED", cancelledAt: new Date() },
+      });
+      await tx.giftMembership.updateMany({
+        where: { paymentId: current.id, status: { in: ["PENDING", "PAID", "REDEEMED"] } },
+        data: { status: "REFUNDED" },
+      });
+      await createNotification({
+        userId: current.userId,
+        type: "PAYMENT_SUCCESS" as const,
+        title: "Refund completed",
+        message: `Your refund (${formatMinor(amountMinor, payment.currency)}) was completed. Associated access has been revoked.`,
+        actionUrl: "/dashboard/billing/history",
+      });
+    });
+  }
   const refundPayment = await db.payment.findUnique({
     where: { id: params.paymentId },
     select: { userId: true, reference: true },
@@ -1114,7 +1157,7 @@ export async function requestRefund(params: {
       await sendBillingEmail({
         to: refundTarget.email,
         subject: "Refund requested — Nazbeen Academy",
-        text: `A refund of ${amountMinor / 100} NGN for payment ${payment.reference} was requested. You will receive a confirmation email when the provider completes it.`,
+        text: `A refund of ${formatMinor(amountMinor, payment.currency)} for payment ${payment.reference} was requested. You will receive a confirmation email when the provider completes it.`,
       });
     }
   }
@@ -1138,7 +1181,16 @@ export async function reconcilePayment(
 ): Promise<ApiResult<{ status: string; message: string }>> {
   const payment = await db.payment.findUnique({
     where: { id: paymentId },
-    select: { id: true, reference: true, status: true },
+    select: {
+      id: true,
+      reference: true,
+      status: true,
+      userId: true,
+      planId: true,
+      amountMinor: true,
+      currency: true,
+      metadata: true,
+    },
   });
   if (!payment) return fail("NOT_FOUND", "Payment not found.");
   const provider = getProvider();
@@ -1149,9 +1201,22 @@ export async function reconcilePayment(
     return fail("PROVIDER_ERROR", "Provider verification failed.");
   }
   const tx = result.data;
+  const metaUserId =
+    typeof tx.metadata?.userId === "string" ? (tx.metadata.userId as string) : null;
+  if (tx.currency !== payment.currency || tx.amount !== payment.amountMinor) {
+    return fail("CONFLICT", "Provider amount/currency does not match the local payment record.");
+  }
+  if (metaUserId && metaUserId !== payment.userId) {
+    return fail("CONFLICT", "Provider transaction owner does not match the local payment record.");
+  }
+
   const target =
     tx.status === "success" ? "SUCCESS" : tx.status === "failed" ? "FAILED" : "PENDING";
   if (target !== payment.status) {
+    // Refunded payments must not be re-activated by reconciliation.
+    if (["REFUNDED", "PARTIALLY_REFUNDED"].includes(payment.status) && target === "SUCCESS") {
+      return fail("CONFLICT", "A refunded payment cannot be reconciled back to SUCCESS.");
+    }
     await db.payment.update({
       where: { id: payment.id },
       data: {
@@ -1165,21 +1230,15 @@ export async function reconcilePayment(
           target === "FAILED" ? (tx.gateway_response ?? "Provider reported failure") : null,
       },
     });
-    if (target === "SUCCESS") {
-      const target2 = (await db.payment.findUnique({
-        where: { id: payment.id },
-        select: { userId: true, planId: true, metadata: true },
-      }))!;
-      if (target2.planId) {
-        await recordCouponRedemption(payment.id);
-        await fulfillPaidPayment({
-          userId: target2.userId,
-          paymentId: payment.id,
-          planId: target2.planId,
-          reference: payment.reference,
-          metadata: target2.metadata,
-        });
-      }
+    if (target === "SUCCESS" && payment.planId) {
+      await recordCouponRedemption(payment.id);
+      await fulfillPaidPayment({
+        userId: payment.userId,
+        paymentId: payment.id,
+        planId: payment.planId,
+        reference: payment.reference,
+        metadata: payment.metadata,
+      });
     }
     await writeAudit({
       actorId: adminId,
@@ -1195,8 +1254,13 @@ export async function reconcilePayment(
 
 /** Admin retry for a FAILED webhook event (idempotent by status guards). */
 export async function reprocessWebhookEvent(
+  adminId: string,
   eventId: string,
 ): Promise<ApiResult<{ status: string }>> {
+  const actor = await db.user.findUnique({ where: { id: adminId }, select: { role: true } });
+  if (!actor || !hasMinimumRole({ role: actor.role as never }, "ADMIN")) {
+    return fail("FORBIDDEN", "Admin access required.");
+  }
   const event = await db.webhookEvent.findUnique({
     where: { id: eventId },
     select: { id: true, eventType: true, payload: true, status: true },

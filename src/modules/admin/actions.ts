@@ -185,6 +185,10 @@ export async function setSettingAction(input: {
   const result = await setSetting(admin, input);
   if (!result.ok) return fail(result.code as "VALIDATION", result.message);
   revalidatePath("/admin/settings");
+  if (input.key.startsWith("brand.") || input.key.startsWith("platform.display_") || input.key.startsWith("platform.tagline") || input.key.startsWith("platform.description") || input.key.startsWith("platform.support_") || input.key.startsWith("platform.social_")) {
+    revalidatePath("/", "layout");
+    revalidatePath("/admin/brand");
+  }
   return ok(result.data);
 }
 

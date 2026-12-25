@@ -31,12 +31,13 @@ describe("cron bearer auth", () => {
 });
 
 describe("cron job definitions", () => {
-  it("exposes exactly the four documented jobs", () => {
+  it("exposes exactly the five documented jobs", () => {
     expect(CRON_JOBS.map((job) => job.name)).toEqual([
       "live-reminders",
       "subscriptions",
       "weekly-digest",
       "retention",
+      "communications",
     ]);
   });
 

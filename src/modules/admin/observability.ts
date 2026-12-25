@@ -8,6 +8,8 @@ import { getCronStatuses } from "@/lib/cron";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { publishAnnouncement, saveAnnouncement } from "@/modules/communications/announcements";
+import { audienceWhere } from "@/modules/communications/audience";
 import { resolveRateLimitDriver } from "@/lib/rate-limit";
 import {
   escapeTelegramHtml,
@@ -16,7 +18,6 @@ import {
   sendSuperuserMessage,
 } from "@/lib/telegram";
 import type { SessionUser } from "@/types/auth";
-import type { Prisma } from "@prisma/client";
 
 /**
  * Phase 14 — security monitoring, health checks, notification administration.
@@ -28,7 +29,7 @@ const log = logger.child("admin:observability");
 
 export type ObsResult<T> =
   | { ok: true; data: T }
-  | { ok: false; code: "VALIDATION" | "NOT_FOUND" | "FORBIDDEN"; message: string };
+  | { ok: false; code: "VALIDATION" | "NOT_FOUND" | "FORBIDDEN" | "CONFLICT"; message: string };
 
 // --- Security events -----------------------------------------------------------
 
@@ -642,9 +643,10 @@ export async function listNotificationsForAdmin(
   };
 }
 
-/** Admin announcement: validated audience estimate from real data, confirmed
- * send, rate-limited, audited. In-app only — email honestly reported as not
- * configured when unset. */
+/**
+ * Legacy admin announcement entry point — delegates to the single Phase 20
+ * communications announcement engine so there is one durable delivery path.
+ */
 export async function sendAnnouncement(
   actor: SessionUser,
   input: {
@@ -654,92 +656,35 @@ export async function sendAnnouncement(
     confirmed: boolean;
   },
 ): Promise<ObsResult<{ recipients: number; emailSkipped: boolean }>> {
-  if (!hasPermission(actor, "notifications:admin"))
-    return { ok: false, code: "FORBIDDEN", message: "Notification administration required." };
-  if (!input.confirmed)
-    return {
-      ok: false,
-      code: "VALIDATION",
-      message: "Confirmation is required before sending an announcement.",
-    };
-  if (input.title.trim().length < 3 || input.title.trim().length > 120)
-    return { ok: false, code: "VALIDATION", message: "Title must be 3-120 characters." };
-  if (input.message.trim().length < 10 || input.message.trim().length > 1000)
-    return { ok: false, code: "VALIDATION", message: "Message must be 10-1000 characters." };
-  // Abuse safeguard: one announcement per admin per 10 minutes.
-  const recent = await db.auditLog.findFirst({
-    where: {
-      actorId: actor.id,
-      action: "notifications.announcement_sent",
-      createdAt: { gte: new Date(Date.now() - 10 * 60_000) },
-    },
-    select: { id: true },
+  const saved = await saveAnnouncement(actor, {
+    title: input.title,
+    message: input.message,
+    audience: input.audience,
+    publishInApp: true,
+    sendEmail: false,
+    confirmed: input.confirmed,
   });
-  if (recent)
-    return {
-      ok: false,
-      code: "VALIDATION",
-      message: "Rate limit: one announcement per 10 minutes.",
-    };
-
-  const where = audienceWhere(input.audience);
-  const recipients = await db.user.findMany({ where, select: { id: true }, take: 2000 });
-  for (const recipient of recipients) {
-    await createNotificationRecord(recipient.id, input.title.trim(), input.message.trim());
-  }
-  await writeAudit({
-    actorId: actor.id,
-    actorEmail: actor.email,
-    action: "notifications.announcement_sent",
-    targetType: "notification",
-    metadata: {
-      audience: input.audience,
-      recipients: recipients.length,
-      emailConfigured: emailConfigured(),
-    },
-  });
-  const configured = emailConfigured();
+  if (!saved.ok) return { ok: false, code: saved.code, message: saved.message };
+  const published = await publishAnnouncement(actor, saved.data.id, input.confirmed);
+  if (!published.ok) return { ok: false, code: published.code, message: published.message };
   return {
     ok: true,
-    data: { recipients: recipients.length, emailSkipped: !configured },
+    data: { recipients: published.data.enqueued, emailSkipped: !emailConfigured() },
   };
-}
-
-async function createNotificationRecord(
-  userId: string,
-  title: string,
-  message: string,
-): Promise<void> {
-  await db.notification.create({
-    data: { userId, title, message, type: "ANNOUNCEMENT" },
-    select: { id: true },
-  });
 }
 
 export async function estimateAudience(
   actor: SessionUser,
-  audience: "ALL" | "STUDENTS" | "INSTRUCTORS" | "ACTIVE_SUBSCRIBERS",
+  audience: "ALL" | "STUDENTS" | "INSTRUCTORS" | "ACTIVE_SUBSCRIBERS" | "COURSE_ENROLLEES" | "PLAN_MEMBERS",
+  audienceRef?: string | null,
 ): Promise<ObsResult<{ count: number }>> {
   if (!hasPermission(actor, "notifications:admin"))
     return { ok: false, code: "FORBIDDEN", message: "Notification administration required." };
-  const count = await db.user.count({ where: audienceWhere(audience) });
+  const count = await db.user.count({ where: audienceWhere(audience, audienceRef) });
   return { ok: true, data: { count } };
 }
 
-function audienceWhere(
-  audience: "ALL" | "STUDENTS" | "INSTRUCTORS" | "ACTIVE_SUBSCRIBERS",
-): Prisma.UserWhereInput {
-  switch (audience) {
-    case "STUDENTS":
-      return { role: { in: ["STUDENT", "MEMBER"] }, status: "ACTIVE" };
-    case "INSTRUCTORS":
-      return { role: { in: ["INSTRUCTOR", "MENTOR"] }, status: "ACTIVE" };
-    case "ACTIVE_SUBSCRIBERS":
-      return { status: "ACTIVE", subscriptions: { some: { status: "ACTIVE" } } };
-    default:
-      return { status: "ACTIVE" };
-  }
-}
+export { audienceWhere };
 
 export function hasMinimumAdminRole(actor: SessionUser, minimum: "ADMIN" | "SUPER_ADMIN"): boolean {
   return hasMinimumRole(actor, minimum);

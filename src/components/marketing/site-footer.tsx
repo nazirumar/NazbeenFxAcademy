@@ -1,55 +1,40 @@
 ﻿import Link from "next/link";
 import { Logo } from "@/components/shared/logo";
 import { FOOTER_NAV } from "@/config/navigation";
-import { SITE } from "@/config/site";
-import { getSettingValue } from "@/modules/admin/platform";
+import { getPublicBrandConfig } from "@/modules/brand/service";
 
 /**
- * Marketing footer. Social links render only when real URLs are configured in
- * Admin settings. Display name/support address come from settings with safe
- * fallbacks to config defaults.
+ * Marketing footer. Brand identity comes from DB-backed settings with safe
+ * fallbacks; social links appear only when real http(s) URLs are configured.
  */
 export async function MarketingFooter() {
-  const [displayName, description, supportEmail, xUrl, youtubeUrl, instagramUrl, telegramUrl] =
-    await Promise.all([
-      getSettingValue("platform.display_name").catch(() => null),
-      getSettingValue("platform.description").catch(() => null),
-      getSettingValue("platform.support_email").catch(() => null),
-      getSettingValue("platform.social_x_url").catch(() => null),
-      getSettingValue("platform.social_youtube_url").catch(() => null),
-      getSettingValue("platform.social_instagram_url").catch(() => null),
-      getSettingValue("platform.social_telegram_url").catch(() => null),
-    ]);
-  const siteName = displayName?.trim() || SITE.name;
-  const siteDescription = description?.trim() || SITE.description;
-  const socialLinks = [
-    { label: "X", href: xUrl?.trim() },
-    { label: "YouTube", href: youtubeUrl?.trim() },
-    { label: "Instagram", href: instagramUrl?.trim() },
-    { label: "Telegram", href: telegramUrl?.trim() },
-  ].filter((item): item is { label: string; href: string } => Boolean(item.href));
-
+  const brand = await getPublicBrandConfig();
   return (
     <footer className="mt-auto border-t border-border bg-card/50">
       <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6">
         <div className="grid gap-10 md:grid-cols-[1.4fr_repeat(4,1fr)]">
           <div className="space-y-3">
-            <Logo />
-            <p className="max-w-sm text-sm text-muted-foreground">{siteDescription}</p>
-            {supportEmail?.trim() ? (
+            <Logo
+              name={brand.name}
+              tagline={brand.tagline}
+              mediaId={brand.logoAssetId}
+              darkMediaId={brand.logoDarkAssetId}
+            />
+            <p className="max-w-sm text-sm text-muted-foreground">{brand.description}</p>
+            {brand.supportEmail ? (
               <p className="text-sm text-muted-foreground">
                 Support:{" "}
                 <a
-                  href={`mailto:${supportEmail.trim()}`}
+                  href={`mailto:${brand.supportEmail}`}
                   className="text-foreground underline-offset-4 hover:underline"
                 >
-                  {supportEmail.trim()}
+                  {brand.supportEmail}
                 </a>
               </p>
             ) : null}
-            {socialLinks.length > 0 ? (
+            {brand.socialLinks.length > 0 ? (
               <div className="flex flex-wrap gap-3 pt-1">
-                {socialLinks.map((link) => (
+                {brand.socialLinks.map((link) => (
                   <a
                     key={link.label}
                     href={link.href}
@@ -84,9 +69,9 @@ export async function MarketingFooter() {
           ))}
         </div>
         <div className="mt-10 space-y-3 border-t border-border pt-6">
-          <p className="text-xs leading-relaxed text-muted-foreground">{SITE.riskDisclaimer}</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">{brand.riskDisclaimer}</p>
           <p className="text-xs text-muted-foreground">
-            © {new Date().getFullYear()} {siteName}. All rights reserved.
+            © {new Date().getFullYear()} {brand.name}. All rights reserved.
           </p>
         </div>
       </div>

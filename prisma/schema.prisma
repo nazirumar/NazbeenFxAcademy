@@ -166,6 +166,14 @@ model User {
   compensationAgreements           InstructorCompensationAgreement[] @relation("CompensationAgreements")
   // Phase 17 - PWA web push (one row per browser/device subscription)
   pushSubscriptions                PushSubscription[]
+  // Phase 20 ? communications
+  emailTemplatesCreated            EmailTemplate[]                   @relation("EmailTemplateCreatedBy")
+  emailTemplatesUpdated            EmailTemplate[]                   @relation("EmailTemplateUpdatedBy")
+  emailTemplateVersionsChanged     EmailTemplateVersion[]            @relation("EmailTemplateVersionChangedBy")
+  emailMessagesReceived            EmailMessageLog[]                 @relation("EmailMessageRecipient")
+  announcementsCreated             Announcement[]                    @relation("AnnouncementCreatedBy")
+  announcementsUpdated             Announcement[]                    @relation("AnnouncementUpdatedBy")
+  announcementDeliveries           AnnouncementDelivery[]            @relation("AnnouncementDeliveryUser")
   compensationApprovals            InstructorCompensationAgreement[] @relation("CompensationApprovers")
   courseInstructorAssignments      CourseInstructor[]                @relation("CourseInstructorAssigners")
   platformSettingEdits             PlatformSetting[]                 @relation("PlatformSettingEditors")
@@ -461,6 +469,8 @@ model UserPreference {
   notifyAnnouncements     Boolean  @default(true)
   notifyCourseUpdates     Boolean  @default(true)
   notifyCommunity         Boolean  @default(true)
+  notifyEducationalEmails Boolean  @default(false)
+  notifyPromotionalEmails Boolean  @default(false)
   notifyEmail             Boolean  @default(false)
   updatedAt               DateTime @updatedAt
 
@@ -1352,6 +1362,172 @@ model Refund {
 
   @@index([paymentId])
   @@map("refunds")
+}
+
+enum EmailTemplateStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum EmailMessageStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+enum AnnouncementStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum CommunicationChannel {
+  IN_APP
+  EMAIL
+}
+
+enum CommunicationAudience {
+  ALL
+  STUDENTS
+  INSTRUCTORS
+  ACTIVE_SUBSCRIBERS
+  COURSE_ENROLLEES
+  PLAN_MEMBERS
+}
+
+/// Admin-managed email template. Rendering is safe ({{variable}} allowlist only).
+model EmailTemplate {
+  id            String              @id @default(cuid())
+  key           String              @unique
+  name          String
+  category      String
+  subject       String
+  textBody      String
+  htmlBody      String?
+  description   String?
+  variables     Json?
+  status        EmailTemplateStatus @default(ACTIVE)
+  system        Boolean             @default(false)
+  enabled       Boolean             @default(true)
+  version       Int                 @default(1)
+  createdById   String?
+  updatedById   String?
+  lastTestedAt  DateTime?
+  lastTestedTo  String?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  createdBy User?                 @relation("EmailTemplateCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy User?                 @relation("EmailTemplateUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  versions  EmailTemplateVersion[]
+  messages  EmailMessageLog[]
+
+  @@index([status, category])
+  @@index([updatedAt])
+  @@map("email_templates")
+}
+
+model EmailTemplateVersion {
+  id           String   @id @default(cuid())
+  templateId   String
+  version      Int
+  subject      String
+  textBody     String
+  htmlBody     String?
+  variables    Json?
+  status       EmailTemplateStatus
+  enabled      Boolean
+  changedById  String?
+  createdAt    DateTime @default(now())
+
+  template  EmailTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  changedBy User?         @relation("EmailTemplateVersionChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([templateId, version])
+  @@map("email_template_versions")
+}
+
+/// Durable email delivery log. "SENT" means provider accepted the request; never "DELIVERED" unless a verified provider webhook confirms it.
+model EmailMessageLog {
+  id                String             @id @default(cuid())
+  idempotencyKey    String             @unique
+  eventKey          String
+  templateKey       String?
+  templateId        String?
+  userId            String?
+  toEmail           String
+  subject           String
+  status            EmailMessageStatus @default(PENDING)
+  provider          String
+  providerMessageId String?
+  error             String?
+  attempts          Int                @default(0)
+  metadata          Json?
+  sentAt            DateTime?
+  lastAttemptAt     DateTime?
+  createdAt         DateTime           @default(now())
+
+  user     User?          @relation("EmailMessageRecipient", fields: [userId], references: [id], onDelete: SetNull)
+  template EmailTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@index([eventKey, createdAt])
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@index([templateKey, createdAt])
+  @@map("email_message_logs")
+}
+
+model Announcement {
+  id             String                @id @default(cuid())
+  title          String
+  message        String
+  category       String                @default("general")
+  status         AnnouncementStatus    @default(DRAFT)
+  audience       CommunicationAudience @default(ALL)
+  audienceRef    String?
+  channels       Json
+  sendEmail      Boolean               @default(false)
+  publishInApp   Boolean               @default(true)
+  scheduledAt    DateTime?
+  publishedAt    DateTime?
+  archivedAt     DateTime?
+  confirmedAt    DateTime?
+  createdById    String?
+  updatedById    String?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  createdBy  User?                  @relation("AnnouncementCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy  User?                  @relation("AnnouncementUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  deliveries AnnouncementDelivery[]
+
+  @@index([status, scheduledAt])
+  @@index([createdAt])
+  @@map("announcements")
+}
+
+model AnnouncementDelivery {
+  id             String               @id @default(cuid())
+  announcementId String
+  userId         String
+  channel        CommunicationChannel
+  status         EmailMessageStatus   @default(PENDING)
+  idempotencyKey String               @unique
+  attempts       Int                  @default(0)
+  error          String?
+  sentAt         DateTime?
+  createdAt      DateTime             @default(now())
+
+  announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  user         User         @relation("AnnouncementDeliveryUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([announcementId, channel])
+  @@index([userId, createdAt])
+  @@map("announcement_deliveries")
 }
 
 /// Raw webhook deliveries, persisted BEFORE processing. payloadHash (SHA-256

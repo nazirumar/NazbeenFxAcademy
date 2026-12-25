@@ -40,26 +40,34 @@ const safeText = z.string().trim();
 const safeHeading = z.string().trim().min(2).max(160);
 const safeBody = z.string().trim().min(1).max(12_000);
 
-const heroBlockSchema = z.object({
+const blockMetaSchema = z.object({
+  id: z.string().trim().min(1).max(64).optional(),
+  visible: z.boolean().default(true),
+});
+
+const internalHrefSchema = z.string().trim().regex(/^\/[^\s]*$/).max(300);
+
+const heroBlockSchema = blockMetaSchema.extend({
   type: z.literal("HERO"),
   eyebrow: safeText.max(120).optional(),
   heading: safeHeading,
   description: safeBody.max(800),
   primaryCtaLabel: safeText.max(80).optional(),
-  primaryCtaHref: z.string().trim().regex(/^\/[^\s]*$/).max(300).optional(),
+  primaryCtaHref: internalHrefSchema.optional(),
   secondaryCtaLabel: safeText.max(80).optional(),
-  secondaryCtaHref: z.string().trim().regex(/^\/[^\s]*$/).max(300).optional(),
+  secondaryCtaHref: internalHrefSchema.optional(),
   imageAssetId: z.string().trim().max(64).optional(),
+  mobileImageAssetId: z.string().trim().max(64).optional(),
 });
 
-const richTextBlockSchema = z.object({
+const richTextBlockSchema = blockMetaSchema.extend({
   type: z.literal("RICH_TEXT"),
   heading: safeHeading.optional(),
   /** Markdown/plain text only. Rendered by allowlisted React components. */
   body: safeBody,
 });
 
-const linkListBlockSchema = z.object({
+const linkListBlockSchema = blockMetaSchema.extend({
   type: z.literal("LINK_LIST"),
   heading: safeHeading.optional(),
   links: z
@@ -74,7 +82,7 @@ const linkListBlockSchema = z.object({
     .max(30),
 });
 
-const faqBlockSchema = z.object({
+const faqBlockSchema = blockMetaSchema.extend({
   type: z.literal("FAQ"),
   heading: safeHeading.optional(),
   items: z
@@ -88,7 +96,7 @@ const faqBlockSchema = z.object({
     .max(50),
 });
 
-const featureGridBlockSchema = z.object({
+const featureGridBlockSchema = blockMetaSchema.extend({
   type: z.literal("FEATURE_GRID"),
   heading: safeHeading.optional(),
   items: z
@@ -104,14 +112,145 @@ const featureGridBlockSchema = z.object({
     .max(30),
 });
 
+const iconNameSchema = z.enum([
+  "compass",
+  "shield",
+  "book-open",
+  "chart-candlestick",
+  "notebook-pen",
+  "bot",
+  "target",
+  "users",
+  "calendar",
+  "route",
+  "check-circle",
+  "graduation-cap",
+]);
+
+const philosophyBlockSchema = blockMetaSchema.extend({
+  type: z.literal("PHILOSOPHY"),
+  eyebrow: safeText.max(120).optional(),
+  heading: safeHeading,
+  description: safeBody.max(1200).optional(),
+  items: z
+    .array(
+      z.object({
+        title: safeHeading,
+        description: safeBody.max(1000),
+        icon: iconNameSchema.optional(),
+        imageAssetId: z.string().trim().max(64).optional(),
+      }),
+    )
+    .min(1)
+    .max(12),
+});
+
+const learningFrameworkBlockSchema = blockMetaSchema.extend({
+  type: z.literal("LEARNING_FRAMEWORK"),
+  eyebrow: safeText.max(120).optional(),
+  heading: safeHeading,
+  description: safeBody.max(1200).optional(),
+  steps: z
+    .array(
+      z.object({
+        title: safeHeading,
+        headline: safeHeading.optional(),
+        description: safeBody.max(1000),
+        icon: iconNameSchema.optional(),
+      }),
+    )
+    .min(1)
+    .max(12),
+});
+
+const featuredPathsBlockSchema = blockMetaSchema.extend({
+  type: z.literal("FEATURED_PATHS"),
+  eyebrow: safeText.max(120).optional(),
+  heading: safeHeading,
+  description: safeBody.max(1200).optional(),
+  pathSlugs: z.array(z.string().trim().min(1).max(120)).min(1).max(12),
+});
+
+const platformFeaturesBlockSchema = blockMetaSchema.extend({
+  type: z.literal("PLATFORM_FEATURES"),
+  eyebrow: safeText.max(120).optional(),
+  heading: safeHeading,
+  description: safeBody.max(1200).optional(),
+  items: z
+    .array(
+      z.object({
+        title: safeHeading,
+        description: safeBody.max(1000),
+        imageAssetId: z.string().trim().max(64).optional(),
+        href: internalHrefSchema.optional(),
+        icon: iconNameSchema.optional(),
+      }),
+    )
+    .min(1)
+    .max(12),
+});
+
+const riskPrinciplesBlockSchema = blockMetaSchema.extend({
+  type: z.literal("RISK_PRINCIPLES"),
+  eyebrow: safeText.max(120).optional(),
+  heading: safeHeading,
+  description: safeBody.max(1200).optional(),
+  items: z
+    .array(
+      z.object({
+        title: safeHeading,
+        description: safeBody.max(1000),
+      }),
+    )
+    .min(1)
+    .max(20),
+});
+
+const freeLearningBlockSchema = blockMetaSchema.extend({
+  type: z.literal("FREE_LEARNING"),
+  eyebrow: safeText.max(120).optional(),
+  heading: safeHeading,
+  description: safeBody.max(1200).optional(),
+  resourceSlugs: z.array(z.string().trim().min(1).max(160)).max(12).default([]),
+  ctaLabel: safeText.max(80).optional(),
+  ctaHref: internalHrefSchema.optional(),
+});
+
+const membershipPreviewBlockSchema = blockMetaSchema.extend({
+  type: z.literal("MEMBERSHIP_PREVIEW"),
+  eyebrow: safeText.max(120).optional(),
+  heading: safeHeading,
+  description: safeBody.max(1200).optional(),
+  planSlugs: z.array(z.string().trim().min(1).max(120)).max(12).default([]),
+});
+
+const finalCtaBlockSchema = blockMetaSchema.extend({
+  type: z.literal("FINAL_CTA"),
+  heading: safeHeading,
+  description: safeBody.max(1200),
+  primaryCtaLabel: safeText.max(80).optional(),
+  primaryCtaHref: internalHrefSchema.optional(),
+  secondaryCtaLabel: safeText.max(80).optional(),
+  secondaryCtaHref: internalHrefSchema.optional(),
+});
+
 export const cmsBlockSchema = z.discriminatedUnion("type", [
   heroBlockSchema,
   richTextBlockSchema,
   linkListBlockSchema,
   faqBlockSchema,
   featureGridBlockSchema,
+  philosophyBlockSchema,
+  learningFrameworkBlockSchema,
+  featuredPathsBlockSchema,
+  platformFeaturesBlockSchema,
+  riskPrinciplesBlockSchema,
+  freeLearningBlockSchema,
+  membershipPreviewBlockSchema,
+  finalCtaBlockSchema,
 ]);
 export type CmsBlock = z.output<typeof cmsBlockSchema>;
+export type CmsBlockType = CmsBlock["type"];
 
 export const cmsPageSchema = z.object({
   key: cmsPageKeySchema,
