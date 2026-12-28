@@ -11,7 +11,7 @@ export const metadata = { title: "Course performance - Admin" };
 export default async function AdminCourseAnalyticsPage({ searchParams }: PageProps) {
   const admin = await requireMinimumRole("ADMIN", "/admin/analytics/courses");
   const sp = await searchParams;
-  const { range, normalized } = parseAnalyticsRange({ range: sp.range, from: sp.from, to: sp.to });
+  const { range, normalized, invalidCustomRange } = parseAnalyticsRange({ range: sp.range, from: sp.from, to: sp.to });
   const page = parsePositiveInt(sp.page, 1, 1000);
   const sort = parseCourseSort(sp.sort);
   const result = await getCoursePerformance(admin, range, { page, pageSize: 20, sort });
@@ -34,7 +34,7 @@ export default async function AdminCourseAnalyticsPage({ searchParams }: PagePro
   return (
     <div className="space-y-6">
       <PageHeader title="Course performance" description={`${d.range.label} · recorded enrollments, completions, lessons and quizzes only.`} crumbs={[{ label: "Admin", href: "/admin" }, { label: "Analytics", href: "/admin/analytics" }, { label: "Courses" }]} />
-      <AnalyticsNav current="courses" normalized={normalized} extraParams={{ sort, page: String(page) }} />
+      <AnalyticsNav current="courses" normalized={normalized} extraParams={{ sort, page: String(page) }} invalidCustomRange={invalidCustomRange} />
       <div className="flex flex-wrap gap-1.5 text-xs">
         {(["enrollments", "completions", "activity", "title"] as const).map((key) => (
           <Link key={key} href={sortLink(key)} className={`rounded-md border border-border px-2 py-1 ${sort === key ? "bg-primary/10 text-primary" : "bg-surface"}`}>Sort: {key}</Link>
@@ -45,18 +45,19 @@ export default async function AdminCourseAnalyticsPage({ searchParams }: PagePro
           <thead className="border-b border-border text-muted-foreground">
             <tr>
               <th className="p-3">Course</th><th className="p-3">Status</th><th className="p-3">Enrollments (range / all)</th>
-              <th className="p-3">Completions (range / all)</th><th className="p-3">Completion rate</th>
+              <th className="p-3">Completions (range / all)</th><th className="p-3">Completion rate</th><th className="p-3">Avg. progress</th>
               <th className="p-3">Lesson completions</th><th className="p-3">Quiz passed / attempts</th><th className="p-3">Study min</th>
             </tr>
           </thead>
           <tbody>
-            {d.rows.length === 0 ? <tr><td colSpan={8} className="p-6 text-center text-muted-foreground">No courses recorded.</td></tr> : d.rows.map((row) => (
+            {d.rows.length === 0 ? <tr><td colSpan={9} className="p-6 text-center text-muted-foreground">No courses recorded.</td></tr> : d.rows.map((row) => (
               <tr key={row.id} className="border-b border-border/60 last:border-0">
-                <td className="p-3"><Link href={`/admin/courses/${row.id}`} className="font-medium hover:text-primary">{row.title}</Link></td>
+                <td className="p-3"><Link href={`/admin/analytics/courses/${row.id}?${qs({})}`} className="font-medium hover:text-primary">{row.title}</Link></td>
                 <td className="p-3">{row.status}</td>
                 <td className="p-3 tabular-nums">{row.enrollmentsInRange} / {row.totalEnrollments}</td>
                 <td className="p-3 tabular-nums">{row.completionsInRange} / {row.completedEnrollments}</td>
                 <td className="p-3 tabular-nums">{row.completionRatePercent === null ? "N/A" : `${row.completionRatePercent}%`}</td>
+                <td className="p-3 tabular-nums">{row.averageProgressPercent === null ? "N/A" : `${row.averageProgressPercent}%`}</td>
                 <td className="p-3 tabular-nums">{row.lessonCompletionsInRange}</td>
                 <td className="p-3 tabular-nums">{row.quizPassedInRange} / {row.quizAttemptsInRange}</td>
                 <td className="p-3 tabular-nums">{Math.round(row.studySecondsInRange / 60)}</td>

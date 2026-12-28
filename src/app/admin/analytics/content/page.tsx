@@ -10,7 +10,7 @@ export const metadata = { title: "Content performance - Admin" };
 export default async function AdminContentAnalyticsPage({ searchParams }: PageProps) {
   const admin = await requireMinimumRole("ADMIN", "/admin/analytics/content");
   const sp = await searchParams;
-  const { range, normalized } = parseAnalyticsRange({ range: sp.range, from: sp.from, to: sp.to });
+  const { range, normalized, invalidCustomRange } = parseAnalyticsRange({ range: sp.range, from: sp.from, to: sp.to });
   const result = await getContentAnalytics(admin, range);
   if (!result.ok) return <div className="p-8 text-sm text-muted-foreground">{result.message}</div>;
   const d = result.data;
@@ -18,7 +18,7 @@ export default async function AdminContentAnalyticsPage({ searchParams }: PagePr
   return (
     <div className="space-y-6">
       <PageHeader title="Content performance" description="Honest status of content usage metrics and real content inventory." crumbs={[{ label: "Admin", href: "/admin" }, { label: "Analytics", href: "/admin/analytics" }, { label: "Content performance" }]} />
-      <AnalyticsNav current="content" normalized={normalized} />
+      <AnalyticsNav current="content" normalized={normalized} invalidCustomRange={invalidCustomRange} />
 
       <section aria-label="Usage metrics status" className="rounded-xl border border-border bg-surface p-4">
         <h2 className="text-sm font-semibold">Usage metrics — not tracked</h2>

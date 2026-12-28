@@ -14,6 +14,8 @@ export interface AnalyticsRange {
 export interface ParsedAnalyticsRange {
   range: AnalyticsRange;
   normalized: { range: AnalyticsRangeKey; from?: string; to?: string };
+  /** True when a custom range had missing/invalid dates and was safely clamped to 30d. */
+  invalidCustomRange: boolean;
 }
 
 const DAY_MS = 86_400_000;
@@ -26,7 +28,7 @@ function endOfUtcDay(date: Date): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 23, 59, 59, 999));
 }
 
-function parseDateParam(value: string | undefined): Date | null {
+export function parseIsoDate(value: string | undefined): Date | null {
   if (!value) return null;
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
   if (!m) return null;
@@ -90,21 +92,22 @@ export function parseAnalyticsRange(params: {
     to = todayEnd;
     label = "This year";
   } else {
-    const parsedFrom = parseDateParam(params.from);
-    const parsedTo = parseDateParam(params.to);
+    const parsedFrom = parseIsoDate(params.from);
+    const parsedTo = parseIsoDate(params.to);
     if (parsedFrom && parsedTo) {
       const clamped = clampRange(parsedFrom, parsedTo);
       from = clamped.from;
       to = clamped.to;
       label = "Custom range";
     } else {
-      // Invalid custom range falls back safely to 30d.
+      // Invalid custom range falls back safely to 30d and is surfaced to the admin.
       from = new Date(todayStart.getTime() - 29 * DAY_MS);
       to = todayEnd;
       label = "Last 30 days";
       return {
         range: buildRange("30d", label, from, to),
         normalized: { range: "30d" },
+        invalidCustomRange: true,
       };
     }
   }
@@ -114,7 +117,7 @@ export function parseAnalyticsRange(params: {
     normalized.from = from.toISOString().slice(0, 10);
     normalized.to = to.toISOString().slice(0, 10);
   }
-  return { range: buildRange(key, label, from, to), normalized };
+  return { range: buildRange(key, label, from, to), normalized, invalidCustomRange: false };
 }
 
 function buildRange(key: AnalyticsRangeKey, label: string, from: Date, to: Date): AnalyticsRange {

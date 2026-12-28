@@ -2,9 +2,10 @@ import Link from "next/link";
 import { rangeQueryString } from "@/modules/admin/analytics/filters";
 
 interface AnalyticsNavProps {
-  current: "overview" | "courses" | "students" | "revenue" | "content";
+  current: "overview" | "courses" | "students" | "revenue" | "content" | "courses/[id]";
   normalized: { range: "today" | "7d" | "30d" | "90d" | "year" | "custom"; from?: string; to?: string };
   extraParams?: Record<string, string | undefined>;
+  invalidCustomRange?: boolean;
 }
 
 const TABS = [
@@ -15,7 +16,7 @@ const TABS = [
   ["content", "Content performance"],
 ] as const;
 
-export function AnalyticsNav({ current, normalized, extraParams }: AnalyticsNavProps) {
+export function AnalyticsNav({ current, normalized, extraParams, invalidCustomRange }: AnalyticsNavProps) {
   const qs = (overrides: Record<string, string | undefined> = {}) => {
     const params = new URLSearchParams(rangeQueryString(normalized));
     for (const [key, value] of Object.entries({ ...extraParams, ...overrides })) {
@@ -27,6 +28,11 @@ export function AnalyticsNav({ current, normalized, extraParams }: AnalyticsNavP
 
   return (
     <div className="space-y-3">
+      {invalidCustomRange ? (
+        <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+          Invalid custom date range. Use YYYY-MM-DD for both dates (maximum 366 days); showing Last 30 days instead.
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <nav aria-label="Analytics sections" className="flex flex-wrap gap-1.5 text-xs">
           {TABS.map(([key, label]) => (

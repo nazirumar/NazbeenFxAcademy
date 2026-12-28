@@ -14,6 +14,11 @@ export async function GET(request: Request): Promise<Response> {
     to: url.searchParams.get("to") ?? undefined,
     page: url.searchParams.get("page") ?? undefined,
     sort: url.searchParams.get("sort") ?? undefined,
+    planId: url.searchParams.get("planId") ?? undefined,
+    courseId: url.searchParams.get("courseId") ?? undefined,
+    enrollmentStatus: url.searchParams.get("enrollmentStatus") ?? undefined,
+    registeredFrom: url.searchParams.get("registeredFrom") ?? undefined,
+    registeredTo: url.searchParams.get("registeredTo") ?? undefined,
   });
   if (!result.ok) {
     return NextResponse.json({ error: result.message }, { status: result.code === "FORBIDDEN" ? 403 : 400 });

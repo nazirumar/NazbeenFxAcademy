@@ -30,9 +30,15 @@ describe("analytics date range parsing", () => {
     expect(range.to.toISOString().slice(0, 10)).toBe("2026-01-01"); // clamped to 366-day window from start
   });
 
-  it("falls back safely on invalid custom input", () => {
-    const { range, normalized } = parseAnalyticsRange({ range: "custom", from: "bad", to: "also-bad", now: new Date("2026-06-15T12:00:00Z") });
+  it("falls back safely on invalid custom input and flags it", () => {
+    const { range, normalized, invalidCustomRange } = parseAnalyticsRange({ range: "custom", from: "bad", to: "also-bad", now: new Date("2026-06-15T12:00:00Z") });
     expect(normalized.range).toBe("30d");
     expect(range.label).toBe("Last 30 days");
+    expect(invalidCustomRange).toBe(true);
+  });
+
+  it("accepts real calendar dates only", () => {
+    expect(parseAnalyticsRange({ range: "custom", from: "2026-02-30", to: "2026-03-01" }).invalidCustomRange).toBe(true);
+    expect(parseAnalyticsRange({ range: "custom", from: "2026-02-28", to: "2026-03-01" }).invalidCustomRange).toBe(false);
   });
 });

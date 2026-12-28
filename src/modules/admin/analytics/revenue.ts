@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { hasMinimumRole } from "@/modules/auth/roles";
 import type { SessionUser } from "@/types/auth";
 import type { AnalyticsRange } from "./filters";
-import type { MetricPoint, MetricsResult } from "./overview";
+import { fillDailyPoints, toMap, type MetricPoint } from "./queries";
+import type { MetricsResult } from "./overview";
 
 export interface RevenueBreakdownRow {
   key: string;
@@ -45,23 +46,6 @@ export interface RevenueAnalytics {
   note: string;
 }
 
-function dayBuckets(from: Date, to: Date): string[] {
-  const buckets: string[] = [];
-  const cursor = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate()));
-  const end = new Date(Date.UTC(to.getUTCFullYear(), to.getUTCMonth(), to.getUTCDate()));
-  while (cursor <= end) {
-    buckets.push(cursor.toISOString().slice(0, 10));
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-  }
-  return buckets;
-}
-
-function toMap(rows: Array<{ day: Date; value: bigint | number }>): Map<string, number> {
-  const map = new Map<string, number>();
-  for (const row of rows) map.set(new Date(row.day).toISOString().slice(0, 10), Number(row.value));
-  return map;
-}
-
 export async function getRevenueAnalytics(
   actor: SessionUser,
   range: AnalyticsRange,
@@ -76,6 +60,7 @@ export async function getRevenueAnalytics(
     verifiedByCurrency,
     verifiedByPlan,
     refundAgg,
+    refundsByPlan,
     pendingAgg,
     failedCount,
     abandonedCount,
@@ -121,6 +106,16 @@ export async function getRevenueAnalytics(
       _sum: { amountMinor: true },
       _count: { id: true },
     }),
+    // DB-side refund attribution to the original payment's plan — no row cap.
+    db.$queryRawUnsafe<Array<{ planId: string | null; value: bigint | number }>>(
+      `SELECT p."planId" AS "planId", SUM(r."amountMinor")::bigint AS value
+       FROM "refunds" r
+       JOIN "payments" p ON p.id = r."paymentId"
+       WHERE r."createdAt" >= $1 AND r."createdAt" <= $2 AND r."status" = 'PROCESSED'
+       GROUP BY p."planId"`,
+      from,
+      to,
+    ),
     db.payment.aggregate({
       where: { createdAt: { gte: from, lte: to }, status: "PENDING" },
       _sum: { amountMinor: true },
@@ -128,7 +123,11 @@ export async function getRevenueAnalytics(
     }),
     db.payment.count({ where: { createdAt: { gte: from, lte: to }, status: "FAILED" } }),
     db.payment.count({ where: { createdAt: { gte: from, lte: to }, status: "ABANDONED" } }),
-    db.membershipPlan.findMany({ select: { id: true, name: true, slug: true, interval: true, currency: true } }),
+    db.membershipPlan.findMany({
+      select: { id: true, name: true, slug: true, interval: true, currency: true },
+      orderBy: { name: "asc" },
+      take: 200,
+    }),
   ]);
 
   const planById = new Map(plans.map((p) => [p.id, p]));
@@ -161,15 +160,26 @@ export async function getRevenueAnalytics(
   }
 
   // Attribute processed refunds to the original payment's plan for net-by-plan.
-  const refundRows = await db.refund.findMany({
-    where: { createdAt: { gte: from, lte: to }, status: "PROCESSED" },
-    select: { amountMinor: true, payment: { select: { planId: true } } },
-    take: 5000,
-  });
-  for (const refund of refundRows) {
-    const key = refund.payment.planId ?? "unattributed";
+  // Refunds of payments made in an earlier period get a refund-only row.
+  for (const refund of refundsByPlan) {
+    const key = refund.planId ?? "unattributed";
+    const value = Number(refund.value);
     const target = byPlanKey.get(key);
-    if (target) target.refundedMinor += refund.amountMinor;
+    if (target) {
+      target.refundedMinor += value;
+      continue;
+    }
+    const plan = refund.planId ? planById.get(refund.planId) : undefined;
+    byPlanKey.set(key, {
+      key,
+      label: plan?.name ?? "Unattributed payment",
+      kind: !plan ? "unattributed" : plan.interval === "ONE_TIME" ? "one_time" : "recurring",
+      currency: plan?.currency ?? "mixed",
+      verifiedCount: 0,
+      verifiedGrossMinor: 0,
+      discountMinor: 0,
+      refundedMinor: value,
+    });
   }
 
   const currencies = verifiedByCurrency.map((row) => row.currency);
@@ -178,7 +188,6 @@ export async function getRevenueAnalytics(
   const refundedMinor = (refundAgg._sum.amountMinor ?? 0) as number;
   const grossMap = toMap(dailyVerifiedRows);
   const refundsMap = toMap(dailyRefundRows);
-  const buckets = dayBuckets(from, to);
 
   return {
     ok: true,
@@ -204,11 +213,11 @@ export async function getRevenueAnalytics(
         abandonedCount,
         couponDiscountMinor: (verifiedAgg._sum.discountMinor ?? 0) as number,
       },
-      dailyGross: buckets.map((bucket) => ({ bucket, value: grossMap.get(bucket) ?? 0 })),
-      dailyRefunds: buckets.map((bucket) => ({ bucket, value: refundsMap.get(bucket) ?? 0 })),
-      dailyNet: buckets.map((bucket) => ({ bucket, value: (grossMap.get(bucket) ?? 0) - (refundsMap.get(bucket) ?? 0) })),
+      dailyGross: fillDailyPoints(from, to, grossMap),
+      dailyRefunds: fillDailyPoints(from, to, refundsMap),
+      dailyNet: fillDailyPoints(from, to, new Map(fillDailyPoints(from, to, grossMap).map((point) => [point.bucket, point.value - (refundsMap.get(point.bucket) ?? 0)]))),
       byPlan: [...byPlanKey.values()].sort((a, b) => b.verifiedGrossMinor - a.verifiedGrossMinor),
-      note: "Verified gross counts only SUCCESS and PARTIALLY_REFUNDED payments using amountPaidMinor when present. Pending, failed and cancelled payments are never revenue. Net collected subtracts PROCESSED refunds occurring in the selected period; refunds of payments made in an earlier period can make net negative. Active subscription value is not treated as collected revenue and no MRR is estimated.",
+      note: "Verified gross counts only SUCCESS and PARTIALLY_REFUNDED payments using amountPaidMinor when present. Pending, failed and abandoned payments are never revenue. Net collected subtracts PROCESSED refunds occurring in the selected period; refunds of payments made in an earlier period can make net negative. Active subscription value is not treated as collected revenue and no MRR is estimated.",
     },
   };
 }

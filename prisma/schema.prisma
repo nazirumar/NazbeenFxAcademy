@@ -354,6 +354,7 @@ model StudentActivity {
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([userId, activityType])
+  @@index([createdAt])
   @@map("student_activities")
 }
 
@@ -374,6 +375,8 @@ model StudySession {
 
   @@index([userId, startedAt(sort: Desc)])
   @@index([userId, activityType])
+  @@index([startedAt])
+  @@index([relatedCourseId, startedAt])
   @@map("study_sessions")
 }
 
@@ -500,6 +503,8 @@ model CourseEnrollment {
   @@unique([userId, courseId])
   @@index([userId, status])
   @@index([courseId])
+  @@index([enrolledAt])
+  @@index([status, completedAt])
   @@map("course_enrollments")
 }
 
@@ -521,6 +526,8 @@ model LessonProgress {
 
   @@unique([userId, lessonId])
   @@index([userId, status])
+  @@index([status, completedAt])
+  @@index([lastViewedAt])
   @@map("lesson_progress")
 }
 
@@ -1018,6 +1025,7 @@ model QuizAttempt {
 
   @@index([quizId, userId, startedAt])
   @@index([userId, status])
+  @@index([submittedAt])
   @@map("quiz_attempts")
 }
 
@@ -1239,6 +1247,10 @@ model Subscription {
 
   @@index([userId, status])
   @@index([planId])
+  @@index([createdAt])
+  @@index([cancelledAt])
+  @@index([expiredAt])
+  @@index([status, planId])
   @@map("subscriptions")
 }
 
@@ -1286,6 +1298,7 @@ model Payment {
 
   @@index([userId, status])
   @@index([status, createdAt])
+  @@index([createdAt, status])
   @@index([couponId])
   @@map("payments")
 }
@@ -1361,6 +1374,7 @@ model Refund {
   requestedBy User?   @relation("RefundRequester", fields: [requestedById], references: [id], onDelete: SetNull)
 
   @@index([paymentId])
+  @@index([createdAt, status])
   @@map("refunds")
 }
 
